@@ -575,8 +575,15 @@ end
 local function ApplyPartyRole(frame)
     local icon = frame and _G[frame:GetName() .. 'RoleIcon']
     if not icon then return end
-    local isTank, isHealer, isDamage = UnitGroupRolesAssigned("party" .. frame:GetID())
-    local role = (isTank and "TANK") or (isHealer and "HEALER") or (isDamage and "DAMAGER")
+    local r1, r2, r3 = UnitGroupRolesAssigned("party" .. frame:GetID())
+    local role
+    if type(r1) == "string" then
+        if r1 == "TANK" or r1 == "HEALER" or r1 == "DAMAGER" then
+            role = r1
+        end
+    else
+        role = (r1 and "TANK") or (r2 and "HEALER") or (r3 and "DAMAGER")
+    end
     PlacePartyIcon(icon, frame, UF.PARTY_ICONS.role)
     if role then
         icon:SetTexture(UF.STATUS_ICONS.file)

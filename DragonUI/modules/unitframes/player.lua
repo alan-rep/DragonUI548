@@ -962,8 +962,15 @@ local function UpdatePlayerRoleIcon()
     end
 
     local iconTexture = dragonFrame.PlayerRoleIcon
-    local isTank, isHealer, isDamage = UnitGroupRolesAssigned("player")
-    local role = (isTank and "TANK") or (isHealer and "HEALER") or (isDamage and "DAMAGER")
+    local r1, r2, r3 = UnitGroupRolesAssigned("player")
+    local role
+    if type(r1) == "string" then
+        if r1 == "TANK" or r1 == "HEALER" or r1 == "DAMAGER" then
+            role = r1
+        end
+    else
+        role = (r1 and "TANK") or (r2 and "HEALER") or (r3 and "DAMAGER")
+    end
     local shown = role and not IsInVehicle()
 
     if shown then
@@ -3483,6 +3490,7 @@ local function SetupPlayerEvents()
 
         LFG_ROLE_UPDATE = UpdatePlayerRoleIcon,
         PLAYER_ROLES_ASSIGNED = UpdatePlayerRoleIcon,
+        ROLE_CHANGED_INFORM = UpdatePlayerRoleIcon,
         GROUP_ROSTER_UPDATE = function()
             UpdatePlayerRoleIcon()
             UpdateGroupIndicator()
