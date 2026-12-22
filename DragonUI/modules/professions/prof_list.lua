@@ -470,7 +470,8 @@ function List.Build()
 
     for _, name in ipairs({ "TradeSkillFrameAvailableFilterCheckButton", "TradeSkillRankFrame", "TradeSkillExpandButtonFrame",
                             "TradeSkillInvSlotDropDown", "TradeSkillSubClassDropDown", "TradeSkillHighlightFrame",
-                            "TradeSkillListScrollFrame" }) do
+                            "TradeSkillListScrollFrame", "TradeSkillFrameSearchBox", "TradeSkillFilterButton",
+                            "TradeSkillFilterBar", "TradeSkillFrameFilterDropDown" }) do
         P.Frame.Retire(_G[name])
     end
     for i = 1, TRADE_SKILLS_DISPLAYED or 8 do
