@@ -1,0 +1,68 @@
+name: Auto Release on Merge
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'DragonUI/**'
+      - 'DragonUI_Options/**'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Optional version tag override (e.g. v1.1.0). Leave empty to auto-bump patch.'
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Compute next version tag
+        id: meta
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ -n "${{ inputs.tag }}" ]; then
+            NEXT="${{ inputs.tag }}"
+          else
+            # Read the latest actual GitHub Release (ignores old upstream tags like v3.0).
+            LATEST=$(gh release list --limit 1 --json tagName --jq '.[0].tagName // ""')
+            if [[ "$LATEST" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
+              MAJOR="${BASH_REMATCH[1]}"
+              MINOR="${BASH_REMATCH[2]}"
+              PATCH="${BASH_REMATCH[3]}"
+            else
+              MAJOR=1
+              MINOR=0
+              PATCH=0
+            fi
+            PATCH=$((PATCH + 1))
+            NEXT="v${MAJOR}.${MINOR}.${PATCH}"
+            # Skip any pre-existing upstream tag (e.g. v1.0.8) to avoid collisions.
+            while git rev-parse -q --verify "refs/tags/${NEXT}" >/dev/null; do
+              PATCH=$((PATCH + 1))
+              NEXT="v${MAJOR}.${MINOR}.${PATCH}"
+            done
+          fi
+          echo "tag=${NEXT}" >> "$GITHUB_OUTPUT"
+
+      - name: Package addon zip
+        run: |
+          zip -r "DragonUI-5.4.8-${{ steps.meta.outputs.tag }}.zip" DragonUI DragonUI_Options -x "*.DS_Store" "*__MACOSX*"
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: DragonUI 5.4.8 ${{ steps.meta.outputs.tag }}
+          generate_release_notes: true
+          files: DragonUI-5.4.8-${{ steps.meta.outputs.tag }}.zip
