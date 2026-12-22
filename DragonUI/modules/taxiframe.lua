@@ -5,8 +5,10 @@ if not addon then return end
 
 local _G = _G
 local ipairs = ipairs
+local select = select
 local type = type
 local CreateFrame = CreateFrame
+local GetBuildInfo = GetBuildInfo
 local InCombatLockdown = InCombatLockdown
 local UpdateUIPanelPositions = UpdateUIPanelPositions
 local NumTaxiNodes = NumTaxiNodes
@@ -39,8 +41,14 @@ local DIR = addon._dir
 local ROCK = DIR .. "UI\\ui-background-rock"
 local FLYING_ICON = DIR .. "Taxi\\icon_petfamily_flying"
 
+local IS_CATA_OR_LATER = (select(4, GetBuildInfo()) or 0) >= 40000
+
 -- 4x-UltraSharp redraws of the client's 512px flight maps; empty this table to show the client's own.
-local HD_MAPS = {
+-- Kalimdor (taximap1) and Eastern Kingdoms (taximap0) changed in Cataclysm+, so keep client maps on 4.x/5.x.
+local HD_MAPS = IS_CATA_OR_LATER and {
+    taximap530 = DIR .. "Taxi\\Maps\\taximap530",
+    taximap571 = DIR .. "Taxi\\Maps\\taximap571",
+} or {
     taximap0 = DIR .. "Taxi\\Maps\\taximap0",
     taximap1 = DIR .. "Taxi\\Maps\\taximap1",
     taximap530 = DIR .. "Taxi\\Maps\\taximap530",
@@ -65,6 +73,46 @@ local MAP_SIZE = 330
 local INSET_LEFT, INSET_TOP, INSET_RIGHT, INSET_BOTTOM = 4, -60, -4, 4
 local WIDTH, HEIGHT = INSET_LEFT + MAP_SIZE - INSET_RIGHT, MAP_SIZE - INSET_TOP + INSET_BOTTOM
 local PANEL_X_NUDGE = 6
+
+-- MoP 5.4.8 converted TaxiFrame to PortraitFrameTemplate: map is TaxiFrameInsetBg, portrait is TaxiFramePortrait,
+-- close button is TaxiFrameCloseButton, and title is TaxiFrameTitleText.
+local function getTaxiMap()
+    local tf = _G.TaxiFrame
+    return _G.TaxiMap or _G.TaxiFrameInsetBg or (tf and tf.InsetBg)
+end
+
+local function getTaxiPortrait()
+    local tf = _G.TaxiFrame
+    return _G.TaxiPortrait or _G.TaxiFramePortrait or (tf and (tf.portrait or tf._duiPortrait))
+end
+
+local function getTaxiCloseButton()
+    local tf = _G.TaxiFrame
+    return _G.TaxiCloseButton or _G.TaxiFrameCloseButton or (tf and tf.CloseButton)
+end
+
+local function hideFontString(fs)
+    if fs and fs.Hide and not fs._duiOwned then
+        fs:Hide()
+        if fs.SetAlpha then
+            fs:SetAlpha(0)
+        end
+    end
+end
+
+local function hideStockTitle()
+    local tf = _G.TaxiFrame
+    hideFontString(_G.TaxiMerchant)
+    hideFontString(_G.TaxiFrameTitleText)
+    if tf then
+        hideFontString(tf.TitleText)
+        for _, region in ipairs({ tf:GetRegions() }) do
+            if region.GetObjectType and region:GetObjectType() == "FontString" and not region._duiOwned then
+                hideFontString(region)
+            end
+        end
+    end
+end
 
 local function IsModuleEnabled()
     if addon.IsModuleEnabled then
@@ -100,8 +148,8 @@ local function dressCloseButton(cb, owner)
 end
 
 local function stripStockChrome(taxiFrame)
-    local keepPortrait = _G.TaxiPortrait
-    local keepMap = _G.TaxiMap
+    local keepPortrait = getTaxiPortrait()
+    local keepMap = getTaxiMap()
     for _, region in ipairs({ taxiFrame:GetRegions() }) do
         if region.GetObjectType and region:GetObjectType() == "Texture" then
             if region ~= keepPortrait and region ~= keepMap and not region._duiOwned then
@@ -183,7 +231,7 @@ end
 
 -- TaxiFrame_OnEvent pins nodes to its fixed TAXI_MAP_WIDTH/HEIGHT; redo it on the square map, same nudge.
 local function placeNodes()
-    local map = _G.TaxiMap
+    local map = getTaxiMap()
     if not map then return end
     local halfW, halfH = _G.TAXI_BUTTON_HALF_WIDTH or 8, _G.TAXI_BUTTON_HALF_HEIGHT or 8
     local spots = {}
@@ -220,10 +268,12 @@ end
 
 -- SetTaxiMap stamps the client file on every open; a missing HD file falls back to it.
 local function swapHDMap()
-    local map = _G.TaxiMap
+    local map = getTaxiMap()
     local path = map and map:GetTexture()
     if type(path) ~= "string" then return end
-    local name = path:match("([^\\/]+)$"):gsub("%.%w+$", ""):lower()
+    local name = path:match("([^\\/]+)$")
+    if not name then return end
+    name = name:gsub("%.%w+$", ""):lower()
     local hd = HD_MAPS[name]
     if hd and not map:SetTexture(hd) then
         map:SetTexture(path)
@@ -235,11 +285,25 @@ local function dressOpenedMap()
         hoverPin.owner = nil
         hoverPin:Hide()
     end
+    -- Keep Blizzard's DrawOneHopLines / TaxiNodeOnButtonEnter aligned with our 330x330 map.
+    _G.TAXI_MAP_WIDTH = MAP_SIZE
+    _G.TAXI_MAP_HEIGHT = MAP_SIZE
+    hideStockTitle()
+    local taxiMap = getTaxiMap()
+    if taxiMap then
+        taxiMap:SetAlpha(1)
+        taxiMap:Show()
+    end
     swapHDMap()
     placeNodes()
     styleNodes()
-    if _G.TaxiPortrait and SetPortraitToTexture then
-        SetPortraitToTexture(_G.TaxiPortrait, FLYING_ICON)
+    local portrait = getTaxiPortrait()
+    if portrait then
+        portrait:SetAlpha(1)
+        portrait:Show()
+        if SetPortraitToTexture then
+            SetPortraitToTexture(portrait, FLYING_ICON)
+        end
     end
 end
 
@@ -247,6 +311,10 @@ local function buildTaxiFrame()
     local taxiFrame = _G.TaxiFrame
     if not taxiFrame or taxiFrame._duiSkinned then return end
     taxiFrame._duiSkinned = true
+
+    -- Sync Blizzard's route-line coordinate space with our 330x330 canvas before first TAXIMAP_OPENED.
+    _G.TAXI_MAP_WIDTH = MAP_SIZE
+    _G.TAXI_MAP_HEIGHT = MAP_SIZE
 
     stripStockChrome(taxiFrame)
     taxiFrame:SetSize(WIDTH, HEIGHT)
@@ -270,35 +338,43 @@ local function buildTaxiFrame()
     streaks:SetPoint("TOPLEFT", taxiFrame, "TOPLEFT", 6, -21)
     streaks:SetPoint("BOTTOMRIGHT", taxiFrame, "TOPRIGHT", -2, -64)
 
-    applySlices(taxiFrame, "PortraitFrameTemplate")
+    -- Apply NineSlice on a clean child frame so MoP's hidden TaxiFrame.TopLeftCorner / TopRightCorner
+    -- regions cannot collide with DragonUI_NineSlice.acquirePiece.
+    local chrome = CreateFrame("Frame", nil, taxiFrame)
+    chrome:EnableMouse(false)
+    chrome:SetAllPoints(taxiFrame)
+    chrome:SetFrameLevel((taxiFrame:GetFrameLevel() or 1) + 2)
+    applySlices(chrome, "PortraitFrameTemplate")
 
-    local portrait = _G.TaxiPortrait
-    if portrait then
-        portrait._duiOwned = true
-        portrait:ClearAllPoints()
-        -- Retail's CircleMask window over its 62x62 portrait at -5,7 (inset 2,0,-2,4).
-        portrait:SetPoint("TOPLEFT", taxiFrame, "TOPLEFT", -3, 7)
-        portrait:SetSize(58, 58)
-        portrait:SetDrawLayer("ARTWORK")
-        portrait:SetAlpha(1)
-        portrait:Show()
+    local portrait = getTaxiPortrait()
+    if not portrait then
+        portrait = taxiFrame:CreateTexture(nil, "ARTWORK")
+        taxiFrame._duiPortrait = portrait
     end
+    portrait._duiOwned = true
+    portrait:ClearAllPoints()
+    -- Retail's CircleMask window over its 62x62 portrait at -5,7 (inset 2,0,-2,4).
+    portrait:SetPoint("TOPLEFT", taxiFrame, "TOPLEFT", -3, 7)
+    portrait:SetSize(58, 58)
+    portrait:SetDrawLayer("ARTWORK")
+    portrait:SetAlpha(1)
+    portrait:Show()
 
-    -- Retail's TitleContainer: TaxiMerchant sits on the window itself, under the OVERLAY title metal.
-    if _G.TaxiMerchant then
-        _G.TaxiMerchant:Hide()
-    end
+    -- Retail's TitleContainer: stock title sits on the window itself, under the OVERLAY title metal.
+    hideStockTitle()
     local titleBar = CreateFrame("Frame", nil, taxiFrame)
+    titleBar:SetFrameLevel(chrome:GetFrameLevel() + 1)
     titleBar:SetPoint("TOPLEFT", taxiFrame, "TOPLEFT", 58, -1)
     titleBar:SetPoint("TOPRIGHT", taxiFrame, "TOPRIGHT", -24, -1)
     titleBar:SetHeight(20)
     local title = titleBar:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    title._duiOwned = true
     title:SetPoint("TOPLEFT", titleBar, "TOPLEFT", 0, -5)
     title:SetPoint("TOPRIGHT", titleBar, "TOPRIGHT", 0, -5)
     title:SetJustifyH("CENTER")
     title:SetText(localized("Flight Map"))
 
-    dressCloseButton(_G.TaxiCloseButton, taxiFrame)
+    dressCloseButton(getTaxiCloseButton(), taxiFrame)
 
     local inset = CreateFrame("Frame", nil, taxiFrame)
     inset:EnableMouse(false)
@@ -308,12 +384,17 @@ local function buildTaxiFrame()
     applySlices(inset, "InsetFrameTemplate")
 
     -- Retail's map IS the inset background, its trim drawn over the map edge: no margin to squeeze it.
-    local taxiMap = _G.TaxiMap
+    local taxiMap = getTaxiMap()
     if taxiMap then
+        taxiMap._duiOwned = true
         taxiMap:ClearAllPoints()
         taxiMap:SetPoint("TOPLEFT", taxiFrame, "TOPLEFT", INSET_LEFT, INSET_TOP)
         taxiMap:SetSize(MAP_SIZE, MAP_SIZE)
+        if taxiMap.SetHorizTile then taxiMap:SetHorizTile(false) end
+        if taxiMap.SetVertTile then taxiMap:SetVertTile(false) end
         taxiMap:SetDrawLayer("ARTWORK")
+        taxiMap:SetAlpha(1)
+        taxiMap:Show()
     end
 
     local routeMap = _G.TaxiRouteMap
@@ -321,7 +402,7 @@ local function buildTaxiFrame()
         routeMap:ClearAllPoints()
         routeMap:SetAllPoints(taxiMap)
         routeMap:SetSize(MAP_SIZE, MAP_SIZE)
-        routeMap:SetFrameLevel(inset:GetFrameLevel() + 2)
+        routeMap:SetFrameLevel(chrome:GetFrameLevel() + 1)
 
         hoverPin = CreateFrame("Frame", nil, routeMap)
         hoverPin:Hide()
