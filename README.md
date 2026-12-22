@@ -1,15 +1,6 @@
-# 🐉 DragonUI
+# 🐉 DragonUI — MoP 5.4.8
 
-A modular, fully customizable UI for World of Warcraft 3.3.5a, with retail and WoW Forever styles.
-
-<div align="center">
-<img alt="WoW 3.3.5a" src="https://shieldcn.dev/badge/WoW-3.3.5a.svg?logo=ri:GiCrossedSwords&amp;split=true&amp;color=fe7d37&amp;labelColor=3f3f46&amp;logoColor=fff&amp;labelTextColor=fff&amp;size=xs">
-<a href="https://github.com/NeticSoul/DragonUI/releases/latest"><img alt="Version" src="https://shieldcn.dev/github/release/NeticSoul/DragonUI.svg?label=Version&amp;logo=ri:GoTag&amp;split=true&amp;color=94d82d&amp;labelColor=3f3f46&amp;logoColor=fff&amp;labelTextColor=fff&amp;size=xs"></a>
-<a href="https://github.com/NeticSoul/DragonUI/releases"><img alt="Downloads" src="https://shieldcn.dev/github/downloads/NeticSoul/DragonUI.svg?label=Downloads&amp;logo=ri:GoDownload&amp;split=true&amp;color=a400ff&amp;labelColor=3f3f46&amp;logoColor=fff&amp;labelTextColor=fff&amp;valueTextColor=fff&amp;size=xs"></a>
-<a href="https://discord.gg/C9PDJEr2uh"><img alt="Discord" src="https://shieldcn.dev/discord/members/C9PDJEr2uh.svg?label=Discord&amp;logo=discord&amp;split=true&amp;color=5865F2&amp;labelColor=3f3f46&amp;logoColor=fff&amp;labelTextColor=fff&amp;valueTextColor=fff&amp;size=xs"></a>
-<a href="LICENSE"><img alt="License: MIT" src="https://shieldcn.dev/badge/License-MIT.svg?logo=ri:GoLaw&amp;split=true&amp;color=dfb317&amp;labelColor=3f3f46&amp;logoColor=fff&amp;labelTextColor=fff&amp;size=xs"></a>
-<a href="https://ko-fi.com/neticsoul"><img alt="Support on Ko-fi" src="https://shieldcn.dev/badge/Support-Ko--fi.svg?logo=kofi&amp;split=true&amp;color=ff5e5b&amp;labelColor=3f3f46&amp;logoColor=fff&amp;labelTextColor=fff&amp;valueTextColor=fff&amp;size=xs"></a>
-</div>
+A **World of Warcraft 5.4.8 (Mists of Pandaria)** port of [NeticSoul/DragonUI](https://github.com/NeticSoul/DragonUI) — a modular, fully customizable Dragonflight-inspired UI with retail and WoW Forever styles.
 
 <kbd><img alt="DragonUI in game" src=".github/readme/cover.jpg"></kbd>
 
@@ -26,15 +17,16 @@ A modular, fully customizable UI for World of Warcraft 3.3.5a, with retail and W
 
 ## 📥 Download
 
-[![Download the latest release](https://shieldcn.dev/github/release/NeticSoul/DragonUI.svg?label=Download&logo=ri:GoDownload&split=true&color=2ea043&labelColor=3f3f46&logoColor=fff&labelTextColor=fff&valueTextColor=fff&size=lg)](https://github.com/NeticSoul/DragonUI/releases/download/v3.0/DragonUI-3.0.zip)
+Clone or download this repository from [alan-rep/DragonUI548](https://github.com/alan-rep/DragonUI548.git) (using Git or GitHub's **Code → Download ZIP** button).
 
-Want the newest changes early? Get the [main branch](https://github.com/NeticSoul/DragonUI/archive/refs/heads/main.zip), but expect it to be less tested.
+> **Looking for WotLK 3.3.5a?** Visit the original upstream project at [NeticSoul/DragonUI](https://github.com/NeticSoul/DragonUI).
 
 ## 📦 Installation
 
 1. Download the ZIP and extract it.
 2. Copy both `DragonUI` and `DragonUI_Options` to `World of Warcraft/Interface/AddOns/`.
-3. Start the game and check that both are enabled in the AddOns list.
+3. Start WoW 5.4.8 and check that both are enabled in the AddOns list.
+   - If you use DragonUI's **Nameplates** module, disable other nameplate addons (such as TidyPlates) to avoid frame conflicts.
 4. Open the settings with `/dui`.
 
 **Upgrading from an old version?**
@@ -42,6 +34,15 @@ Want the newest changes early? Get the [main branch](https://github.com/NeticSou
 1. Delete the old `DragonUI` and `DragonUI_Options` folders from `Interface/AddOns/`.
 2. Install the new version with the steps above.
 3. In game, type `/dui`, open **Profiles** and click **Reset Profile** to start from the new defaults. This erases your previous settings and frame positions.
+
+## 🛠️ What's Adapted for MoP 5.4.8
+
+- **Core & Libraries:** Updated TOC interface (`50400`), core API shims, dark mode, and embedded libraries (`AbsorbsMonitor-1.0`, `AceComm-3.0`, `LibHealComm-4.0`, `LibKeyBound-1.0`, `LibSwingTimer-1.0`) for 5.4.8 APIs and CLEU format.
+- **Action Bars & Buttons:** Adapted main bars, stance bar (`StanceButton`), vehicle/override bar (`OverrideActionBar`), extra bar, castbar, and fixed stuck red auto-attack flash when shapeshifting onto empty slots or leaving combat.
+- **Unit Frames:** Adapted player, target, party, pet, and unit frame layers for 5.4.8 power/mana APIs and frame structures.
+- **Nameplates:** Added MoP `NamePlate%d+` two-child (`barFrame` / `nameFrame`) discovery, 5.4.8 CLEU argument normalization, and native bar texture suppression (including on tapped/gray units).
+- **Panels & Menus:** Adapted Character Panel (5.4.8 Honor/Conquest currency and `GetPersonalRatedInfo`), Spellbook (including spell drag-and-drop), Talents, Professions, Loot skin, and fixed Game Menu `ESC` taint (`VoiceChatTalkers:Hide()`).
+- **World & Inventory:** Adapted World Map, Minimap, Objective Tracker, Bags/Bagster, and `DragonUI_Options` AceGUI widgets.
 
 ## ✨ Features
 
@@ -100,41 +101,21 @@ Want the newest changes early? Get the [main branch](https://github.com/NeticSou
 
 ## 🔧 Commands
 
-| Command | Action |
-|---------|--------|
-| `/dui` | Open the settings |
-| `/dui edit` | Toggle Edit Mode |
-| `/dui farm` | Toggle the minimap's Farm Mode |
-| `/dui help` | List every command |
-| `/sort` | Sort your bags |
-| `/tt <message>` | Whisper your current target |
-| `/rl` | Reload the UI |
+| Command         | Action                         |
+| --------------- | ------------------------------ |
+| `/dui`          | Open the settings              |
+| `/dui edit`     | Toggle Edit Mode               |
+| `/dui farm`     | Toggle the minimap's Farm Mode |
+| `/dui help`     | List every command             |
+| `/sort`         | Sort your bags                 |
+| `/tt <message>` | Whisper your current target    |
+| `/rl`           | Reload the UI                  |
 
 ## 💬 Community
 
 Join the Discord to get help, share your setup and follow development:
 
 <a href="https://discord.gg/C9PDJEr2uh"><img alt="Join the DragonUI Discord" src="https://discord.com/api/guilds/381471631643639820/widget.png?style=banner2"></a>
-
-## 🏆 Hall of Fame
-
-The people who have opened the most issues and pull requests. Updated every month.
-
-<!-- hall-of-fame:start -->
-<p>
-<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/NeticSoul/DragonUI/hall-of-fame/rows/issuers-head-dark.svg"><img width="49.9%" align="top" alt="Top 10 issuers" src="https://raw.githubusercontent.com/NeticSoul/DragonUI/hall-of-fame/rows/issuers-head-light.svg"></picture><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/NeticSoul/DragonUI/hall-of-fame/rows/contributors-head-dark.svg"><img width="49.9%" align="top" alt="Top 10 contributors" src="https://raw.githubusercontent.com/NeticSoul/DragonUI/hall-of-fame/rows/contributors-head-light.svg"></picture><br>
-<a href="https://github.com/Marewick"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/NeticSoul/DragonUI/hall-of-fame/rows/issuers-1-dark.svg"><img width="49.9%" align="top" alt="Marewick" src="https://raw.githubusercontent.com/NeticSoul/DragonUI/hall-of-fame/rows/issuers-1-light.svg"></picture></a><a href="https://github.com/PentSec"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/NeticSoul/DragonUI/hall-of-fame/rows/contributors-1-dark.svg"><img width="49.9%" align="top" alt="PentSec" src="https://raw.githubusercontent.com/NeticSoul/DragonUI/hall-of-fame/rows/contributors-1-light.svg"></picture></a><br>
-<a href="https://github.com/mikki33"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/NeticSoul/DragonUI/hall-of-fame/rows/issuers-2-dark.svg"><img width="49.9%" align="top" alt="mikki33" src="https://raw.githubusercontent.com/NeticSoul/DragonUI/hall-of-fame/rows/issuers-2-light.svg"></picture></a><a href="https://github.com/tje3d"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/NeticSoul/DragonUI/hall-of-fame/rows/contributors-2-dark.svg"><img width="49.9%" align="top" alt="tje3d" src="https://raw.githubusercontent.com/NeticSoul/DragonUI/hall-of-fame/rows/contributors-2-light.svg"></picture></a><br>
-<a href="https://github.com/Vortikai"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/NeticSoul/DragonUI/hall-of-fame/rows/issuers-3-dark.svg"><img width="49.9%" align="top" alt="Vortikai" src="https://raw.githubusercontent.com/NeticSoul/DragonUI/hall-of-fame/rows/issuers-3-light.svg"></picture></a><a href="https://github.com/sorcerer-merlin"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/NeticSoul/DragonUI/hall-of-fame/rows/contributors-3-dark.svg"><img width="49.9%" align="top" alt="sorcerer-merlin" src="https://raw.githubusercontent.com/NeticSoul/DragonUI/hall-of-fame/rows/contributors-3-light.svg"></picture></a><br>
-<a href="https://github.com/Flecked42"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/NeticSoul/DragonUI/hall-of-fame/rows/issuers-4-dark.svg"><img width="49.9%" align="top" alt="Flecked42" src="https://raw.githubusercontent.com/NeticSoul/DragonUI/hall-of-fame/rows/issuers-4-light.svg"></picture></a><a href="https://github.com/Andyk10"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/NeticSoul/DragonUI/hall-of-fame/rows/contributors-4-dark.svg"><img width="49.9%" align="top" alt="Andyk10" src="https://raw.githubusercontent.com/NeticSoul/DragonUI/hall-of-fame/rows/contributors-4-light.svg"></picture></a><br>
-<a href="https://github.com/ARxenon"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/NeticSoul/DragonUI/hall-of-fame/rows/issuers-5-dark.svg"><img width="49.9%" align="top" alt="ARxenon" src="https://raw.githubusercontent.com/NeticSoul/DragonUI/hall-of-fame/rows/issuers-5-light.svg"></picture></a><a href="https://github.com/nadugi"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/NeticSoul/DragonUI/hall-of-fame/rows/contributors-5-dark.svg"><img width="49.9%" align="top" alt="nadugi" src="https://raw.githubusercontent.com/NeticSoul/DragonUI/hall-of-fame/rows/contributors-5-light.svg"></picture></a><br>
-<a href="https://github.com/kefirok"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/NeticSoul/DragonUI/hall-of-fame/rows/issuers-6-dark.svg"><img width="49.9%" align="top" alt="kefirok" src="https://raw.githubusercontent.com/NeticSoul/DragonUI/hall-of-fame/rows/issuers-6-light.svg"></picture></a><a href="https://github.com/Raz0r1337"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/NeticSoul/DragonUI/hall-of-fame/rows/contributors-6-dark.svg"><img width="49.9%" align="top" alt="Raz0r1337" src="https://raw.githubusercontent.com/NeticSoul/DragonUI/hall-of-fame/rows/contributors-6-light.svg"></picture></a><br>
-<a href="https://github.com/Raz0r1337"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/NeticSoul/DragonUI/hall-of-fame/rows/issuers-7-dark.svg"><img width="49.9%" align="top" alt="Raz0r1337" src="https://raw.githubusercontent.com/NeticSoul/DragonUI/hall-of-fame/rows/issuers-7-light.svg"></picture></a><a href="https://github.com/akawula"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/NeticSoul/DragonUI/hall-of-fame/rows/contributors-7-dark.svg"><img width="49.9%" align="top" alt="akawula" src="https://raw.githubusercontent.com/NeticSoul/DragonUI/hall-of-fame/rows/contributors-7-light.svg"></picture></a><br>
-<a href="https://github.com/TonyG-Bot"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/NeticSoul/DragonUI/hall-of-fame/rows/issuers-8-dark.svg"><img width="49.9%" align="top" alt="TonyG-Bot" src="https://raw.githubusercontent.com/NeticSoul/DragonUI/hall-of-fame/rows/issuers-8-light.svg"></picture></a><a href="https://github.com/MarrowB83"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/NeticSoul/DragonUI/hall-of-fame/rows/contributors-8-dark.svg"><img width="49.9%" align="top" alt="MarrowB83" src="https://raw.githubusercontent.com/NeticSoul/DragonUI/hall-of-fame/rows/contributors-8-light.svg"></picture></a><br>
-<a href="https://github.com/zacone33"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/NeticSoul/DragonUI/hall-of-fame/rows/issuers-9-dark.svg"><img width="49.9%" align="top" alt="zacone33" src="https://raw.githubusercontent.com/NeticSoul/DragonUI/hall-of-fame/rows/issuers-9-light.svg"></picture></a><a href="https://github.com/Ahmedrn"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/NeticSoul/DragonUI/hall-of-fame/rows/contributors-9-dark.svg"><img width="49.9%" align="top" alt="Ahmedrn" src="https://raw.githubusercontent.com/NeticSoul/DragonUI/hall-of-fame/rows/contributors-9-light.svg"></picture></a><br>
-<a href="https://github.com/jimylima00-png"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/NeticSoul/DragonUI/hall-of-fame/rows/issuers-10-dark.svg"><img width="49.9%" align="top" alt="jimylima00-png" src="https://raw.githubusercontent.com/NeticSoul/DragonUI/hall-of-fame/rows/issuers-10-light.svg"></picture></a><a href="https://github.com/Stefan2102"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/NeticSoul/DragonUI/hall-of-fame/rows/contributors-10-dark.svg"><img width="49.9%" align="top" alt="Stefan2102" src="https://raw.githubusercontent.com/NeticSoul/DragonUI/hall-of-fame/rows/contributors-10-light.svg"></picture></a>
-</p>
-<!-- hall-of-fame:end -->
 
 ## 🙏 Credits and References
 
@@ -203,9 +184,3 @@ DragonUI's own code is released under the [MIT License](LICENSE). Bundled librar
 ## 📎 Disclaimer
 
 DragonUI is a free, fan-made addon. No content is sold and no in-game advantages are provided. Donations are entirely voluntary. Not affiliated with or endorsed by Blizzard Entertainment.
-
-## ☕ Support the Project
-
-[![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/neticsoul)
-
-🪙 Bitcoin: `bc1q8yavz8857lzdfttas584892gf82y0u3wdfjz0a`
