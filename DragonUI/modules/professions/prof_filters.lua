@@ -9,29 +9,54 @@ P.Filters = F
 
 -- Server-side filters go through the stock calls and Blizzard's own rules; only Skill-up only is client-side.
 local function afterFilterChange()
-    TradeSkillListScrollFrameScrollBar:SetValue(0)
-    FauxScrollFrame_SetOffset(TradeSkillListScrollFrame, 0)
-    TradeSkillFrame_Update()
+    if TradeSkillListScrollFrameScrollBar then
+        TradeSkillListScrollFrameScrollBar:SetValue(0)
+    end
+    if TradeSkillListScrollFrame and FauxScrollFrame_SetOffset then
+        FauxScrollFrame_SetOffset(TradeSkillListScrollFrame, 0)
+    end
+    if TradeSkillFrame_Update then
+        TradeSkillFrame_Update()
+    end
     P.Fire("FiltersChanged")
 end
 
 function F.HaveMaterials()
-    return TradeSkillFrameAvailableFilterCheckButton:GetChecked() and true or false
+    local box = TradeSkillFrameAvailableFilterCheckButton
+    if box then
+        return box:GetChecked() and true or false
+    end
+    if TradeSkillFrame and TradeSkillFrame.filterTbl then
+        return TradeSkillFrame.filterTbl.hasMaterials and true or false
+    end
+    return F.haveMaterials and true or false
 end
 
 -- Clicking the stock checkbox runs Blizzard's OnClick and keeps the state Blizzard re-applies on every open.
 function F.ToggleHaveMaterials()
     local box = TradeSkillFrameAvailableFilterCheckButton
-    local before = box:GetChecked() and true or false
-    box:Click()
-    if (box:GetChecked() and true or false) == before then
-        box:SetChecked(not before)
-        TradeSkillOnlyShowMakeable(not before)
+    if box then
+        local before = box:GetChecked() and true or false
+        box:Click()
+        if (box:GetChecked() and true or false) == before then
+            box:SetChecked(not before)
+            TradeSkillOnlyShowMakeable(not before)
+        end
+    else
+        local nextVal = not F.HaveMaterials()
+        F.haveMaterials = nextVal
+        if TradeSkillFrame and TradeSkillFrame.filterTbl then
+            TradeSkillFrame.filterTbl.hasMaterials = nextVal
+        end
+        if type(TradeSkillOnlyShowMakeable) == "function" then
+            TradeSkillOnlyShowMakeable(nextVal)
+        end
     end
     P.Fire("FiltersChanged")
 end
 
 local function selectedIndex(getter, count)
+    if type(getter) ~= "function" then return 0 end
     if getter(0) then return 0 end
     for i = 1, count do
         if getter(i) then return i end
@@ -40,7 +65,7 @@ local function selectedIndex(getter, count)
 end
 
 function F.SubClasses()
-    return { GetTradeSkillSubClasses() }
+    return type(GetTradeSkillSubClasses) == "function" and { GetTradeSkillSubClasses() } or {}
 end
 
 function F.SubClassIndex()
@@ -48,7 +73,7 @@ function F.SubClassIndex()
 end
 
 function F.Slots()
-    return { GetTradeSkillInvSlots() }
+    return type(GetTradeSkillInvSlots) == "function" and { GetTradeSkillInvSlots() } or {}
 end
 
 function F.SlotIndex()
@@ -57,22 +82,37 @@ end
 
 -- Same rule as TradeSkillSubClassDropDownButton_OnClick: a slot that no longer applies falls back to all slots.
 function F.SetSubClass(i)
-    SetTradeSkillSubClassFilter(i, 1, 1)
+    if type(SetTradeSkillSubClassFilter) == "function" then
+        SetTradeSkillSubClassFilter(i, 1, 1)
+    end
     local list = F.SubClasses()
-    TradeSkillSubClassDropDownText:SetText(i == 0 and ALL_SUBCLASSES or list[i] or ALL_SUBCLASSES)
-    if i ~= 0 and TradeSkillFilterFrame_InvSlotName(GetTradeSkillInvSlots()) ~= F.slotName then
-        SetTradeSkillInvSlotFilter(0, 1, 1)
-        TradeSkillInvSlotDropDownText:SetText(ALL_INVENTORY_SLOTS)
+    if TradeSkillSubClassDropDownText then
+        TradeSkillSubClassDropDownText:SetText(i == 0 and ALL_SUBCLASSES or list[i] or ALL_SUBCLASSES)
+    end
+    if i ~= 0 and type(TradeSkillFilterFrame_InvSlotName) == "function"
+        and TradeSkillFilterFrame_InvSlotName(GetTradeSkillInvSlots()) ~= F.slotName then
+        if type(SetTradeSkillInvSlotFilter) == "function" then
+            SetTradeSkillInvSlotFilter(0, 1, 1)
+        end
+        if TradeSkillInvSlotDropDownText then
+            TradeSkillInvSlotDropDownText:SetText(ALL_INVENTORY_SLOTS)
+        end
     end
     afterFilterChange()
 end
 
 -- Mirrors TradeSkillInvSlotDropDownButton_OnClick, including what it records as the selected slot.
 function F.SetSlot(i)
-    SetTradeSkillInvSlotFilter(i, 1, 1)
+    if type(SetTradeSkillInvSlotFilter) == "function" then
+        SetTradeSkillInvSlotFilter(i, 1, 1)
+    end
     local list = F.Slots()
-    TradeSkillInvSlotDropDownText:SetText(i == 0 and ALL_INVENTORY_SLOTS or list[i] or ALL_INVENTORY_SLOTS)
-    F.slotName = TradeSkillFilterFrame_InvSlotName(GetTradeSkillInvSlots())
+    if TradeSkillInvSlotDropDownText then
+        TradeSkillInvSlotDropDownText:SetText(i == 0 and ALL_INVENTORY_SLOTS or list[i] or ALL_INVENTORY_SLOTS)
+    end
+    if type(TradeSkillFilterFrame_InvSlotName) == "function" then
+        F.slotName = TradeSkillFilterFrame_InvSlotName(GetTradeSkillInvSlots())
+    end
     afterFilterChange()
 end
 

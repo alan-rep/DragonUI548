@@ -11,6 +11,13 @@ local CANVAS = { WorldMapDetailFrame, WorldMapBlobFrame, WorldMapButton, WorldMa
     -- Scrolled frames draw in child order, ignoring levels, so these go last to stay on top.
     WorldMapCorpse, WorldMapDeathRelease }
 
+-- In WoW 5.4.8, moving the player arrow or ping frames inside a ScrollFrame freezes them and leaves
+-- a ghost render artifact after closing the map. Lift them onto WorldMapFrame while zoomed.
+local OVERLAY_NAMES = {
+    "WorldMapPlayer", "WorldMapPlayerLower", "WorldMapPlayerUpper",
+    "WorldMapPing", "PlayerArrowFrame", "PlayerArrowEffectFrame",
+}
+
 WM.zoom = 1
 
 local clip, content
@@ -19,6 +26,11 @@ local level = 1
 local viewX, viewY = 0, 0
 local mapKey
 local homes = {}
+local lifted = {}
+local overlayHomes = {}
+local overlayScales = {}
+local overlayLevels = {}
+local overlayAlphas = {}
 local panning, moved, panX, panY, panViewX, panViewY, panScale
 local cursorInside = true
 local muted = {}
@@ -32,6 +44,97 @@ local function moveTo(frame, parent)
     local frameLevel = frame:GetFrameLevel()
     frame:SetParent(parent)
     frame:SetFrameLevel(frameLevel)
+end
+
+local function isInCanvas(frame)
+    for _, c in ipairs(CANVAS) do
+        if c == frame then return true end
+    end
+    return false
+end
+
+local function liftOverlay(overlay)
+    if not overlay or lifted[overlay] then return end
+    local parent = overlay:GetParent()
+    if not parent or not isInCanvas(parent) then return end
+    lifted[overlay] = true
+    overlayHomes[overlay] = parent
+    overlayScales[overlay] = overlay:GetScale() or 1
+    overlayLevels[overlay] = overlay:GetFrameLevel() or 1
+    overlayAlphas[overlay] = overlay:GetAlpha() or 1
+    overlay:SetParent(WorldMapFrame)
+    overlay:SetFrameLevel(math.max(overlayLevels[overlay], (WORLDMAP_POI_FRAMELEVEL or 10) + 100))
+end
+
+local function liftMapOverlays()
+    for _, name in ipairs(OVERLAY_NAMES) do
+        liftOverlay(_G[name])
+    end
+    -- Also lift any 3D Model child of the canvas frames (e.g. ping/arrow models).
+    for _, parent in ipairs(CANVAS) do
+        if parent and parent.GetChildren then
+            for _, child in ipairs({ parent:GetChildren() }) do
+                if child and child.IsObjectType and child:IsObjectType("Model") then
+                    liftOverlay(child)
+                end
+            end
+        end
+    end
+end
+
+local function syncLiftedOverlays()
+    local canvasScale = WM.canvasScale or 1
+    for overlay in pairs(lifted) do
+        local home = overlayHomes[overlay]
+        local homeScale
+        if home == WorldMapDetailFrame or home == WorldMapButton or home == WorldMapBlobFrame then
+            homeScale = canvasScale
+        else
+            homeScale = (home and home:GetScale()) or 1
+        end
+        overlay:SetScale((overlayScales[overlay] or 1) * homeScale)
+    end
+end
+
+local function clipLiftedOverlays()
+    if not clip or not clip:IsShown() then return end
+    local cl, cb, cw, ch = clip:GetRect()
+    if not cl then return end
+    local cs = clip:GetEffectiveScale()
+    local cLeft, cRight = cl * cs, (cl + cw) * cs
+    local cBottom, cTop = cb * cs, (cb + ch) * cs
+    for overlay in pairs(lifted) do
+        local cx, cy = overlay:GetCenter()
+        if cx and cy then
+            local os = overlay:GetEffectiveScale()
+            local x, y = cx * os, cy * os
+            local inside = x >= cLeft and x <= cRight and y >= cBottom and y <= cTop
+            overlay:SetAlpha(inside and (overlayAlphas[overlay] or 1) or 0)
+        end
+    end
+end
+
+local function restoreLiftedOverlays()
+    for overlay in pairs(lifted) do
+        local home = overlayHomes[overlay]
+        if home then
+            overlay:SetParent(home)
+        end
+        if overlayScales[overlay] then
+            overlay:SetScale(overlayScales[overlay])
+        end
+        if overlayLevels[overlay] then
+            overlay:SetFrameLevel(overlayLevels[overlay])
+        end
+        if overlayAlphas[overlay] then
+            overlay:SetAlpha(overlayAlphas[overlay])
+        end
+        lifted[overlay] = nil
+        overlayHomes[overlay] = nil
+        overlayScales[overlay] = nil
+        overlayLevels[overlay] = nil
+        overlayAlphas[overlay] = nil
+    end
 end
 
 local function clampView()
@@ -86,11 +189,15 @@ function WM.LayoutZoom()
     content:SetSize(WM.canvasW, WM.canvasH)
     clampView()
     anchorDetail()
+    syncLiftedOverlays()
+    clipLiftedOverlays()
     return true
 end
 
 local function adopt()
     mapKey = currentMapKey()
+    -- Lift arrow/ping/model overlays out BEFORE moving canvas frames into the ScrollFrame.
+    liftMapOverlays()
     clip:Show()
     for _, frame in ipairs(CANVAS) do
         homes[frame] = frame:GetParent()
@@ -104,21 +211,47 @@ local function adopt()
     clip:RegisterEvent("PLAYER_REGEN_DISABLED")
 end
 
+local function hideMapOverlays()
+    if type(ShowWorldMapArrowFrame) == "function" then
+        ShowWorldMapArrowFrame(0)
+    end
+    for _, name in ipairs(OVERLAY_NAMES) do
+        local f = _G[name]
+        if f then
+            if name == "WorldMapPing" then
+                f.timer = 0
+                if f.fadeOut and f.fadeOut.Stop then f.fadeOut:Stop() end
+                if f.loop and f.loop.Stop then f.loop:Stop() end
+            end
+            if f.Hide then
+                f:Hide()
+            end
+        end
+    end
+end
+
 local function unzoom()
     if WM.zoom == 1 then return end
     panning = nil
     setMapMouse(true)
     WM.zoom, level, viewX, viewY = 1, 1, 0, 0
     clip:UnregisterAllEvents()
-    for frame, home in pairs(homes) do
-        moveTo(frame, home)
-        homes[frame] = nil
+    for _, frame in ipairs(CANVAS) do
+        local home = homes[frame]
+        if home then
+            moveTo(frame, home)
+            homes[frame] = nil
+        end
     end
+    restoreLiftedOverlays()
     moveTo(WorldMapFrameAreaFrame, WorldMapButton)
     WorldMapFrameAreaFrame:ClearAllPoints()
     WorldMapFrameAreaFrame:SetPoint("TOP", WorldMapButton, "TOP", 0, -10)
     clip:Hide()
     WM.Layout(true)
+    if not WorldMapFrame:IsShown() then
+        hideMapOverlays()
+    end
 end
 
 function WM.ResetZoom()
@@ -190,6 +323,7 @@ local function updatePan()
     if viewX == oldX and viewY == oldY then return end
     moved = true
     anchorDetail()
+    clipLiftedOverlays()
     -- Blobs are rasterised where they were drawn and would stay behind.
     if WM.RedrawBlobs then WM.RedrawBlobs() end
 end
@@ -203,6 +337,7 @@ local function onUpdate()
         updatePan()
         return
     end
+    clipLiftedOverlays()
     local inside = not not clip:IsMouseOver()
     if inside ~= cursorInside then setMapMouse(inside) end
 end
@@ -228,6 +363,7 @@ function WM.BuildZoom()
     clip:SetScript("OnEvent", onEvent)
     -- Fires when the map closes too, since the clip is only shown while zoomed.
     clip:SetScript("OnHide", WM.ResetZoom)
+    WorldMapFrame:HookScript("OnHide", hideMapOverlays)
 
     WorldMapButton:EnableMouseWheel(true)
     WorldMapButton:HookScript("OnMouseWheel", onWheel)
