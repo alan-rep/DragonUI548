@@ -101,15 +101,15 @@ Clone or download this repository from [alan-rep/DragonUI548](https://github.com
 
 ## 🔧 Commands
 
-| Command | Action |
-|---------|--------|
-| `/dui` | Open the settings |
-| `/dui edit` | Toggle Edit Mode |
-| `/dui farm` | Toggle the minimap's Farm Mode |
-| `/dui help` | List every command |
-| `/sort` | Sort your bags |
-| `/tt <message>` | Whisper your current target |
-| `/rl` | Reload the UI |
+| Command         | Action                         |
+| --------------- | ------------------------------ |
+| `/dui`          | Open the settings              |
+| `/dui edit`     | Toggle Edit Mode               |
+| `/dui farm`     | Toggle the minimap's Farm Mode |
+| `/dui help`     | List every command             |
+| `/sort`         | Sort your bags                 |
+| `/tt <message>` | Whisper your current target    |
+| `/rl`           | Reload the UI                  |
 
 ## 💬 Community
 
