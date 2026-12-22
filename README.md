@@ -184,9 +184,3 @@ DragonUI's own code is released under the [MIT License](LICENSE). Bundled librar
 ## 📎 Disclaimer
 
 DragonUI is a free, fan-made addon. No content is sold and no in-game advantages are provided. Donations are entirely voluntary. Not affiliated with or endorsed by Blizzard Entertainment.
-
-## ☕ Support the Project
-
-[![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/neticsoul)
-
-🪙 Bitcoin: `bc1q8yavz8857lzdfttas584892gf82y0u3wdfjz0a`
