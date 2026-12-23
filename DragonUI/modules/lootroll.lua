@@ -386,7 +386,11 @@ local function AutoRollOnLoot(_, _, rollID)
     local cfg = addon.db and addon.db.profile and addon.db.profile.lootroll
     if not (cfg and cfg.autoRoll) then return end
 
-    if UnitLevel("player") ~= (MAX_PLAYER_LEVEL or 80) then return end
+    local maxLevel = (GetMaxPlayerLevel and GetMaxPlayerLevel())
+        or (MAX_PLAYER_LEVEL_TABLE and GetExpansionLevel and MAX_PLAYER_LEVEL_TABLE[GetExpansionLevel()])
+        or MAX_PLAYER_LEVEL
+        or 90
+    if UnitLevel("player") < maxLevel then return end
 
     local _, _, _, quality, bindOnPickUp, _, canGreed, canDisenchant = GetLootRollItemInfo(rollID)
     if quality ~= GREEN_QUALITY or bindOnPickUp then return end
