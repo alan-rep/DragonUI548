@@ -26,21 +26,33 @@ local function specAndClass(classDisplay)
     return spec .. " " .. classDisplay
 end
 
+local function classColorHex(classFile)
+    local c = classFile and RAID_CLASS_COLORS and RAID_CLASS_COLORS[classFile]
+    if not c then return "ffffffff" end
+    return string.format("ff%02x%02x%02x", c.r * 255, c.g * 255, c.b * 255)
+end
+
 local function levelString()
     local level = UnitLevel("player") or 1
     local race = UnitRace("player") or ""
     local classDisplay, classFile = UnitClass("player")
-    local colored = classColored(specAndClass(classDisplay or ""), classFile)
+    local specClass = specAndClass(classDisplay or "")
+    local colored = classColored(specClass, classFile)
     local fmt = PLAYER_LEVEL_NO_SPEC or PLAYER_LEVEL
-    local ok, result = pcall(string.format, fmt, level, race, colored)
-    if ok and result then
-        return result
-    end
-    -- Fallback if PLAYER_LEVEL expects 4 placeholders (level, race, spec, class)
-    local spec = (CP.ActiveSpec and CP.ActiveSpec()) or ""
-    ok, result = pcall(string.format, PLAYER_LEVEL, level, race, classColored(spec, classFile), classColored(classDisplay or "", classFile))
-    if ok and result then
-        return result
+    if fmt and fmt:find("|c", 1, true) then
+        -- MoP 5.4.8+ embeds |c%s (or |c%2$s) in PLAYER_LEVEL_NO_SPEC and omits race; insert race before the class color.
+        local ok, result = pcall(string.format, fmt, level, classColorHex(classFile), specClass)
+        if ok and result then
+            if race ~= "" then
+                result = result:gsub("(|c%x%x%x%x%x%x%x%x)", function(c) return race .. " " .. c end, 1)
+            end
+            return result
+        end
+    else
+        local ok, result = pcall(string.format, fmt, level, race, colored)
+        if ok and result then
+            return result
+        end
     end
     return string.format("%s %s %s", tostring(level), race, colored)
 end
@@ -56,7 +68,14 @@ local function placeLevelLine()
     local y = LEVEL_Y_ALONE
     if guildLine and guildLine:IsShown() then y = LEVEL_Y_PAIRED end
     line:ClearAllPoints()
-    line:SetPoint("CENTER", pane, "TOP", 0, y)
+    -- On MoP 5.4.8, PaperDollFrame stretches to the full expanded width (551px), which pushes a
+    -- TOP-centered line into the sidebar tabs. Center in the open band between portrait (64) and tab 1 (404).
+    local cf = _G.CharacterFrame
+    if cf and cf.InsetRight then
+        line:SetPoint("CENTER", cf, "TOPLEFT", 234, y)
+    else
+        line:SetPoint("CENTER", pane, "TOP", 0, y)
+    end
 end
 
 -- Wrath dropped the guild line: PaperDollFrame.lua has the SetGuild call commented out, so

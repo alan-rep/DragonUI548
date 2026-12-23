@@ -1006,11 +1006,43 @@ local function refresh()
     CP.RelayoutSidebar()
 end
 
+local BLIZZ_MOP_SIDEBAR_FRAMES = {
+    "CharacterStatsPane",
+    "PaperDollTitlesPane",
+    "PaperDollEquipmentManagerPane",
+    "PaperDollSidebarTabs",
+    "CharacterFrameExpandButton",
+}
+
+local function suppressBlizzMopSidebar()
+    for _, frameName in ipairs(BLIZZ_MOP_SIDEBAR_FRAMES) do
+        local f = _G[frameName]
+        if f then
+            if not f._duiOrigShow then
+                f._duiOrigShow = f.Show
+                f.Show = f.Hide
+            end
+            f:Hide()
+        end
+    end
+end
+
+local function restoreBlizzMopSidebar()
+    for _, frameName in ipairs(BLIZZ_MOP_SIDEBAR_FRAMES) do
+        local f = _G[frameName]
+        if f and f._duiOrigShow then
+            f.Show = f._duiOrigShow
+            f._duiOrigShow = nil
+        end
+    end
+end
+
 -- PaperDollFrame's OnShow hook outlives a disable, and re-widening CharacterFrame for a sidebar the
 -- restore has already put away is what left the window stretched with nothing in the gap.
 local function expand()
     local cf = _G.CharacterFrame
     if not cf or not CP:CanLayout() or not CP:Enabled() then return end
+    suppressBlizzMopSidebar()
     buildSidebar()
     if not pane then return end
     cf:SetWidth(EXPANDED_WIDTH)
@@ -1038,6 +1070,7 @@ end
 -- Deliberately ungated, unlike collapse(): the module flag is already off by the time a restore
 -- runs, so anything that asks CP:Enabled() first would decline to clean up after itself.
 function CP.RestoreSidebar()
+    restoreBlizzMopSidebar()
     local cf = _G.CharacterFrame
     if cf and cf.InsetRight then cf.InsetRight:Hide() end
     -- Hand the average back to itemlevel.lua, which has been holding it hidden for us.
@@ -1086,13 +1119,32 @@ events:SetScript("OnEvent", function(_, event, unit)
     if pane and pane:IsVisible() then refresh() end
 end)
 
+local expandCollapseHooked = false
+
 CP:RegisterBuilder("sidebar", function()
     if not _G.PaperDollFrame then return end
     -- Ours replaces the overlay itemlevel.lua draws across the model.
     if addon.SetCharacterAverageSuppressed then addon.SetCharacterAverageSuppressed(true) end
+    suppressBlizzMopSidebar()
     if _G.PaperDollFrame:IsShown() then expand() end
     if not _G.PaperDollFrame._duiSidebarHooked then
         _G.PaperDollFrame._duiSidebarHooked = true
         _G.PaperDollFrame:HookScript("OnShow", function() expand() end)
+    end
+    if not expandCollapseHooked then
+        expandCollapseHooked = true
+        local function reassertPaperDollSidebar()
+            if not CP:Enabled() then return end
+            suppressBlizzMopSidebar()
+            if _G.PaperDollFrame and _G.PaperDollFrame:IsShown() then
+                expand()
+            end
+        end
+        if _G.CharacterFrame_Expand then
+            hooksecurefunc("CharacterFrame_Expand", reassertPaperDollSidebar)
+        end
+        if _G.CharacterFrame_Collapse then
+            hooksecurefunc("CharacterFrame_Collapse", reassertPaperDollSidebar)
+        end
     end
 end)
