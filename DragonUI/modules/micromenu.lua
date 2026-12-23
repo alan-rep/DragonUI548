@@ -97,18 +97,37 @@ if isAscensionServer then
     EIGHTH_STEM, NINTH_STEM = "PathToAscension", "Challenges"
 end
 
--- A nil slot for a button missing at load keeps # at twelve; Professions follows Character, as in Forever.
-local MICRO_BUTTONS = {
-    MicroButtonFor("Character"), MicroButtonFor("Profession"), MicroButtonFor("Spellbook"), MicroButtonFor("Talent"),
-    MicroButtonFor("Achievement"), MicroButtonFor("QuestLog"), (MicroButtonFor("Socials") or MicroButtonFor("Guild")),
-    MicroButtonFor("LFD"), MicroButtonFor(EIGHTH_STEM), MicroButtonFor(NINTH_STEM),
-    MicroButtonFor("MainMenu"), (MicroButtonFor("Help")),
-}
+-- On 5.4.8, HelpMicroButton exists as a hidden frame while StoreMicroButton is present and MainMenuMicroButton is the '?' menu.
+local hasSeparateHelpButton = (HelpMicroButton ~= nil) and (_G.StoreMicroButton == nil)
 
+-- Build a dense array (no nil holes) so #MICRO_BUTTONS reaches every existing button across 3.3.5a and 5.4.8.
+local MICRO_BUTTONS = {}
+local function AddMicroButton(button)
+    if button then
+        MICRO_BUTTONS[#MICRO_BUTTONS + 1] = button
+    end
+end
+
+AddMicroButton(MicroButtonFor("Character"))
+AddMicroButton(MicroButtonFor("Profession"))
+AddMicroButton(MicroButtonFor("Spellbook"))
+AddMicroButton(MicroButtonFor("Talent"))
+AddMicroButton(MicroButtonFor("Achievement"))
+AddMicroButton(MicroButtonFor("QuestLog"))
+AddMicroButton(MicroButtonFor("Socials") or MicroButtonFor("Guild"))
+AddMicroButton(MicroButtonFor("LFD"))
+AddMicroButton(MicroButtonFor("Companions") or MicroButtonFor(EIGHTH_STEM))
+AddMicroButton(MicroButtonFor("EJ"))
+AddMicroButton(MicroButtonFor(NINTH_STEM))
+AddMicroButton(MicroButtonFor("Store"))
+AddMicroButton(MicroButtonFor("MainMenu"))
+if hasSeparateHelpButton then
+    AddMicroButton(MicroButtonFor("Help"))
+end
 
 -- The strip's default anchor allows for an eleventh button, which Pets & Mounts now supplies.
 local function HasCollectionsButton()
-    return _G.CollectionsMicroButton ~= nil
+    return _G.CompanionsMicroButton ~= nil or _G.CollectionsMicroButton ~= nil
 end
 
 local bagslots = {_G.CharacterBag0Slot, _G.CharacterBag1Slot, _G.CharacterBag2Slot, _G.CharacterBag3Slot};
@@ -160,7 +179,12 @@ local MicromenuAtlas = {
     ["UI-HUD-MicroMenu-Shop-Disabled"] = {0.387695, 0.450195, 0.166016, 0.326172},
     ["UI-HUD-MicroMenu-Shop-Down"] = {0.387695, 0.450195, 0.494141, 0.654297},
     ["UI-HUD-MicroMenu-Shop-Mouseover"] = {0.387695, 0.450195, 0.330078, 0.490234},
-    ["UI-HUD-MicroMenu-Shop-Up"] = {0.387695, 0.450195, 0.658203, 0.818359}
+    ["UI-HUD-MicroMenu-Shop-Up"] = {0.387695, 0.450195, 0.658203, 0.818359},
+
+    ["UI-HUD-MicroMenu-AdventureGuide-Disabled"] = {0.000976562, 0.0634766, 0.658203, 0.818359},
+    ["UI-HUD-MicroMenu-AdventureGuide-Down"] = {0.000976562, 0.0634766, 0.822266, 0.982422},
+    ["UI-HUD-MicroMenu-AdventureGuide-Mouseover"] = {0.0654297, 0.12793, 0.00195312, 0.162109},
+    ["UI-HUD-MicroMenu-AdventureGuide-Up"] = {0.0654297, 0.12793, 0.166016, 0.326172}
 }
 
 -- Add server-specific atlas data
@@ -443,8 +467,11 @@ local function GetAtlasKey(buttonName)
             socials = "UI-HUD-MicroMenu-GuildCommunities",
             lfd = "UI-HUD-MicroMenu-Groupfinder",
             collections = "UI-HUD-MicroMenu-Collections",
+            companions = "UI-HUD-MicroMenu-Collections",
+            ej = "UI-HUD-MicroMenu-AdventureGuide",
             pvp = nil,
-            mainmenu = "UI-HUD-MicroMenu-Shop",
+            store = "UI-HUD-MicroMenu-Shop",
+            mainmenu = hasSeparateHelpButton and "UI-HUD-MicroMenu-Shop" or "UI-HUD-MicroMenu-GameMenu",
             help = "UI-HUD-MicroMenu-GameMenu"
         }
     end
@@ -1821,7 +1848,7 @@ local function GetMicroLayoutMetrics(config, useGrayscale, numButtons)
     end
     local hStep = buttonWidth + pad
     local vStep = buttonHeight + pad
-    local columns = math.floor(tonumber(config.columns) or 12)
+    local columns = math.floor(tonumber(config.columns) or 13)
     if columns < 1 then
         columns = 1
     end
@@ -2045,17 +2072,28 @@ local function layoutMicroButtons(xOffset)
                     button.DragonUIHover:Hide()
                 end
 
+                local grayscaleName = name
+                if grayscaleName == 'companions' then
+                    grayscaleName = 'collections'
+                elseif grayscaleName == 'ej' then
+                    grayscaleName = 'questlog'
+                elseif grayscaleName == 'store' then
+                    grayscaleName = 'mainmenu'
+                elseif grayscaleName == 'mainmenu' and not hasSeparateHelpButton then
+                    grayscaleName = 'help'
+                end
+
                 if normalTexture then
-                    normalTexture:SetAtlasTexture('ui-hud-micromenu-' .. name .. '-up-2x')
+                    normalTexture:SetAtlasTexture('ui-hud-micromenu-' .. grayscaleName .. '-up-2x')
                 end
                 if pushedTexture then
-                    pushedTexture:SetAtlasTexture('ui-hud-micromenu-' .. name .. '-down-2x')
+                    pushedTexture:SetAtlasTexture('ui-hud-micromenu-' .. grayscaleName .. '-down-2x')
                 end
                 if disabledTexture then
-                    disabledTexture:SetAtlasTexture('ui-hud-micromenu-' .. name .. '-disabled-2x')
+                    disabledTexture:SetAtlasTexture('ui-hud-micromenu-' .. grayscaleName .. '-disabled-2x')
                 end
                 if highlightTexture then
-                    highlightTexture:SetAtlasTexture('ui-hud-micromenu-' .. name .. '-mouseover-2x')
+                    highlightTexture:SetAtlasTexture('ui-hud-micromenu-' .. grayscaleName .. '-mouseover-2x')
                 end
             elseif isPVPButton then
                 SetupPVPButton(button)
