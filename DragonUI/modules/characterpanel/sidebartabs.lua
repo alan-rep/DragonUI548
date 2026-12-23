@@ -144,7 +144,9 @@ end
 function CP.RefreshEquipmentTabState()
     local tab = tabs[3]
     if not tab then return end
-    local enabled = GetCVarBool and GetCVarBool("equipmentManager")
+    local enabled = (CP.IsEquipmentManagerEnabled and CP.IsEquipmentManagerEnabled())
+        or (GetCVar and GetCVar("equipmentManager") == nil)
+        or (GetCVarBool and GetCVarBool("equipmentManager"))
     tab._duiSoftDisabled = not enabled
     tab:SetAlpha(enabled and 1 or 0.5)
     tab.Icon:SetDesaturated(not enabled)

@@ -109,9 +109,31 @@ local function missingCount(name)
     return missing
 end
 
--- SaveEquipmentSet takes an INDEX into the icon list, never a path. GetEquipmentSetIconInfo walks
--- the equipped items first, so their count bounds the scan above GetNumMacroIcons.
+local function shortIconName(icon)
+    if type(icon) ~= "string" then return icon end
+    return (icon:gsub("^[Ii][Nn][Tt][Ee][Rr][Ff][Aa][Cc][Ee]\\[Ii][Cc][Oo][Nn][Ss]\\", ""))
+end
+
+local function fullIconPath(icon)
+    if not icon or icon == "" then return QUESTION_MARK end
+    if type(icon) == "number" then return icon end
+    if icon:find("\\", 1, true) or icon:find("/", 1, true) then return icon end
+    return "Interface\\Icons\\" .. icon
+end
+
+-- WotLK 3.3.5a expects a numeric index into GetEquipmentSetIconInfo (2nd return value);
+-- MoP 5.4.8+ removed the 2nd return value and expects the short icon texture name string.
+local function usesNumericIconIndex()
+    if not GetEquipmentSetIconInfo then return false end
+    if RefreshEquipmentSetIconInfo then RefreshEquipmentSetIconInfo() end
+    local _, realIndex = GetEquipmentSetIconInfo(1)
+    return type(realIndex) == "number"
+end
+
 local function iconIndexForTexture(path)
+    if not usesNumericIconIndex() then
+        return shortIconName(path)
+    end
     if type(path) == "number" then return path end
     if not path or not GetEquipmentSetIconInfo or not GetNumMacroIcons then return 1 end
 
@@ -336,12 +358,25 @@ local function chosenSpec()
     end
 end
 
--- This client has no RenameEquipmentSet, so a rename is a save under the new name plus a delete of
--- the old. Both write the gear worn right now, which is what SaveEquipmentSet does regardless.
+local function resolvePickerIcon(popup)
+    if popup.selectedIcon and GetEquipmentSetIconInfo then
+        local tex, iconIndex = GetEquipmentSetIconInfo(popup.selectedIcon)
+        if type(iconIndex) == "number" then return iconIndex end
+        if type(tex) == "string" and tex ~= "" then return shortIconName(tex) end
+    end
+    if type(popup.selectedTexture) == "string" and popup.selectedTexture ~= "" then
+        return shortIconName(popup.selectedTexture)
+    end
+    return nil
+end
+
+-- MoP 5.4.8+ ships ModifyEquipmentSet(oldName, newName, icon) so renaming or changing an icon does
+-- not overwrite the saved gear; WotLK falls back to Delete + Save.
 local function pickerOkay(...)
     local popup = _G.GearManagerDialogPopup
-    local newName = popup and popup.name
-    if not newName or newName == "" or not popup.selectedIcon then return end
+    local editBox = _G.GearManagerDialogPopupEditBox
+    local newName = (popup and popup.name) or (editBox and editBox:GetText())
+    if not newName or newName == "" or (not popup.selectedIcon and not popup.selectedTexture) then return end
 
     local orig = picker.origName
     if newName ~= orig and setInfo(newName) then
@@ -351,15 +386,19 @@ local function pickerOkay(...)
         return
     end
 
-    local _, iconIndex = GetEquipmentSetIconInfo(popup.selectedIcon)
+    local iconArg = resolvePickerIcon(popup)
     local spec = orig and specForSet(orig)
     if specSection and specSection:IsShown() then spec = chosenSpec() end
-    local renaming = orig and newName ~= orig
-    -- At the cap the new name is an eleventh set, which SaveEquipmentSet raises on: free the old slot first.
-    local freedFirst = renaming and #setList() >= maxSets()
-    if freedFirst then DeleteEquipmentSet(orig) end
-    SaveEquipmentSet(newName, iconIndex)
-    if renaming and not freedFirst then DeleteEquipmentSet(orig) end
+    if orig and ModifyEquipmentSet then
+        ModifyEquipmentSet(orig, newName, iconArg)
+    else
+        local renaming = orig and newName ~= orig
+        -- At the cap the new name is an eleventh set, which SaveEquipmentSet raises on: free the old slot first.
+        local freedFirst = renaming and #setList() >= maxSets()
+        if freedFirst then DeleteEquipmentSet(orig) end
+        SaveEquipmentSet(newName, iconArg)
+        if renaming and not freedFirst then DeleteEquipmentSet(orig) end
+    end
     local old = orig and specForSet(orig)
     if old then CP.AssignSpecSet(old, nil) end
     if spec then CP.AssignSpecSet(spec, newName) end
@@ -394,8 +433,11 @@ local function openPicker(name, texture)
     local popup = preparePicker()
     if not popup then return end
 
-    -- Blizzard's OnShow reads GearManagerDialog.selectedSet and would pull its own selection in.
+    -- Blizzard's OnShow reads GearManagerDialog.selectedSet (WotLK) or PaperDollEquipmentManagerPane.selectedSetName (MoP).
     if _G.GearManagerDialog then _G.GearManagerDialog.selectedSet = nil end
+    if _G.PaperDollEquipmentManagerPane then _G.PaperDollEquipmentManagerPane.selectedSetName = nil end
+    popup.isEdit = (name ~= nil)
+    popup.origName = name
 
     restorePickerOkay()
     picker.origName = name
@@ -407,7 +449,14 @@ local function openPicker(name, texture)
 
     popup:Show()
     syncSpecSection(popup, name)
-    if texture then popup:SetSelection(true, texture) end
+    if texture then
+        local shortTex = shortIconName(texture)
+        if popup.SetSelection then
+            popup:SetSelection(true, shortTex)
+        else
+            popup.selectedTexture = shortTex
+        end
+    end
     local editBox = _G.GearManagerDialogPopupEditBox
     if editBox then
         editBox:SetText(name or "")
@@ -415,6 +464,7 @@ local function openPicker(name, texture)
         if name then editBox:HighlightText() end
     end
     if RecalculateGearManagerDialogPopup then RecalculateGearManagerDialogPopup() end
+    if GearManagerDialogPopup_Update then GearManagerDialogPopup_Update() end
 end
 
 StaticPopupDialogs["DRAGONUI_DELETE_EQUIPMENT_SET"] = {
@@ -494,11 +544,11 @@ local function openSetMenu(row)
         {
             text = L["Rename or change the icon"],
             func = function() openPicker(name, row.Icon:GetTexture()) end,
-            tooltip = function(tip)
+            tooltip = not ModifyEquipmentSet and function(tip)
                 tip:SetText(L["Rename or change the icon"], 1, 1, 1)
                 tip:AddLine(L["This client can only re-save a set, so the gear you are wearing now replaces its contents."],
                     1, 0.4, 0.4, true)
-            end,
+            end or nil,
         },
     }
     -- Without dual specialization there is no swap to equip on.
@@ -710,7 +760,7 @@ function refresh()
         rows[i] = row
         row.setName = info.name
         row.Icon:Show()
-        row.Icon:SetTexture(info.texture or QUESTION_MARK)
+        row.Icon:SetTexture(fullIconPath(info.texture))
         row.Text:SetText(info.name)
 
         if missingCount(info.name) > 0 then
