@@ -14,20 +14,32 @@ local REFRESH_EVENTS = { "MERCHANT_SHOW", "MERCHANT_UPDATE", "BAG_UPDATE" }
 -- Grey links carry this colour code even while GetItemInfo knows nothing about the item.
 local GREY_LINK_START = "|cff9d9d9d"
 
-local stateQueued = false
+local BATCH_SIZE = 6
+local BATCH_INTERVAL = 0.15
 
-local function isJunk(link)
-    local grey = link ~= nil and link:sub(1, 10) == GREY_LINK_START
-    -- An unknown price (nil) still counts; only an explicit zero means the vendor refuses it.
-    return grey and select(11, GetItemInfo(link)) ~= 0
+local stateQueued = false
+local sellSession = 0
+
+local function isJunk(link, quality)
+    if not link then
+        return false
+    end
+    local grey = (quality == 0) or (link:sub(1, 10) == GREY_LINK_START)
+    if not grey then
+        return false
+    end
+    local price = select(11, GetItemInfo(link))
+    -- Require an explicit positive vendor price so unsellable grey items are never clicked.
+    return price ~= nil and price > 0
 end
 
 local function forEachJunkSlot(visit)
     for container = 0, NUM_BAG_SLOTS or 4 do
         for slot = 1, GetContainerNumSlots(container) or 0 do
-            local link = GetContainerItemLink(container, slot)
-            if isJunk(link) then
-                visit(container, slot, link)
+            local _, count, locked, quality, _, _, link = GetContainerItemInfo(container, slot)
+            link = link or GetContainerItemLink(container, slot)
+            if not locked and isJunk(link, quality) then
+                visit(container, slot, link, count or 1)
             end
         end
     end
@@ -41,28 +53,77 @@ local function countJunk()
     return total
 end
 
-local function sellEveryJunkItem()
+local function merchantReady()
     local window = _G.MerchantFrame
-    if not window or not window:IsShown() or window.selectedTab ~= 1 then
+    return window ~= nil and window:IsShown() and window.selectedTab == 1
+end
+
+local function sellEveryJunkItem(onComplete)
+    if not merchantReady() then
+        if onComplete then onComplete(0, 0) end
         return 0, 0
     end
-    -- Counts calls that did not raise, not sales the server confirmed.
-    local items, copper = 0, 0
-    forEachJunkSlot(function(bag, slot, link)
-        local _, count = GetContainerItemInfo(bag, slot)
-        count = count or 1
+
+    local queue = {}
+    local totalItems, totalCopper = 0, 0
+    forEachJunkSlot(function(bag, slot, link, count)
         local price = select(11, GetItemInfo(link)) or 0
-        if pcall(UseContainerItem, bag, slot) then
-            items = items + count
-            copper = copper + price * count
-        end
+        queue[#queue + 1] = { bag = bag, slot = slot, count = count, copper = price * count }
+        totalItems = totalItems + count
+        totalCopper = totalCopper + price * count
     end)
-    if items > 0 then
-        addon:Print(string.format(localized("Selling %d junk item(s) for %s."), items, GetMoneyString(copper)))
+
+    if #queue == 0 then
+        if onComplete then onComplete(0, 0) end
+        return 0, 0
     end
-    return items, copper
+
+    sellSession = sellSession + 1
+    local thisSession = sellSession
+    local cursor, soldItems, soldCopper = 1, 0, 0
+
+    local function sellBatch()
+        if thisSession ~= sellSession or not merchantReady() then
+            if soldItems > 0 then
+                addon:Print(string.format(localized("Selling %d junk item(s) for %s."), soldItems, GetMoneyString(soldCopper)))
+            end
+            if onComplete then onComplete(soldItems, soldCopper) end
+            return
+        end
+
+        local soldNow = 0
+        while cursor <= #queue and soldNow < BATCH_SIZE do
+            if not merchantReady() then
+                break
+            end
+            local item = queue[cursor]
+            cursor = cursor + 1
+            local _, _, locked = GetContainerItemInfo(item.bag, item.slot)
+            if not locked and pcall(UseContainerItem, item.bag, item.slot) then
+                soldItems = soldItems + item.count
+                soldCopper = soldCopper + item.copper
+                soldNow = soldNow + 1
+            end
+        end
+
+        if cursor <= #queue and merchantReady() then
+            addon:After(BATCH_INTERVAL, sellBatch)
+        else
+            if soldItems > 0 then
+                addon:Print(string.format(localized("Selling %d junk item(s) for %s."), soldItems, GetMoneyString(soldCopper)))
+            end
+            if onComplete then onComplete(soldItems, soldCopper) end
+        end
+    end
+
+    sellBatch()
+    return totalItems, totalCopper
 end
 parts.sellEveryJunkItem = sellEveryJunkItem
+
+function parts.cancelSellJunk()
+    sellSession = sellSession + 1
+end
 
 local function applyJunkState(button)
     stateQueued = false
