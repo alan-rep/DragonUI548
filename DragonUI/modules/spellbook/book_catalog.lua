@@ -7,6 +7,7 @@ local ipairs, pairs, tonumber, sort, char = ipairs, pairs, tonumber, table.sort,
 local band = bit.band
 
 local NONE = {}
+local isMoP = (GetSpecialization ~= nil) and (GetSpellBookItemInfo ~= nil)
 
 -- Filters and search ------------------------------------------------------------------------------
 
@@ -40,6 +41,7 @@ end
 
 local function kept(entry, filters)
     if filters.hidePassives and entry.passive then return false end
+    if filters.hideUnlearned and (entry.nativeFuture or entry.offSpec) then return false end
     return Book.NameMatches(entry.name, filters.query)
 end
 
@@ -62,10 +64,14 @@ function Book.PetBook()
     if count and count > 0 then return count, token end
 end
 
-function Book.ReadSlot(index, book)
+function Book.ReadSlot(index, book, isOffSpec)
     local name, sub = (GetSpellBookItemName or GetSpellName)(index, book)
     local texture = name and GetSpellTexture(index, book)
     if not texture then return nil end
+    local skillType, actionID
+    if isMoP and book == "spell" then
+        skillType, actionID = GetSpellBookItemInfo(index, book)
+    end
     local entry = {
         book = book,
         index = index,
@@ -73,8 +79,23 @@ function Book.ReadSlot(index, book)
         sub = sub or "",
         icon = texture,
         passive = IsPassiveSpell(index, book) and true or false,
-        spellID = Book.LinkSpellID(GetSpellLink(index, book)),
+        spellID = Book.LinkSpellID(GetSpellLink(index, book)) or actionID,
     }
+    if isMoP and book == "spell" and (skillType == "FUTURESPELL" or isOffSpec) then
+        local reqLevel = GetSpellAvailableLevel and GetSpellAvailableLevel(index, book) or 0
+        entry.grey = true
+        entry.level = reqLevel
+        if isOffSpec then
+            entry.offSpec = true
+            entry.state = "offspec"
+            entry.key = "offspec:" .. (entry.spellID or name)
+        else
+            entry.nativeFuture = true
+            entry.state = "later"
+            entry.key = "future:" .. (entry.spellID or name)
+        end
+        return entry
+    end
     if not entry.passive then
         -- Pet abilities go by name: casting them by ID is unverified on this client.
         if book == "pet" then entry.cast = name else entry.cast = entry.spellID end
@@ -113,11 +134,11 @@ local function lowerRanks(entry, firstSlot)
 end
 
 -- The client already knows the top-rank slots; rank text differs by locale and is never read.
-function Book.ReadTab(tab, allRanks)
+function Book.ReadTab(tab, allRanks, isOffSpec)
     local _, _, offset, count, topOffset, topCount = GetSpellTabInfo(tab)
     offset = offset or 0
     count = count or 0
-    local hasRanks = type(topOffset) == "number" and type(topCount) == "number" and type(GetKnownSlotFromHighestRankSlot) == "function"
+    local hasRanks = not isMoP and type(topOffset) == "number" and type(topCount) == "number" and type(GetKnownSlotFromHighestRankSlot) == "function"
     if not hasRanks then allRanks = true end
     local firstSlot = offset + 1
     if not allRanks then offset, count = topOffset, topCount end
@@ -125,7 +146,7 @@ function Book.ReadTab(tab, allRanks)
     for slot = offset + 1, offset + count do
         local index = slot
         if not allRanks then index = GetKnownSlotFromHighestRankSlot(slot) end
-        local entry = index and index > 0 and Book.ReadSlot(index, "spell")
+        local entry = index and index > 0 and Book.ReadSlot(index, "spell", isOffSpec)
         if entry then
             if not allRanks and not entry.passive then entry.lower = lowerRanks(entry, firstSlot) end
             shelf[#shelf + 1] = entry
@@ -240,6 +261,7 @@ end
 
 -- Reads what the window lists now (its filters and folded headers decide); never touches them.
 function Book.ReadTrainer()
+    if isMoP then return end
     if not (addon:IsModuleEnabled("spellbook") or addon:IsModuleEnabled("levelupenhance")) then return end
     if IsTradeskillTrainer() then return end
     local levels = serverLevels(true)
@@ -406,6 +428,7 @@ end
 
 -- One card per unlearned chain (its first rank), or every rank with all ranks shown; keyed by tree.
 function Book.UnlearnedByTree(filters)
+    if isMoP then return {} end
     local index, trees = filters.trainer, {}
     if not index or filters.hideUnlearned then return trees end
     for _, record in ipairs(index.list) do
@@ -439,6 +462,7 @@ local function futureRanks(index, spellID, filters)
 end
 
 local function markTrainerRanks(entries, filters)
+    if isMoP then return end
     local index = filters.trainer
     if not index or (filters.allRanks and not filters.hideUnlearned) then return end
     for _, entry in ipairs(entries) do
@@ -488,6 +512,21 @@ local function treeOfTab(spells, index)
 end
 
 function Book.ClassSections(filters)
+    if isMoP then
+        local sections = {}
+        for tab = 2, GetNumSpellTabs() do
+            local title, _, _, _, isGuild, offSpecID = GetSpellTabInfo(tab)
+            if not isGuild then
+                local isOffSpec = offSpecID ~= nil and offSpecID ~= 0
+                local spells = Book.ReadTab(tab, true, isOffSpec)
+                local cards = onlyKept(spells, filters)
+                if #cards > 0 then
+                    sections[#sections + 1] = { title = title, entries = cards }
+                end
+            end
+        end
+        return sections
+    end
     local index, greys = filters.trainer, greysOf(filters)
     local shelves, placed = {}, {}
     for tab = 2, GetNumSpellTabs() do

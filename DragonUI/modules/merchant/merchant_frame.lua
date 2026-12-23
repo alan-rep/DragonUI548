@@ -56,7 +56,7 @@ local SESSION_ANCHORS = {
 local LIFTED = {
     "MerchantBuyBackItem", "MerchantPrevPageButton", "MerchantNextPageButton", "MerchantMoneyFrame",
     "MerchantRepairAllButton", "MerchantRepairItemButton", "MerchantGuildBankRepairButton",
-    "DragonUI_MerchantSellAllJunkButton",
+    "MerchantFrameLootFilter", "DragonUI_MerchantSellAllJunkButton",
 }
 for row = 1, ALL_ROWS do
     LIFTED[#LIFTED + 1] = "MerchantItem" .. row
@@ -198,7 +198,7 @@ local function shapeWindow(frame)
     frame:SetSize(336, 444)
     frame:SetHitRectInsets(0, 0, 0, 0)
     -- Only xoffset: GetUIPanelWindowInfo copies area/pushable itself; extra writes risk UIPanel taint.
-    if frame:GetAttribute("UIPanelLayout-xoffset") ~= 6 then
+    if not InCombatLockdown() and frame:GetAttribute("UIPanelLayout-xoffset") ~= 6 then
         frame:SetAttribute("UIPanelLayout-xoffset", 6)
         if frame:IsShown() then
             UpdateUIPanelPositions(frame)
@@ -816,9 +816,9 @@ local function onFirstMerchantShow(listener)
 
     if _G.MerchantFrame:IsShown() then
         -- Retexturing the anvils dropped the grey OnShow gave them; these put it back.
-        MerchantFrame_UpdateCanRepairAll()
-        MerchantFrame_UpdateGuildBankRepair()
-        MerchantFrame_Update()
+        if _G.MerchantFrame_UpdateCanRepairAll then MerchantFrame_UpdateCanRepairAll() end
+        if _G.MerchantFrame_UpdateGuildBankRepair then MerchantFrame_UpdateGuildBankRepair() end
+        if _G.MerchantFrame_Update then MerchantFrame_Update() end
     else
         syncWindow()
     end
@@ -832,22 +832,30 @@ local function prepareSession(frame)
     housePageText(frame)
     liftControls()
 
-    hooksecurefunc("MerchantFrame_Update", function()
-        if windowBuilt then
-            syncWindow()
-        end
-    end)
-    hooksecurefunc("MerchantFrame_UpdateMerchantInfo", function()
-        if windowBuilt then
-            afterMerchantInfo()
-        end
-    end)
-    hooksecurefunc("MerchantFrame_UpdateBuybackInfo", function()
-        if windowBuilt then
-            afterBuybackInfo()
-        end
-    end)
-    hooksecurefunc("MerchantFrame_UpdateRepairButtons", arrangeRepairCluster)
+    if _G.MerchantFrame_Update then
+        hooksecurefunc("MerchantFrame_Update", function()
+            if windowBuilt then
+                syncWindow()
+            end
+        end)
+    end
+    if _G.MerchantFrame_UpdateMerchantInfo then
+        hooksecurefunc("MerchantFrame_UpdateMerchantInfo", function()
+            if windowBuilt then
+                afterMerchantInfo()
+            end
+        end)
+    end
+    if _G.MerchantFrame_UpdateBuybackInfo then
+        hooksecurefunc("MerchantFrame_UpdateBuybackInfo", function()
+            if windowBuilt then
+                afterBuybackInfo()
+            end
+        end)
+    end
+    if _G.MerchantFrame_UpdateRepairButtons then
+        hooksecurefunc("MerchantFrame_UpdateRepairButtons", arrangeRepairCluster)
+    end
 
     local listener = CreateFrame("Frame")
     listener:SetScript("OnEvent", onFirstMerchantShow)

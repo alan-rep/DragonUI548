@@ -56,8 +56,8 @@ local function ShowComparison(pair)
         return
     end
     local shift = IsModifiedClick("COMPAREITEMS")
-    -- Shift on GameTooltip is Blizzard's compare path on every client; filling too would fight it.
-    if shift and pair.ownShift then
+    -- Shift (or Blizzard's native alwaysCompareItems CVar) already runs Blizzard's compare path on GameTooltip.
+    if pair.ownShift and (shift or (GetCVarBool and GetCVarBool("alwaysCompareItems"))) then
         return
     end
     if not shift and (IsSuppressed() or frame:IsEquippedItem()) then

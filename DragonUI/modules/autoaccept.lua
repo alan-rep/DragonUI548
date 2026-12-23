@@ -4,7 +4,7 @@ local addon = select(2, ...)
 
 -- Answers PARTY_INVITE through the popup's own accept when the inviter is a friend or guildie.
 
-local DIALOG = "PARTY_INVITE"
+local DIALOGS = { "PARTY_INVITE", "PARTY_INVITE_XREALM" }
 
 local function GetConfig()
     local profile = addon.db and addon.db.profile
@@ -21,6 +21,17 @@ local function IsFriend(name)
     for i = 1, GetNumFriends() do
         if baseName(GetFriendInfo(i)) == name then return true end
     end
+    if BNGetNumFriends and BNGetNumFriendToons and BNGetFriendToonInfo then
+        local _, onlineFriends = BNGetNumFriends()
+        for i = 1, (onlineFriends or 0) do
+            for j = 1, (BNGetNumFriendToons(i) or 0) do
+                local _, toonName, client = BNGetFriendToonInfo(i, j)
+                if client == (BNET_CLIENT_WOW or "WoW") and baseName(toonName) == name then
+                    return true
+                end
+            end
+        end
+    end
     return false
 end
 
@@ -33,13 +44,18 @@ local function IsGuildMember(name)
 end
 
 local function AcceptVisibleInvite()
-    local info = StaticPopupDialogs[DIALOG]
-    local popup = info and StaticPopup_FindVisible(DIALOG)
-    if not popup then return false end
-    -- Through the dialog: a bare AcceptGroup() gets declined by its OnHide.
-    info.OnAccept(popup)
-    popup:Hide()
-    return true
+    for i = 1, #DIALOGS do
+        local key = DIALOGS[i]
+        local info = StaticPopupDialogs[key]
+        local popup = info and StaticPopup_FindVisible(key)
+        if popup then
+            -- Through the dialog: a bare AcceptGroup() gets declined by its OnHide.
+            info.OnAccept(popup)
+            popup:Hide()
+            return true
+        end
+    end
+    return false
 end
 
 local function OnPartyInvite(_, _, inviter)

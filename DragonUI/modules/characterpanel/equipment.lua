@@ -17,16 +17,20 @@ end
 
 -- The sets API only reports anything once the feature is switched on, and the sidebar tab is a
 -- dead end without it -- but flipping the player's own CVar for them is not ours to do silently.
+-- On MoP 5.4.8+, Equipment Manager is always enabled natively and the CVar no longer exists.
 local function isEnabled()
+    if GetCVar and GetCVar(CVAR) == nil then return true end
     return GetCVarBool and GetCVarBool(CVAR) and true or false
 end
+
+CP.IsEquipmentManagerEnabled = isEnabled
 
 StaticPopupDialogs["DRAGONUI_ENABLE_EQUIPMENT_MANAGER"] = {
     text = addon.L["Equipment Manager is turned off. Enable it now?"],
     button1 = YES,
     button2 = NO,
     OnAccept = function()
-        if SetCVar then SetCVar(CVAR, 1) end
+        if SetCVar and GetCVar and GetCVar(CVAR) ~= nil then SetCVar(CVAR, 1) end
         if CP.RefreshEquipmentTabState then CP.RefreshEquipmentTabState() end
         if isEnabled() and CP.SelectSidebarTab then CP.SelectSidebarTab(CP.PANE_EQUIPMENT) end
     end,

@@ -21,6 +21,7 @@ local STALE_ATTRS = { "type", "clickbutton", "macro", "macrotext", "spell", "ite
 
 local FRAME_REFS = {
     vehiclebar = "VehicleMenuBar",
+    overridebar = "OverrideActionBar",
     bonusbar = "BonusActionBarFrame",
     totemcall = "MultiCastSummonSpellButton",
 }
@@ -51,6 +52,7 @@ local DIRECT_VERBS = { MACRO = "macro", SPELL = "spell", ITEM = "item" }
 
 local EXPOSE_REFS = [[
     vehicleBar = self:GetFrameRef("vehiclebar")
+    overrideBar = self:GetFrameRef("overridebar")
     bonusBar = self:GetFrameRef("bonusbar")
     totemCall = self:GetFrameRef("totemcall")
 ]]
@@ -59,7 +61,10 @@ local ROUTE_SLOT = [[
     local slot = self:GetAttribute("dragonui-slot")
     if not slot then return end
     local family = "ActionButton"
-    if vehicleBar and vehicleBar:IsProtected() and vehicleBar:IsShown()
+    if overrideBar and overrideBar:IsProtected() and overrideBar:IsShown()
+        and slot <= self:GetAttribute("dragonui-vehiclecap") then
+        family = "OverrideActionBarButton"
+    elseif vehicleBar and vehicleBar:IsProtected() and vehicleBar:IsShown()
         and slot <= self:GetAttribute("dragonui-vehiclecap") then
         family = "VehicleMenuBarActionButton"
     elseif bonusBar and bonusBar:IsProtected() and bonusBar:IsShown() then

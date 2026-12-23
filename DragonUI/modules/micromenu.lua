@@ -567,8 +567,9 @@ local function UpdateCharacterPortraitVisibility()
             MicroButtonPortrait:SetAlpha(0)
         else
             MicroButtonPortrait:Show()
-            -- Keep portrait valid after late Blizzard refreshes.
+            -- Keep portrait valid with rounded-top 18x24 framing.
             SetPortraitTexture(MicroButtonPortrait, "player")
+            MicroButtonPortrait:SetTexCoord(0.16, 0.84, 0.02, 0.90)
             -- Don't set alpha here — the SetPushed/SetNormal hooks and
             -- HandleDragonUIState manage it to avoid race conditions.
         end
@@ -1318,6 +1319,7 @@ local function SetupCharacterButton(button)
     portraitTexture:ClearAllPoints()
     portraitTexture:SetPoint('CENTER', button, 'CENTER', 0, -0.5)
     portraitTexture:SetSize(18, 24)
+    portraitTexture:SetTexCoord(0.16, 0.84, 0.02, 0.90)
     portraitTexture:SetAlpha(1)
 
     -- Hide Blizzard's native normal/pushed/highlight textures so they
@@ -1377,6 +1379,7 @@ local function SetupCharacterButton(button)
             local isGS = addon and addon.db and addon.db.profile
                 and addon.db.profile.micromenu and addon.db.profile.micromenu.grayscale_icons
             if isGS then return end
+            MicroButtonPortrait:SetTexCoord(0.16, 0.84, 0.02, 0.90)
             MicroButtonPortrait:SetAlpha(0.7)
             local nt = button:GetNormalTexture()
             if nt then nt:SetTexture(nil) end
@@ -1395,6 +1398,7 @@ local function SetupCharacterButton(button)
             local isGS = addon and addon.db and addon.db.profile
                 and addon.db.profile.micromenu and addon.db.profile.micromenu.grayscale_icons
             if isGS then return end
+            MicroButtonPortrait:SetTexCoord(0.16, 0.84, 0.02, 0.90)
             MicroButtonPortrait:SetAlpha(1)
             local nt = button:GetNormalTexture()
             if nt then nt:SetTexture(nil) end

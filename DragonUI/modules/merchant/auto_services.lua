@@ -47,7 +47,7 @@ local function waitFor(check, onTimeout)
 end
 
 local function repair(cost, useGuild, onFailure)
-    RepairAllItems(useGuild and 1 or nil)
+    RepairAllItems(useGuild and true or nil)
     waitFor(function()
         if repairCost() > 0 then
             return false
@@ -82,7 +82,7 @@ local function autoRepair(cfg, incoming)
     if cost <= 0 then
         return
     end
-    if cfg.autoRepairGuild and CanGuildBankRepair() and guildRepairFunds() >= cost then
+    if cfg.autoRepairGuild and IsInGuild() and CanGuildBankRepair() and guildRepairFunds() >= cost then
         -- The client's guild figures can be stale; whatever the guild leaves unpaid falls to the player.
         repair(cost, true, repairWithOwnGold)
     elseif GetMoney() >= cost or GetMoney() + incoming < cost then
@@ -102,17 +102,35 @@ end
 local eventFrame = CreateFrame("Frame")
 eventFrame:SetScript("OnEvent", function(_, event)
     visit = visit + 1
+    if event == "MERCHANT_CLOSED" then
+        if parts.cancelSellJunk then
+            parts.cancelSellJunk()
+        end
+        return
+    end
     if event ~= "MERCHANT_SHOW" or not addon:IsModuleEnabled("merchant") then
         return
     end
+    local thisVisit = visit
     local cfg = addon:GetModuleConfig("merchant") or {}
-    local incoming = 0
-    if cfg.autoSellJunk then
-        incoming = select(2, parts.sellEveryJunkItem())
+    if not cfg.autoSellJunk and not cfg.autoRepair then
+        return
     end
-    if cfg.autoRepair then
-        autoRepair(cfg, incoming)
-    end
+    -- Defer briefly so Blizzard's MerchantFrame and gossip transition finish before selling/repairing.
+    addon:After(0.1, function()
+        if thisVisit ~= visit or not (_G.MerchantFrame and _G.MerchantFrame:IsShown()) then
+            return
+        end
+        if cfg.autoSellJunk and parts.sellEveryJunkItem then
+            parts.sellEveryJunkItem(function(_, incoming)
+                if thisVisit == visit and cfg.autoRepair and _G.MerchantFrame and _G.MerchantFrame:IsShown() then
+                    autoRepair(cfg, incoming or 0)
+                end
+            end)
+        elseif cfg.autoRepair then
+            autoRepair(cfg, 0)
+        end
+    end)
 end)
 eventFrame:RegisterEvent("MERCHANT_SHOW")
 eventFrame:RegisterEvent("MERCHANT_CLOSED")

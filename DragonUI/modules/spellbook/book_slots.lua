@@ -263,7 +263,7 @@ end
 
 local function paintIcon(card, path)
     if not path then return end
-    if card.entry.passive then
+    if card.entry.passive and not card.entry.grey then
         SetPortraitToTexture(card.icon, path)
         card.icon:SetTexCoord(0, 1, 0, 1)
     else
@@ -288,6 +288,18 @@ local function withRank(entry, note)
 end
 
 local function greySubtitle(entry)
+    if entry.offSpec then
+        if entry.level and entry.level > 0 and entry.level > Book.PlayerLevel() then
+            return tr["Available at level %d"]:format(entry.level)
+        end
+        return entry.sub or ""
+    end
+    if entry.nativeFuture then
+        if entry.level and entry.level > 0 then
+            return tr["Available at level %d"]:format(entry.level)
+        end
+        return entry.sub or ""
+    end
     local ranked = entry.higherRank and entry.rank ~= ""
     if entry.state == "talent" then
         return ranked and withRank(entry, tr["Requires talent"]) or tr["Requires talent"]
@@ -526,11 +538,23 @@ end
 
 -- Costs are the trainer list's own, before any reputation discount.
 local function greyTooltip(entry)
+    if (entry.nativeFuture or entry.offSpec) and entry.index and entry.book and tip.SetSpellBookItem then
+        tip:SetSpellBookItem(entry.index, entry.book)
+        return
+    end
+    if not entry.spellID then
+        tip:SetText(entry.name)
+        return
+    end
     tip:SetHyperlink("spell:" .. entry.spellID)
     local gold = NORMAL_FONT_COLOR
-    local level = Book.PlayerLevel() < entry.level and TRAINER_REQ_LEVEL_RED or TRAINER_REQ_LEVEL
-    tip:AddLine(REQUIRES_LABEL .. " " .. level:format(entry.level), gold.r, gold.g, gold.b)
-    tip:AddDoubleLine(tr["Training Cost"], GetMoneyString(entry.cost), gold.r, gold.g, gold.b, costColor(entry.cost))
+    if entry.level and entry.level > 0 then
+        local level = Book.PlayerLevel() < entry.level and TRAINER_REQ_LEVEL_RED or TRAINER_REQ_LEVEL
+        tip:AddLine(REQUIRES_LABEL .. " " .. level:format(entry.level), gold.r, gold.g, gold.b)
+    end
+    if entry.cost and entry.cost > 0 then
+        tip:AddDoubleLine(tr["Training Cost"], GetMoneyString(entry.cost), gold.r, gold.g, gold.b, costColor(entry.cost))
+    end
     if entry.state == "talent" then tip:AddLine(tr["Requires talent"], 1, 0.1, 0.1) end
     if entry.needs then tip:AddLine(ITEM_REQ_SKILL:format(GetSpellInfo(entry.needs) or ""), 1, 0.1, 0.1) end
 end
@@ -587,7 +611,7 @@ end
 
 function Book.InsertLink(entry)
     if entry.grey then
-        ChatEdit_InsertLink((GetSpellLink(entry.spellID)))
+        if entry.spellID then ChatEdit_InsertLink((GetSpellLink(entry.spellID))) end
         return
     end
     local index = liveIndex(entry)
