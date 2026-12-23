@@ -2265,11 +2265,12 @@ local function layoutMicroButtons(xOffset)
     LayoutMicroButtons()
     UpdateCharacterPortraitVisibility()
 
-    -- Latency strip on HelpMicroButton: green / yellow / red from GetNetStats.
+    -- Latency strip on HelpMicroButton (3.3.5a) or MainMenuMicroButton (5.4.8): green / yellow / red from GetNetStats.
     local showLatency = addon.db.profile.micromenu.show_latency_indicator
-    if showLatency and HelpMicroButton then
+    local latencyAnchor = hasSeparateHelpButton and HelpMicroButton or _G.MainMenuMicroButton
+    if showLatency and latencyAnchor then
         if not MicromenuModule.frames.latencyIndicator then
-            local latencyBar = CreateFrame("StatusBar", "DragonUIPerformanceBar", HelpMicroButton)
+            local latencyBar = CreateFrame("StatusBar", "DragonUIPerformanceBar", latencyAnchor)
 
             latencyBar:SetStatusBarTexture(addon._dir .. "Micromenu\\ui-mainmenubar-performancebar")
             latencyBar:SetStatusBarColor(0, 1, 0)
@@ -2279,8 +2280,8 @@ local function layoutMicroButtons(xOffset)
             latencyBar:EnableMouse(true)
             latencyBar:SetScript("OnEnter", function(self)
                 GameTooltip:SetOwner(self, "ANCHOR_TOP")
-                local _, _, latency = GetNetStats()
-                latency = latency or 0
+                local _, _, latencyHome, latencyWorld = GetNetStats()
+                local latency = math.max(latencyHome or 0, latencyWorld or 0)
                 GameTooltip:AddLine(L and L["Network"] or "Network", 1, 1, 1)
                 GameTooltip:AddDoubleLine(L and L["Latency"] or "Latency", latency .. " ms", 1, 1, 1, 1, 1, 0)
                 GameTooltip:Show()
@@ -2290,8 +2291,8 @@ local function layoutMicroButtons(xOffset)
             end)
 
             local function UpdateLatencyColor(self)
-                local _, _, latency = GetNetStats()
-                latency = latency or 0
+                local _, _, latencyHome, latencyWorld = GetNetStats()
+                local latency = math.max(latencyHome or 0, latencyWorld or 0)
                 if latency > PERFORMANCEBAR_MEDIUM_LATENCY then
                     self:SetStatusBarColor(1, 0, 0)
                 elseif latency > PERFORMANCEBAR_LOW_LATENCY then
@@ -2322,9 +2323,9 @@ local function layoutMicroButtons(xOffset)
         end
 
         local bar = MicromenuModule.frames.latencyIndicator
-        bar:SetParent(HelpMicroButton)
-        bar:SetFrameStrata(HelpMicroButton:GetFrameStrata())
-        bar:SetFrameLevel(math.max(1, HelpMicroButton:GetFrameLevel() - 1))
+        bar:SetParent(latencyAnchor)
+        bar:SetFrameStrata(latencyAnchor:GetFrameStrata())
+        bar:SetFrameLevel(math.max(1, latencyAnchor:GetFrameLevel() - 1))
 
         local barW, barH, offX, offY
         if useGrayscale then
@@ -2337,7 +2338,7 @@ local function layoutMicroButtons(xOffset)
 
         bar:ClearAllPoints()
         bar:SetSize(barW, barH)
-        bar:SetPoint("BOTTOM", HelpMicroButton, "BOTTOM", offX, offY)
+        bar:SetPoint("BOTTOM", latencyAnchor, "BOTTOM", offX, offY)
         -- Only rows 57-59 (x 4-27) of the 32x64 art are drawn; the rest must not catch hovers.
         bar:SetHitRectInsets(barW * 4 / 32, barW * 4 / 32, barH * 57 / 64, barH * 4 / 64)
 
