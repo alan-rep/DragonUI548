@@ -67,8 +67,6 @@ L["Left"] = "Gauche"
 L["Right"] = "Droite"
 L["Error Messages"] = "Messages d'erreur"
 L["ErrorMessages"] = "Messages d'erreur"
-L["Extra Action Button"] = "Bouton d'action supplémentaire"
-L["ExtraActionButton"] = "Bouton d'action supplémentaire"
 L["Nameplates"] = "Plaques de nom"
 L["Apply DragonUI nameplate styling."] = "Applique le style DragonUI aux plaques de nom."
 

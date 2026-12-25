@@ -217,8 +217,6 @@ L["Left"] = "Слева"
 L["Right"] = "Справа"
 L["Error Messages"] = "Сообщения об ошибках"
 L["ErrorMessages"] = "Сообщения об ошибках"
-L["Extra Action Button"] = "Кнопка дополнительного действия"
-L["ExtraActionButton"] = "Кнопка дополнительного действия"
 
 -- Editor mode system messages
 L["All editable frames shown for editing"] = "Все редактируемые фреймы показаны для редактирования"
