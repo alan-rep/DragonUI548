@@ -16,11 +16,15 @@ local manager = nil;
 local editorActive = false;
 local errorMessagesMover = nil;
 local errorMessagesPositionHooked = false;
+local extraActionMover = nil;
+local extraActionPositionHooked = false;
 
 -- The overlay hugs one error line, which sits this far above the centre of the 512x60 error frame.
 local ERROR_MOVER_WIDTH, ERROR_MOVER_HEIGHT, ERROR_ROW_OFFSET = 280, 32, 20
 -- Blizzard's own anchor for the error frame (UIErrorsFrame.xml): TOP of UIParent, this far down.
 local ERROR_DEFAULT_Y = -122
+local EXTRA_ACTION_SIZE = 64
+local EXTRA_ACTION_DEFAULT_Y = 160
 
 local function GetWidgetConfig(widgetName)
     return addon.db and addon.db.profile and addon.db.profile.widgets and addon.db.profile.widgets[widgetName]
@@ -192,6 +196,194 @@ local function SetupErrorMessagesMover()
         if UIParent_ManageFramePositions then
             hooksecurefunc("UIParent_ManageFramePositions", function()
                 ApplyErrorMessagesPosition()
+            end)
+        end
+    end
+end
+
+-- ============================================================================
+-- EXTRA ACTION BUTTON MOVER (MoP 5.4.8 ExtraActionBarFrame)
+-- ============================================================================
+
+local function ApplyExtraActionButtonPosition()
+    local bar = _G.ExtraActionBarFrame
+    local cfg = GetWidgetConfig("extraActionButton")
+    if not bar or not cfg then
+        return
+    end
+
+    local scale = cfg.scale or 1.0
+    if extraActionMover then
+        extraActionMover:SetSize(EXTRA_ACTION_SIZE * scale, EXTRA_ACTION_SIZE * scale)
+        if extraActionMover.preview then
+            extraActionMover.preview:SetScale(scale)
+        end
+    end
+
+    if InCombatLockdown() then
+        if addon.CombatQueue then
+            addon.CombatQueue:Add("extraaction_pos", ApplyExtraActionButtonPosition)
+        end
+        return
+    end
+
+    bar:SetScale(scale)
+    if cfg.custom_position then
+        bar.ignoreFramePositionManager = true
+        bar:ClearAllPoints()
+        bar:SetPoint(cfg.anchor or "CENTER", UIParent, cfg.anchor or "CENTER",
+            (cfg.posX or 0) / scale, (cfg.posY or 0) / scale)
+    end
+end
+
+addon.ApplyExtraActionButtonPosition = ApplyExtraActionButtonPosition
+
+local function RestoreExtraActionButtonDefaultPosition()
+    local bar = _G.ExtraActionBarFrame
+    if not bar or InCombatLockdown() then return end
+    bar.ignoreFramePositionManager = false
+    bar:SetScale(1.0)
+    bar:ClearAllPoints()
+    bar:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, EXTRA_ACTION_DEFAULT_Y)
+    if UIParent_ManageFramePositions then
+        UIParent_ManageFramePositions()
+    end
+end
+
+local function PersistExtraActionMoverPosition()
+    if not extraActionMover or not addon.db or not addon.db.profile then
+        return
+    end
+
+    addon.db.profile.widgets = addon.db.profile.widgets or {}
+    addon.db.profile.widgets.extraActionButton = addon.db.profile.widgets.extraActionButton or {}
+
+    local cx, cy = extraActionMover:GetCenter()
+    local ux, uy = UIParent:GetCenter()
+    if not (cx and cy and ux and uy) then
+        return
+    end
+
+    local cfg = addon.db.profile.widgets.extraActionButton
+    cfg.anchor = "CENTER"
+    cfg.posX = math.floor((cx - ux) + 0.5)
+    cfg.posY = math.floor((cy - uy) + 0.5)
+    cfg.custom_position = true
+end
+
+local function SetupExtraActionButtonMover()
+    if extraActionMover or not _G.ExtraActionBarFrame or not addon.CreateUIFrame then
+        return
+    end
+
+    local cfg = GetWidgetConfig("extraActionButton")
+    local scale = (cfg and cfg.scale) or 1.0
+    extraActionMover = addon.CreateUIFrame(EXTRA_ACTION_SIZE * scale, EXTRA_ACTION_SIZE * scale, "ExtraActionButton")
+    extraActionMover:HookScript("OnDragStart", function(self)
+        self.DragonUI_DragFromX, self.DragonUI_DragFromY = self:GetLeft(), self:GetTop()
+    end)
+    extraActionMover:HookScript("OnDragStop", function(self)
+        local x, y = self:GetLeft(), self:GetTop()
+        if x and self.DragonUI_DragFromX and math.abs(x - self.DragonUI_DragFromX) <= 1
+            and math.abs(y - self.DragonUI_DragFromY) <= 1 then
+            return
+        end
+        self.DragonUI_WasDragged = true
+        PersistExtraActionMoverPosition()
+        ApplyExtraActionButtonPosition()
+    end)
+
+    if extraActionMover.editorText then
+        extraActionMover.editorText:SetText(L["Extra Action Button"])
+        extraActionMover.editorText:ClearAllPoints()
+        extraActionMover.editorText:SetPoint("TOP", extraActionMover, "BOTTOM", 0, -3)
+    end
+
+    -- Preview artwork shown in Edit Mode when no Extra Action Button is currently active.
+    local preview = CreateFrame("Frame", nil, UIParent)
+    preview:SetFrameStrata("HIGH")
+    preview:SetSize(EXTRA_ACTION_SIZE, EXTRA_ACTION_SIZE)
+    preview:SetPoint("CENTER", extraActionMover, "CENTER", 0, 0)
+    preview:SetScale(scale)
+    preview:Hide()
+
+    local style = preview:CreateTexture(nil, "BACKGROUND")
+    style:SetTexture("Interface\\ExtraButton\\Default")
+    style:SetSize(256, 128)
+    style:SetPoint("CENTER", preview, "CENTER", -2, 0)
+
+    local icon = preview:CreateTexture(nil, "ARTWORK")
+    icon:SetTexture("Interface\\Icons\\Spell_Nature_Lightning")
+    icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+    icon:SetSize(52, 52)
+    icon:SetPoint("CENTER", preview, "CENTER", 0, 0)
+
+    local border = preview:CreateTexture(nil, "OVERLAY")
+    border:SetTexture("Interface\\Buttons\\UI-Quickslot2")
+    border:SetSize(84, 84)
+    border:SetPoint("CENTER", preview, "CENTER", 0, -1)
+
+    extraActionMover.preview = preview
+
+    addon:RegisterEditableFrame({
+        name = "extraActionButton",
+        frame = extraActionMover,
+        blizzardFrame = _G.ExtraActionBarFrame,
+        showTest = function()
+            local wcfg = GetWidgetConfig("extraActionButton")
+            local s = (wcfg and wcfg.scale) or 1.0
+            extraActionMover:SetSize(EXTRA_ACTION_SIZE * s, EXTRA_ACTION_SIZE * s)
+            extraActionMover.preview:SetScale(s)
+            extraActionMover:ClearAllPoints()
+            if wcfg and wcfg.custom_position then
+                extraActionMover:SetPoint(wcfg.anchor or "CENTER", UIParent, wcfg.anchor or "CENTER",
+                    wcfg.posX or 0, wcfg.posY or 0)
+            else
+                extraActionMover:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, EXTRA_ACTION_DEFAULT_Y)
+            end
+            extraActionMover:Show()
+            if not (_G.ExtraActionBarFrame and _G.ExtraActionBarFrame:IsShown()) then
+                extraActionMover.preview:Show()
+            else
+                extraActionMover.preview:Hide()
+            end
+        end,
+        hideTest = function()
+            extraActionMover.preview:Hide()
+        end,
+        resetPosition = function()
+            local wcfg = GetWidgetConfig("extraActionButton")
+            local defaults = addon.defaults and addon.defaults.profile.widgets.extraActionButton
+            if wcfg and defaults then
+                wcfg.anchor, wcfg.posX, wcfg.posY = defaults.anchor, defaults.posX, defaults.posY
+                wcfg.scale = defaults.scale
+                wcfg.custom_position = defaults.custom_position
+            end
+            extraActionMover:SetSize(EXTRA_ACTION_SIZE, EXTRA_ACTION_SIZE)
+            extraActionMover.preview:SetScale(1.0)
+            RestoreExtraActionButtonDefaultPosition()
+        end,
+        isDefaultPosition = function()
+            local x, y = addon.GetAnchorOffset(extraActionMover, "BOTTOM", "BOTTOM")
+            if not x then return true end
+            return math.abs(x) <= 1 and math.abs(y - EXTRA_ACTION_DEFAULT_Y) <= 1
+        end,
+        onHide = function()
+            if extraActionMover.DragonUI_WasDragged or extraActionMover.DragonUI_WasAdjustedByEditor then
+                PersistExtraActionMoverPosition()
+                extraActionMover.DragonUI_WasDragged = nil
+                extraActionMover.DragonUI_WasAdjustedByEditor = nil
+            end
+            ApplyExtraActionButtonPosition()
+        end,
+        module = EditorMode
+    })
+
+    if not extraActionPositionHooked then
+        extraActionPositionHooked = true
+        if UIParent_ManageFramePositions then
+            hooksecurefunc("UIParent_ManageFramePositions", function()
+                ApplyExtraActionButtonPosition()
             end)
         end
     end
@@ -585,6 +777,9 @@ function EditorMode:FlushPositions()
     if errorMessagesMover and errorMessagesMover:IsShown() then
         PersistErrorMessagesMoverPosition()
     end
+    if extraActionMover and extraActionMover:IsShown() then
+        PersistExtraActionMoverPosition()
+    end
 end
 
 -- Popups move to TOOLTIP, above every editor window; their stock strata and level are restored on exit.
@@ -646,6 +841,7 @@ function EditorMode:Show()
     createGridOverlay()
     CreateManager()
     SetupErrorMessagesMover()
+    SetupExtraActionButtonMover()
     EnsureStaticPopupEditorHook()
     editorActive = true
     ApplyGridVisibility()
@@ -662,9 +858,18 @@ end
 
 local errorFrameInit = CreateFrame("Frame")
 errorFrameInit:RegisterEvent("PLAYER_ENTERING_WORLD")
-errorFrameInit:SetScript("OnEvent", function()
+if _G.ExtraActionBarFrame then
+    errorFrameInit:RegisterEvent("UPDATE_EXTRA_ACTIONBAR")
+end
+errorFrameInit:SetScript("OnEvent", function(_, event)
+    if event == "UPDATE_EXTRA_ACTIONBAR" then
+        ApplyExtraActionButtonPosition()
+        return
+    end
     SetupErrorMessagesMover()
     ApplyErrorMessagesPosition()
+    SetupExtraActionButtonMover()
+    ApplyExtraActionButtonPosition()
     RegisterErrorMessagesFade()
     if addon.VisibilityFade then addon.VisibilityFade.Update("errorMessages") end
 end)
