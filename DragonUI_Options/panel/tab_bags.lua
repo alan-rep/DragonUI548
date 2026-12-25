@@ -836,11 +836,18 @@ local function BuildBagsTab(scroll)
         disabled = function() return not IsBagsterEnabled() end,
     })
 
-    -- Category tabs (canonical set names)
+    -- Category tabs (canonical set names; WotLK has 12 auction classes, MoP 5.4.8 has 11)
     local Equipment = SET_EQUIPMENT
     local Usable = SET_USABLE
-    local Weapon, Armor, _, Consumable, _, TradeGood, _, _, Recipe, Gem, Misc, Quest = GetAuctionItemClasses()
-    local Devices = select(10, GetAuctionItemSubClasses(6))
+    local auctionClasses = { GetAuctionItemClasses() }
+    local Weapon, Armor, Consumable, TradeGood = auctionClasses[1], auctionClasses[2], auctionClasses[4], auctionClasses[6]
+    local Recipe, Gem, Misc, Quest
+    if #auctionClasses >= 12 then
+        Recipe, Gem, Misc, Quest = auctionClasses[9], auctionClasses[10], auctionClasses[11], auctionClasses[12]
+    else
+        Recipe, Gem, Misc, Quest = auctionClasses[7], auctionClasses[8], auctionClasses[9], auctionClasses[10]
+    end
+    local Devices = select(10, GetAuctionItemSubClasses(6)) or "Devices"
 
     C:AddToggle(tabSection, {
         label = LO["Show Equipment Tab"],

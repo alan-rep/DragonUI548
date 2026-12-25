@@ -367,10 +367,18 @@ local function GetSetDisplayName(name)
     return name
 end
 
--- Localize auction item classes
-L.Weapon, L.Armor, L.Container, L.Consumable, L.Glyph, L.TradeGood, _, _, L.Recipe, L.Gem, L.Misc, L.Quest = GetAuctionItemClasses()
+-- Localize auction item classes (WotLK has 12 classes with Projectile/Quiver; MoP 5.4.8 has 11)
+local auctionClasses = { GetAuctionItemClasses() }
+local isWotLKClasses = (#auctionClasses >= 12)
+L.Weapon, L.Armor, L.Container, L.Consumable, L.Glyph, L.TradeGood =
+    auctionClasses[1], auctionClasses[2], auctionClasses[3], auctionClasses[4], auctionClasses[5], auctionClasses[6]
+if isWotLKClasses then
+    L.Recipe, L.Gem, L.Misc, L.Quest = auctionClasses[9], auctionClasses[10], auctionClasses[11], auctionClasses[12]
+else
+    L.Recipe, L.Gem, L.Misc, L.Quest = auctionClasses[7], auctionClasses[8], auctionClasses[9], auctionClasses[10]
+end
 L.Devices, L.Explosives = select(10, GetAuctionItemSubClasses(6))
-L.SimpleGem = select(8, GetAuctionItemSubClasses(7))
+L.SimpleGem = select(8, GetAuctionItemSubClasses(isWotLKClasses and 10 or 8))
 
 local function SetupDatabase()
     if not addon.db then return end
@@ -423,8 +431,8 @@ local function SetupDatabase()
     if not DB.bank.exclude then DB.bank.exclude = {} end
     if not DB.bank.hiddenBags then DB.bank.hiddenBags = {} end
 
-    -- Existing profiles predate keyring-in-inventory; append without wiping bag order
-    if DB.inventory.bags then
+    -- Existing profiles predate keyring-in-inventory; append without wiping bag order (WotLK only)
+    if KEYRING_CONTAINER and DB.inventory.bags then
         local hasKeyring = false
         for _, bagID in pairs(DB.inventory.bags) do
             if bagID == KEYRING_CONTAINER then

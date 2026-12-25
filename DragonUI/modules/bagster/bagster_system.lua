@@ -12,6 +12,7 @@ local mod = addon.BagsterModule
 local AutoShowInventory, AutoHideInventory
 
 local function HideBlizzardKeyring()
+    if not KEYRING_CONTAINER then return end
     local index = IsBagOpen(KEYRING_CONTAINER)
     if index then
         local frame = _G["ContainerFrame" .. index]
@@ -124,7 +125,7 @@ local function ApplyBagsterSystem()
         ScheduleHighlightMainMenuBags()
     end
     -- Keyring lives inside Bagster inventory; never open stock ContainerFrame (only on clients with KeyRing)
-    if _G.ToggleKeyRing then
+    if _G.ToggleKeyRing and KEYRING_CONTAINER then
         _G.ToggleKeyRing = function()
             if IsOptionFrameOpen and IsOptionFrameOpen() then
                 return
