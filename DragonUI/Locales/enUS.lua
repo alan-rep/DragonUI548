@@ -223,6 +223,8 @@ L["Left"] = true
 L["Right"] = true
 L["Error Messages"] = true
 L["ErrorMessages"] = true
+L["Extra Action Button"] = true
+L["ExtraActionButton"] = "Extra Action Button"
 
 -- Editor mode system messages
 L["All editable frames shown for editing"] = true

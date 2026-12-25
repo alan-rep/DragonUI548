@@ -217,6 +217,8 @@ L["Left"] = "Links"
 L["Right"] = "Rechts"
 L["Error Messages"] = "Fehlermeldungen"
 L["ErrorMessages"] = "Fehlermeldungen"
+L["Extra Action Button"] = "Extra-Aktionsbutton"
+L["ExtraActionButton"] = "Extra-Aktionsbutton"
 
 -- Editor mode system messages
 L["All editable frames shown for editing"] = "Alle bearbeitbaren Frames zum Bearbeiten angezeigt"
