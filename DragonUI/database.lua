@@ -193,6 +193,13 @@ local defaults = {
                 show_in_combat = false,
                 hide_in_combat = false,
             },
+            extraActionButton = {
+                anchor = "BOTTOM",
+                posX = 0,
+                posY = 160,
+                scale = 1.0,
+                custom_position = false,
+            },
             positionPresetPanel = {
                 anchor = "TOP",
                 posX = 0,

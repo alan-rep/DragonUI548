@@ -213,6 +213,8 @@ L["Left"] = "左"
 L["Right"] = "右"
 L["Error Messages"] = "错误消息"
 L["ErrorMessages"] = "错误消息"
+L["Extra Action Button"] = "额外动作按钮"
+L["ExtraActionButton"] = "额外动作按钮"
 
 L["All editable frames shown for editing"] = "已显示所有可编辑框体以供编辑"
 L["All editable frames hidden, positions saved"] = "所有可编辑框体已隐藏，位置已保存"

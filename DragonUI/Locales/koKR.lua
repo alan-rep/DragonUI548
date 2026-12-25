@@ -217,6 +217,8 @@ L["Left"] = "왼쪽"
 L["Right"] = "오른쪽"
 L["Error Messages"] = "오류 메시지"
 L["ErrorMessages"] = "오류 메시지"
+L["Extra Action Button"] = "추가 행동 버튼"
+L["ExtraActionButton"] = "추가 행동 버튼"
 
 -- Editor mode system messages
 L["All editable frames shown for editing"] = "편집할 수 있는 모든 프레임을 표시했습니다"
