@@ -151,8 +151,9 @@ local function buildEntry(parent)
 
     row:RegisterForClicks("LeftButtonUp")
     row:SetScript("OnClick", function(self)
-        if IsModifiedClick("CHATLINK") and self._itemID then
-            local link = select(2, GetItemInfo(self._itemID))
+        if IsModifiedClick("CHATLINK") then
+            local link = (GetCurrencyListLink and self._index and GetCurrencyListLink(self._index))
+                or (self._itemID and select(2, GetItemInfo(self._itemID)))
             if link then ChatEdit_InsertLink(link) end
         end
     end)
@@ -205,7 +206,15 @@ local function refresh()
     flat = {}
     for i = 1, (GetCurrencyListSize and GetCurrencyListSize() or 0) do
         local name, isHeader, isExpanded, _, isWatched, count,
-              extraCurrencyType, icon, itemID = GetCurrencyListInfo(i)
+              ret7, ret8, ret9 = GetCurrencyListInfo(i)
+        local extraCurrencyType, icon, itemID
+        if type(ret7) == "string" then
+            -- MoP 5.4.8 / Cata+: return #7 is the icon texture path, #8 is maximum, #9 is hasWeeklyLimit
+            icon = ret7
+        else
+            -- WotLK 3.3.5a: return #7 is extraCurrencyType (0/1/2), #8 is icon, #9 is itemID
+            extraCurrencyType, icon, itemID = ret7, ret8, ret9
+        end
         -- Headers always stay: dropping one strands its currencies with no way to expand back.
         local hidden = hideEmpty() and not isHeader and (count or 0) <= 0
         if name and name ~= "" and not hidden then
@@ -297,7 +306,6 @@ local function build()
 end
 
 local events = CreateFrame("Frame")
-events:RegisterEvent("CURRENCY_DISPLAY_UPDATE")
 events:RegisterEvent("CURRENCY_DISPLAY_UPDATE")
 events:SetScript("OnEvent", refresh)
 
