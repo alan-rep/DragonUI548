@@ -667,6 +667,9 @@ local function RaiseLabels(button, ...)
         button.__duiLabels = CreateFrame('Frame', nil, button)
         button.__duiLabels:SetAllPoints(button)
     end
+    if button.__duiLabels then
+        button.__duiLabels:SetFrameLevel(button:GetFrameLevel() + 2)
+    end
     for i = 1, select('#', ...) do
         local label = select(i, ...)
         if label then
@@ -680,8 +683,9 @@ addon.RaiseButtonLabels = RaiseLabels
 
 local function SeatCooldown(swipe, owner)
     swipe:ClearAllPoints()
-    swipe:SetAllPoints(owner)
-    swipe:SetFrameLevel(owner:GetParent():GetFrameLevel() + 1)
+    swipe:SetPoint('TOPLEFT', owner, 'TOPLEFT', 1, -1)
+    swipe:SetPoint('BOTTOMRIGHT', owner, 'BOTTOMRIGHT', -1, 1)
+    swipe:SetFrameLevel(owner:GetFrameLevel() + 1)
 end
 
 local function DressLayer(layer, atlas, target)

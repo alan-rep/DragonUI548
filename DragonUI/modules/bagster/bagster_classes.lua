@@ -1204,13 +1204,13 @@ do
         bag:SetNormalTexture(nt)
 
         -- Inner edge glow: managed highlight filling the button
-        bag:SetHighlightTexture("")
-        local ht = bag:GetHighlightTexture()
+        local ht = bag:CreateTexture(nil, "HIGHLIGHT")
         ht:SetAllPoints()
         ht:SetBlendMode("ADD")
         ht:SetAlpha(0.4)
         ht:SetTexture(mod.CT.bagslot)
         ht:SetTexCoord(358 / 512, 419 / 512, 1 / 128, 62 / 128)
+        bag:SetHighlightTexture(ht)
 
         -- Checked = bag currently shown in the item grid
         local checked = bag:CreateTexture(nil, "OVERLAY")
@@ -1693,14 +1693,24 @@ do
     function TokenBar:Refresh()
         local numTokens = 0
         for i = 1, MAX_WATCHED_TOKENS do
-            local name, count, extraCurrencyType, icon, itemID = GetBackpackCurrencyInfo(i)
+            local name, count, ret3, ret4, ret5 = GetBackpackCurrencyInfo(i)
             if name then
+                local extraCurrencyType, icon, itemID
+                if type(ret3) == "string" then
+                    -- MoP 5.4.8 / Cata+: return #3 is icon texture path, #4 is currencyID
+                    icon = ret3
+                else
+                    -- WotLK 3.3.5a: return #3 is extraCurrencyType, #4 is icon, #5 is itemID
+                    extraCurrencyType, icon, itemID = ret3, ret4, ret5
+                end
+
                 numTokens = numTokens + 1
                 local btn = self.tokenButtons[i]
                 if not btn then
                     btn = self:_CreateTokenButton(i)
                     self.tokenButtons[i] = btn
                 end
+                btn.tokenIndex = i
                 btn.extraCurrencyType = extraCurrencyType
                 btn.itemID = itemID
 
@@ -1717,7 +1727,7 @@ do
                         btn.icon:SetTexCoord(0, 1, 0, 1)
                     end
                 else
-                    btn.icon:SetTexture(icon)
+                    btn.icon:SetTexture(icon or "")
                     btn.icon:SetTexCoord(0, 1, 0, 1)
                 end
 
@@ -1762,6 +1772,7 @@ do
     function TokenBar:_CreateTokenButton(index)
         local btn = CreateFrame("Button", nil, self)
         btn:SetHeight(TOKENBAR_HEIGHT - 2)
+        btn.tokenIndex = index
 
         -- Count then icon, like retail's backpack token row
         btn.icon = btn:CreateTexture(nil, "OVERLAY")
@@ -1776,10 +1787,13 @@ do
         btn.count:SetText("99999")
         btn:SetWidth(TOKEN_ICON_SIZE + 3 + btn.count:GetStringWidth() + 2)
 
-        -- Vanilla tooltip, same as Blizzard's BackpackTokenTemplate
+        -- Tooltip (MoP SetBackpackToken or WotLK fallback)
         btn:SetScript("OnEnter", function(self)
             GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-            if self.extraCurrencyType == 1 then
+            if GameTooltip.SetBackpackToken and self.tokenIndex then
+                GameTooltip:SetBackpackToken(self.tokenIndex)
+                GameTooltip:Show()
+            elseif self.extraCurrencyType == 1 then
                 GameTooltip:SetText(ARENA_POINTS, 1, 1, 1)
                 GameTooltip:AddLine(TOOLTIP_ARENA_POINTS, nil, nil, nil, 1)
                 GameTooltip:Show()

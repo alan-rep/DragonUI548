@@ -151,6 +151,7 @@ do
     end
 
     local function getBagSize(bagId)
+        if not bagId then return 0 end
         -- Gate: skip cached container data if the bag is not equipped.
         -- Some 3.3.5a servers return stale GetContainerNumSlots values
         -- after a bag is unequipped.
@@ -161,7 +162,7 @@ do
             end
         end
 
-        if bagId == KEYRING_CONTAINER then
+        if KEYRING_CONTAINER and bagId == KEYRING_CONTAINER then
             return GetKeyRingSize and GetKeyRingSize() or 0
         end
         if bagId == BANK_CONTAINER then
@@ -171,6 +172,7 @@ do
     end
 
     local function updateBag(bagId)
+        if not bagId then return end
         local size = getBagSize(bagId)
         local prevSize = BagSizes[bagId] or 0
 
@@ -266,7 +268,9 @@ do
 
     -- Iterate bags
     local function forEachBag(func)
-        func(KEYRING_CONTAINER)
+        if KEYRING_CONTAINER then
+            func(KEYRING_CONTAINER)
+        end
         for bag = BACKPACK_CONTAINER, BACKPACK_CONTAINER + NUM_BAG_SLOTS do
             func(bag)
         end
@@ -535,7 +539,7 @@ do
     end
 
     function BagSlotInfo:IsKeyRing(bag)
-        return bag == KEYRING_CONTAINER
+        return KEYRING_CONTAINER ~= nil and bag == KEYRING_CONTAINER
     end
 
     function BagSlotInfo:IsCached(player, bag)
@@ -582,7 +586,7 @@ do
                 return 0
             end
 
-            if bag == KEYRING_CONTAINER then
+            if KEYRING_CONTAINER and bag == KEYRING_CONTAINER then
                 return GetKeyRingSize and GetKeyRingSize() or 0
             elseif bag == BANK_CONTAINER then
                 return NUM_BANKGENERIC_SLOTS

@@ -816,6 +816,13 @@ function MainMenuBarMixin:SetupActionButtons()
             btn:SetParent(mainBarFrame)
             btn:SetFrameLevel(btnLevel)
             btn:EnableMouse(true)
+            local cd = _G["ActionButton" .. slot .. "Cooldown"]
+            if cd then
+                cd:SetFrameLevel(btnLevel + 1)
+            end
+            if btn.__duiLabels then
+                btn.__duiLabels:SetFrameLevel(btnLevel + 2)
+            end
         end
     end
     if ActionBarUpButton then ActionBarUpButton:SetFrameLevel(btnLevel) end

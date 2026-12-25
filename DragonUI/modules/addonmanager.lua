@@ -887,56 +887,76 @@ end
 -- ============================================================================
 
 local menuBtn
+local updateHooked = false
 
 -- ACP's button is GameMenuButtonAddOns; ours on top of it read as a restyled ACP button plus a spare row.
 local function HasOtherAddonsButton()
     return _G.GameMenuButtonAddons or _G.GameMenuButtonAddOns or IsAddOnLoaded("ACP")
 end
 
-local function AddMenuButton()
-    if menuBtn or HasOtherAddonsButton() then return end
-
-    menuBtn = CreateFrame("Button", "GameMenuButtonDragonUIAddons", GameMenuFrame, "GameMenuButtonTemplate")
-    -- 140 like gamemenu.lua: at the template's 144 the Forever skin looks wider than the stock buttons.
-    menuBtn:SetWidth(140)
-    menuBtn:SetText(ADDONS)
-
-    if addon.ForeverUI and addon.ForeverUI.SkinButton then
-        addon.ForeverUI.SkinButton(menuBtn)
+local function LayoutMenuButton()
+    if not menuBtn or not GameMenuFrame or not GameMenuButtonMacros or not GameMenuButtonLogout then
+        return
     end
 
+    menuBtn:ClearAllPoints()
     menuBtn:SetPoint("TOP", GameMenuButtonMacros, "BOTTOM", 0, -1)
-    if GameMenuButtonRatings then
-        GameMenuButtonRatings:ClearAllPoints()
-        GameMenuButtonRatings:SetPoint("TOP", menuBtn, "BOTTOM", 0, -1)
+
+    local ratingsShown = GameMenuButtonRatings and GameMenuButtonRatings:IsShown()
+    local nextBtn = ratingsShown and GameMenuButtonRatings or GameMenuButtonLogout
+    local _, anchorTo = nextBtn:GetPoint(1)
+
+    if anchorTo ~= menuBtn then
+        nextBtn:ClearAllPoints()
+        nextBtn:SetPoint("TOP", menuBtn, "BOTTOM", 0, -1)
+        GameMenuFrame:SetHeight(GameMenuFrame:GetHeight() + menuBtn:GetHeight() + 1)
     end
-    GameMenuButtonLogout:ClearAllPoints()
-    GameMenuButtonLogout:SetPoint("TOP", menuBtn, "BOTTOM", 0, -1)
-    GameMenuFrame:SetHeight(GameMenuFrame:GetHeight() + menuBtn:GetHeight() + 1)
-    AddonManagerModule.initialized = true
-    AddonManagerModule.applied = true
+end
 
-    menuBtn:SetScript("OnClick", function()
-        PlaySound("igMainMenuOption")
-        -- Hide directly instead of HideUIPanel to avoid tainting UIParent's center panel slot on 5.4.8.
-        if GameMenuFrame and GameMenuFrame:IsShown() then
-            GameMenuFrame:Hide()
+local function AddMenuButton()
+    if HasOtherAddonsButton() then return end
+
+    if not menuBtn then
+        menuBtn = CreateFrame("Button", "GameMenuButtonDragonUIAddons", GameMenuFrame, "GameMenuButtonTemplate")
+        -- 140 like gamemenu.lua: at the template's 144 the Forever skin looks wider than the stock buttons.
+        menuBtn:SetWidth(140)
+        menuBtn:SetText(ADDONS)
+
+        if addon.ForeverUI and addon.ForeverUI.SkinButton then
+            addon.ForeverUI.SkinButton(menuBtn)
         end
-        if AddonListFrame and AddonListFrame:IsShown() then return end
-        if not AddonListFrame then BuildWindow() end
 
-        TakeSnapshot()
-        outOfDateCheck:SetChecked(snapshotCheckVersion == "0")
-        searchText = ""
-        if searchBox then searchBox:SetText("") end
-        BuildHierarchy()
-        ScanLiveIcons()
-        ApplyFilter()
-        ApplyScale()
-        UpdateAddonList()
+        AddonManagerModule.initialized = true
+        AddonManagerModule.applied = true
 
-        AddonListFrame:Show()
-    end)
+        menuBtn:SetScript("OnClick", function()
+            PlaySound("igMainMenuOption")
+            if GameMenuFrame and GameMenuFrame:IsShown() and not InCombatLockdown() then
+                HideUIPanel(GameMenuFrame)
+            end
+            if AddonListFrame and AddonListFrame:IsShown() then return end
+            if not AddonListFrame then BuildWindow() end
+
+            TakeSnapshot()
+            outOfDateCheck:SetChecked(snapshotCheckVersion == "0")
+            searchText = ""
+            if searchBox then searchBox:SetText("") end
+            BuildHierarchy()
+            ScanLiveIcons()
+            ApplyFilter()
+            ApplyScale()
+            UpdateAddonList()
+
+            AddonListFrame:Show()
+        end)
+    end
+
+    if not updateHooked and _G.GameMenuFrame_UpdateVisibleButtons then
+        hooksecurefunc("GameMenuFrame_UpdateVisibleButtons", LayoutMenuButton)
+        updateHooked = true
+    end
+
+    LayoutMenuButton()
 end
 
 local initFrame = CreateFrame("Frame")
