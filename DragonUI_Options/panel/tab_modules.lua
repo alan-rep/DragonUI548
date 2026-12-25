@@ -171,7 +171,25 @@ local function BuildModulesTab(scroll)
         label = LO["Cooldown Timers"],
         desc = LO["Show cooldown timers on action buttons."],
         moduleName = "cooldowns",
+        callback = function()
+            if addon.RefreshCooldowns then addon.RefreshCooldowns() end
+            Panel:SelectTab("modules")
+        end,
     })
+
+    if addon.Reload.ModuleState("cooldowns") then
+        C:AddSlider(uiSection, {
+            label = LO["Font Size"],
+            desc = LO["Size of cooldown text."],
+            dbPath = "buttons.cooldown.font_size",
+            min = 8, max = 32, step = 1,
+            width = 200,
+            indent = 18,
+            callback = function()
+                if addon.RefreshCooldowns then addon.RefreshCooldowns() end
+            end,
+        })
+    end
 
     ModuleToggle(uiSection, {
         label = LO["Target & Focus Aura Customization"],

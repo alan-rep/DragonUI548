@@ -555,7 +555,7 @@ local defaults = {
                 whole_seconds = false,
                 font = {_arialn, 16, "OUTLINE"},
                 font_size = 16,
-                position = {'CENTER', 0, 1}
+                position = {'CENTER', 0, 0}
             },
             border_color = {1, 1, 1, 1}
         },

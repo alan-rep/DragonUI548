@@ -38,7 +38,7 @@ local COUNTDOWN_STEPS = {
     { ceiling = math.huge, per = 3600, unit = 'h', shade = 0.7 },
 }
 
-local DEFAULT_TEXT_ANCHOR = { 'CENTER', 0, 1 }
+local DEFAULT_TEXT_ANCHOR = { 'CENTER', 0, 0 }
 local NO_FONT = {}
 
 local function StepFor(secondsLeft)
@@ -70,6 +70,9 @@ end
 
 local function StopCountdown(cooldown, blankText)
     cooldown.remain = nil
+    if cooldown.textHolder then
+        cooldown.textHolder:Hide()
+    end
     local label = cooldown.text
     if label then
         label:Hide()
@@ -79,8 +82,58 @@ local function StopCountdown(cooldown, blankText)
     end
 end
 
+local function SyncTextHolderLevel(cooldown)
+    local holder = cooldown and cooldown.textHolder
+    if not holder then return end
+    local parent = cooldown:GetParent()
+    local targetLevel = cooldown:GetFrameLevel() + 2
+    if parent and parent.GetFrameLevel then
+        targetLevel = math.max(targetLevel, parent:GetFrameLevel() + 3)
+    end
+    holder:SetFrameLevel(targetLevel)
+end
+
+local function AnchorCooldownText(cooldown, db)
+    local holder = cooldown and cooldown.textHolder
+    local label = cooldown and cooldown.text
+    if not holder or not label then return end
+
+    local parent = cooldown:GetParent() or cooldown
+    holder:ClearAllPoints()
+    holder:SetAllPoints(parent)
+
+    local pos = (db and db.position) or DEFAULT_TEXT_ANCHOR
+    local point = pos[1] or 'CENTER'
+    local offsetX = pos[2] or 0
+    local offsetY = pos[3] or 0
+    -- Normalize the old default {'CENTER', 0, 1} so existing profiles center cleanly without a reset.
+    if point == 'CENTER' and offsetX == 0 and offsetY == 1 then
+        offsetY = 0
+    end
+
+    label:ClearAllPoints()
+    if point == 'CENTER' then
+        label:SetPoint('LEFT', holder, 'LEFT', -12 + offsetX, offsetY)
+        label:SetPoint('RIGHT', holder, 'RIGHT', 12 + offsetX, offsetY)
+    else
+        label:SetPoint(point, holder, point, offsetX, offsetY)
+    end
+    label:SetJustifyH('CENTER')
+    label:SetJustifyV('MIDDLE')
+    label:SetWordWrap(false)
+end
+
+local function OnHolderUpdate(holder, elapsed)
+    local cooldown = holder.cooldown
+    if cooldown then
+        addon.CooldownText.UpdateText(cooldown, elapsed)
+    end
+end
+
 function addon.CooldownText:UpdateText(elapsed)
-    if not self:GetParent().action or not self.remain then
+    local parent = self:GetParent()
+    if not parent or not parent.action or not self.remain then
+        StopCountdown(self, true)
         return
     end
 
@@ -90,7 +143,8 @@ function addon.CooldownText:UpdateText(elapsed)
         return
     end
 
-    local settings = addon.db.profile.buttons.cooldown
+    local profile = addon.db and addon.db.profile
+    local settings = profile and profile.buttons and profile.buttons.cooldown
     local wholeSeconds = settings and settings.whole_seconds
     local secondsLeft = self.remain - GetTime()
     self.duiNextTick = (secondsLeft <= 5 and not wholeSeconds) and TICK_FAST or TICK_SLOW
@@ -107,12 +161,32 @@ function addon.CooldownText:UpdateText(elapsed)
 end
 
 function addon.CooldownText:CreateText()
+    -- Sibling overlay frame parented to the action button (above the Cooldown swipe and labels).
+    -- Avoids MoP 5.4.8 Cooldown widget OnUpdate/clipping quirks while still hiding with the button.
+    local parent = self:GetParent() or self
+    local holder = CreateFrame('Frame', nil, parent)
+    holder:SetAllPoints(parent)
+    holder.cooldown = self
+    holder:SetScript('OnUpdate', OnHolderUpdate)
+    self.textHolder = holder
+    SyncTextHolderLevel(self)
+
     -- The template guarantees a font even when the SetFont path below fails on this locale.
-    local label = self:CreateFontString(nil, 'OVERLAY', 'GameFontNormalLarge')
+    local label = holder:CreateFontString(nil, 'OVERLAY', 'GameFontNormalLarge')
     label:SetFont(addon.Fonts.ACTIONBAR, 16, 'OUTLINE')
-    label:SetPoint('CENTER', self, 'CENTER')
+    label:SetShadowOffset(0, 0)
     self.text = label
-    self:SetScript('OnUpdate', addon.CooldownText.UpdateText)
+    AnchorCooldownText(self)
+
+    if not self._duiOnHideHooked then
+        self._duiOnHideHooked = true
+        self:HookScript('OnHide', function(cd)
+            cd._dui_cdStart = nil
+            cd._dui_cdDur = nil
+            StopCountdown(cd, true)
+        end)
+    end
+
     return label
 end
 
@@ -125,22 +199,17 @@ function addon.CooldownText:OnSetCooldown(start, duration)
         return
     end
 
-    -- Skip redundant calls with identical cooldown values.
-    -- This prevents unnecessary text updates (and visual flicker) when
-    -- e.g. TargetFrame_UpdateAuras re-fires SetTimer with the same values.
-    if self._dui_cdStart == start and self._dui_cdDur == duration then
+    if type(start) ~= 'number' or type(duration) ~= 'number' then
         return
     end
+
     self._dui_cdStart = start
     self._dui_cdDur   = duration
 
-    local moduleDb = addon.db.profile.modules.cooldowns
-    local db = addon.db.profile.buttons.cooldown
+    local profile = addon.db and addon.db.profile
+    local moduleDb = profile and profile.modules and profile.modules.cooldowns
+    local db = profile and profile.buttons and profile.buttons.cooldown
     if not db then
-        return
-    end
-
-    if type(start) ~= 'number' or type(duration) ~= 'number' then
         return
     end
 
@@ -156,80 +225,126 @@ function addon.CooldownText:OnSetCooldown(start, duration)
         end
     end
 
-    local showText = moduleDb.enabled and start > 0 and duration > db.min_duration
+    local enabled = (moduleDb == nil) or (moduleDb.enabled ~= false)
+    local showText = enabled and start > 0 and duration > (db.min_duration or 0)
     if not showText then
-        StopCountdown(self)
+        StopCountdown(self, true)
         return
     end
 
     self.remain = start + duration
     self.duiNextTick = 0
     local label = self.text or addon.CooldownText.CreateText(self)
+    SyncTextHolderLevel(self)
     local font = db.font or NO_FONT
     label:SetFont(font[1] or addon.Fonts.ACTIONBAR, db.font_size or font[2] or 16, font[3] or 'OUTLINE')
-    -- No ClearAllPoints: the DB point is layered on top of CreateText's CENTER anchor.
-    label:SetPoint(unpack(db.position or DEFAULT_TEXT_ANCHOR))
+    AnchorCooldownText(self, db)
+    if self.textHolder then
+        self.textHolder:Show()
+    end
     label:Show()
+    addon.CooldownText.UpdateText(self, 0)
+end
+
+local function SyncActionButtonCooldown(button)
+    if not button or not button.action or not button:IsVisible() then
+        return
+    end
+    local cooldown = button.cooldown or (button.GetName and _G[button:GetName() .. 'Cooldown'])
+    if not cooldown then
+        return
+    end
+
+    if not HasAction(button.action) then
+        StopCountdown(cooldown, true)
+        return
+    end
+
+    local start, duration, enable = GetActionCooldown(button.action)
+    if start and duration and start > 0 and duration > 0 and enable ~= 0 then
+        if cooldown._dui_cdStart ~= start or cooldown._dui_cdDur ~= duration or not cooldown:IsShown() then
+            cooldown:SetCooldown(start, duration)
+            cooldown:Show()
+        else
+            addon.CooldownText.OnSetCooldown(cooldown, start, duration)
+        end
+    else
+        local hasChargeCD = false
+        if GetActionCharges then
+            local charges, maxCharges, chargeStart, chargeDuration = GetActionCharges(button.action)
+            if charges and maxCharges and maxCharges > 1 and charges < maxCharges
+                and chargeStart and chargeDuration and chargeStart > 0 and chargeDuration > 0 then
+                hasChargeCD = true
+            end
+        end
+        if not hasChargeCD then
+            StopCountdown(cooldown, true)
+        end
+    end
+end
+
+local function SyncAllActionButtonCooldowns()
+    if addon.buttons_iterator then
+        for button in addon.buttons_iterator() do
+            SyncActionButtonCooldown(button)
+        end
+    end
+    if _G.ExtraActionButton1 then
+        SyncActionButtonCooldown(_G.ExtraActionButton1)
+    end
 end
 
 function addon.RefreshCooldowns()
     if not addon.buttons_iterator then
         return
     end
-    local moduleDb = addon.db.profile.modules.cooldowns
-    local db = addon.db.profile.buttons.cooldown
+    local profile = addon.db and addon.db.profile
+    local moduleDb = profile and profile.modules and profile.modules.cooldowns
+    local db = profile and profile.buttons and profile.buttons.cooldown
     if not db then
         return
     end
+    local enabled = (moduleDb == nil) or (moduleDb.enabled ~= false)
+    local fontPath = (db.font and db.font[1]) or addon.Fonts.ACTIONBAR
+    local fontSize = db.font_size or (db.font and db.font[2]) or 16
+    local fontFlags = (db.font and db.font[3]) or 'OUTLINE'
 
-    for button in addon.buttons_iterator() do
-        if button then
-            local cooldown = _G[button:GetName() .. 'Cooldown']
-            if cooldown then
-                -- Update existing text font settings
-                if cooldown.text then
-                    local fontPath = db.font and db.font[1]
-                    cooldown.text:SetFont(
-                        fontPath or addon.Fonts.ACTIONBAR,
-                        db.font_size or (db.font and db.font[2]) or 16,
-                        (db.font and db.font[3]) or 'OUTLINE'
-                    )
+    local function RefreshOneButton(button, syncAction)
+        if not button then return end
+        local name = button.GetName and button:GetName()
+        local cooldown = button.cooldown or (name and _G[name .. 'Cooldown'])
+        if not cooldown then return end
 
-                    -- If cooldowns are disabled, hide the text
-                    if not moduleDb.enabled then
-                        cooldown.text:Hide()
-                    end
-                end
-
-                -- Refresh active cooldowns or force check if cooldowns are enabled
-                -- 3.3.5a Cooldown has no GetCooldown; OnSetCooldown caches the last pair it was given.
-                local start, duration = cooldown._dui_cdStart, cooldown._dui_cdDur
-                local now = GetTime()
-                local cached = type(start) == 'number' and type(duration) == 'number'
-                -- OnSetCooldown rebased this future start to "now"; replaying it would restart the countdown.
-                local rebased = cached and start > now + 2
-                if cached and not rebased and start > 0 and start + duration > now then
-                    -- Forget the dedupe values, or a running cooldown skips the enable/disable change.
-                    cooldown._dui_cdStart = nil
-                    addon.CooldownText.OnSetCooldown(cooldown, start, duration)
-                elseif not rebased and moduleDb.enabled and cooldown.text then
-                    -- If cooldowns are enabled but no active cooldown, ensure text is hidden
-                    cooldown.text:Hide()
-                    cooldown.remain = nil
-                end
+        if cooldown.text then
+            cooldown.text:SetFont(fontPath, fontSize, fontFlags)
+            AnchorCooldownText(cooldown, db)
+            if not enabled then
+                StopCountdown(cooldown, true)
             end
         end
+
+        if enabled and syncAction then
+            SyncActionButtonCooldown(button)
+        end
+    end
+
+    for button in addon.buttons_iterator() do
+        RefreshOneButton(button, true)
+    end
+    RefreshOneButton(_G.ExtraActionButton1, true)
+    for i = 1, 12 do
+        RefreshOneButton(_G['DragonUI_ExtraBarButton' .. i], false)
     end
 end
 
 
 -- Called from core.lua to ensure the hook is applied only once at the right time
 local isHooked = false
+local cooldownEventFrame = nil
 function addon.InitializeCooldowns()
     if isHooked then return end
     
     if not _G.ActionButton1Cooldown then
-
         return
     end
     
@@ -239,6 +354,20 @@ function addon.InitializeCooldowns()
     if type(cooldownMethods) == 'table' and cooldownMethods.SetCooldown then
         hooksecurefunc(cooldownMethods, 'SetCooldown', addon.CooldownText.OnSetCooldown)
         isHooked = true
+    end
+
+    -- Direct event sync for MoP 5.4.8 action buttons so cooldown swipes and text
+    -- always update immediately on cast without waiting for ActionButton_Update.
+    if not cooldownEventFrame then
+        cooldownEventFrame = CreateFrame('Frame')
+        cooldownEventFrame:RegisterEvent('ACTIONBAR_UPDATE_COOLDOWN')
+        cooldownEventFrame:RegisterEvent('SPELL_UPDATE_COOLDOWN')
+        cooldownEventFrame:RegisterEvent('BAG_UPDATE_COOLDOWN')
+        cooldownEventFrame:RegisterEvent('ACTIONBAR_SLOT_CHANGED')
+        cooldownEventFrame:RegisterEvent('ACTIONBAR_PAGE_CHANGED')
+        cooldownEventFrame:RegisterEvent('UPDATE_SHAPESHIFT_FORM')
+        cooldownEventFrame:RegisterEvent('PLAYER_ENTERING_WORLD')
+        cooldownEventFrame:SetScript('OnEvent', SyncAllActionButtonCooldowns)
     end
 
     -- =========================================================================

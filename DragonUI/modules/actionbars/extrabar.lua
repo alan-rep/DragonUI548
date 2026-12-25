@@ -213,11 +213,11 @@ local function SkinButton(button)
         button.background:Show()
     end
 
-    -- parent+1 (not button+1) keeps the spiral under the border.
+    -- +1 above the button so the MoP 5.4.8 swipe always draws over BORDER (icon) and under labels (+2).
     button.cooldown:ClearAllPoints()
     button.cooldown:SetPoint('TOPRIGHT', button, -1, -1)
     button.cooldown:SetPoint('BOTTOMLEFT', button, 1, 1)
-    button.cooldown:SetFrameLevel(button:GetParent():GetFrameLevel() + 1)
+    button.cooldown:SetFrameLevel(button:GetFrameLevel() + 1)
 end
 
 -- ============================================================================

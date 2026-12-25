@@ -280,6 +280,15 @@ local function BuildGeneralTab(scroll)
     local cdSection = C:AddSection(scroll, LO["Cooldown Text"])
 
     C:AddSlider(cdSection, {
+        label = LO["Font Size"],
+        desc = LO["Size of cooldown text."],
+        dbPath = "buttons.cooldown.font_size",
+        min = 8, max = 32, step = 1,
+        width = 200,
+        callback = RefreshCooldowns,
+    })
+
+    C:AddSlider(cdSection, {
         label = LO["Min Duration"],
         desc = LO["Minimum duration for cooldown text to appear."],
         dbPath = "buttons.cooldown.min_duration",
@@ -292,14 +301,6 @@ local function BuildGeneralTab(scroll)
         label = LO["Whole Seconds"],
         tooltip = LO["Show cooldown text in whole seconds, without the tenths under 5 seconds."],
         dbPath = "buttons.cooldown.whole_seconds",
-    })
-
-    C:AddSlider(cdSection, {
-        label = LO["Font Size"],
-        desc = LO["Size of cooldown text."],
-        dbPath = "buttons.cooldown.font_size",
-        min = 8, max = 24, step = 1,
-        width = 200,
         callback = RefreshCooldowns,
     })
 
