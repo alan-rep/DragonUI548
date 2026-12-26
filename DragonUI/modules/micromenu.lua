@@ -653,6 +653,85 @@ local function UpdateCharacterPortraitVisibility()
         charBtn.DragonUIBackground:Show()
     end
 end
+
+-- MoP 5.4.8 replaced WotLK's SocialsMicroButton with GuildMicroButton, which overlays a
+-- dynamic GuildMicroButtonTabard child frame and resets button textures inside
+-- GuildMicroButton_UpdateTabard / UpdateMicroButtons.
+local guildTabardShowHooked = false
+
+local function ApplyGuildMicroTexture(button, getter, setter, path, coords)
+    if not (coords and #coords >= 4) then return end
+    local tex = button[getter](button)
+    if not tex then
+        button[setter](button, path)
+        tex = button[getter](button)
+        if not tex then return end
+    end
+    tex:SetTexture(coords[5] or path)
+    tex:SetTexCoord(coords[1], coords[2], coords[3], coords[4])
+    tex:ClearAllPoints()
+    tex:SetAllPoints(button)
+end
+
+local function UpdateGuildMicroButtonVisuals()
+    if not MicromenuModule.applied or not IsModuleEnabled() then
+        return
+    end
+
+    local guildBtn = _G.GuildMicroButton
+    if not guildBtn then
+        return
+    end
+
+    local tabard = _G.GuildMicroButtonTabard
+    if tabard then
+        tabard:Hide()
+        tabard:SetAlpha(0)
+        if not guildTabardShowHooked then
+            guildTabardShowHooked = true
+            hooksecurefunc(tabard, "Show", function(self)
+                if MicromenuModule.applied and IsModuleEnabled() then
+                    self:Hide()
+                    self:SetAlpha(0)
+                end
+            end)
+        end
+    end
+
+    local useGrayscale = addon and addon.db and addon.db.profile and addon.db.profile.micromenu
+        and addon.db.profile.micromenu.grayscale_icons
+    if useGrayscale then
+        local nt = guildBtn:GetNormalTexture()
+        local pt = guildBtn:GetPushedTexture()
+        local dt = guildBtn:GetDisabledTexture()
+        local ht = guildBtn:GetHighlightTexture()
+        if nt then nt:SetAtlasTexture('ui-hud-micromenu-socials-up-2x') end
+        if pt then pt:SetAtlasTexture('ui-hud-micromenu-socials-down-2x') end
+        if dt then dt:SetAtlasTexture('ui-hud-micromenu-socials-disabled-2x') end
+        if ht then
+            ht:SetAtlasTexture('ui-hud-micromenu-socials-mouseover-2x')
+            ht:SetBlendMode('ADD')
+            ht:SetAlpha(1)
+        end
+        if guildBtn.DragonUIBackground then guildBtn.DragonUIBackground:Hide() end
+        if guildBtn.DragonUIBackgroundPushed then guildBtn.DragonUIBackgroundPushed:Hide() end
+    else
+        local microTexture = 'Interface\\AddOns\\DragonUI\\Textures\\Micromenu\\uimicromenu2x'
+        ApplyGuildMicroTexture(guildBtn, 'GetNormalTexture', 'SetNormalTexture', microTexture, GetColoredTextureCoords('socials', 'Up'))
+        ApplyGuildMicroTexture(guildBtn, 'GetPushedTexture', 'SetPushedTexture', microTexture, GetColoredTextureCoords('socials', 'Down'))
+        ApplyGuildMicroTexture(guildBtn, 'GetDisabledTexture', 'SetDisabledTexture', microTexture, GetColoredTextureCoords('socials', 'Disabled'))
+        ApplyGuildMicroTexture(guildBtn, 'GetHighlightTexture', 'SetHighlightTexture', microTexture, GetColoredTextureCoords('socials', 'Mouseover'))
+        local ht = guildBtn:GetHighlightTexture()
+        if ht then
+            ht:SetBlendMode('ADD')
+            ht:SetAlpha(1)
+        end
+        if guildBtn.HandleDragonUIState then
+            guildBtn.HandleDragonUIState()
+        end
+    end
+end
+
 -- ============================================================================
 -- APPLY/RESTORE SYSTEM
 -- ============================================================================
@@ -862,6 +941,12 @@ local function RestoreMicromenuSystem()
                     MicroButtonPortrait:Show()
                     MicroButtonPortrait:SetAlpha(1)
                 end
+                if button == _G.GuildMicroButton and _G.GuildMicroButtonTabard then
+                    _G.GuildMicroButtonTabard:SetAlpha(1)
+                    if _G.GuildMicroButton_UpdateTabard then
+                        _G.GuildMicroButton_UpdateTabard(true)
+                    end
+                end
 
                 button.dragonUIState = nil
                 button.dragonUIPanelPushed = nil
@@ -1031,7 +1116,12 @@ if UpdateMicroButtons then
         SyncSpecialMicroButtonState(_G.CharacterMicroButton, "Character")
         SyncSpecialMicroButtonState(_G.PVPMicroButton, "PVP")
         UpdateCharacterPortraitVisibility()
+        UpdateGuildMicroButtonVisuals()
     end)
+end
+
+if _G.GuildMicroButton_UpdateTabard then
+    hooksecurefunc("GuildMicroButton_UpdateTabard", UpdateGuildMicroButtonVisuals)
 end
 
 
@@ -2268,6 +2358,7 @@ local function layoutMicroButtons(xOffset)
     end
     LayoutMicroButtons()
     UpdateCharacterPortraitVisibility()
+    UpdateGuildMicroButtonVisuals()
 
     -- Latency strip on HelpMicroButton (3.3.5a) or MainMenuMicroButton (5.4.8): green / yellow / red from GetNetStats.
     local showLatency = addon.db.profile.micromenu.show_latency_indicator
@@ -2463,6 +2554,7 @@ LayoutMicroButtons()
 
 addon.RefreshMicromenuVehicle()
 UpdateCharacterPortraitVisibility()
+UpdateGuildMicroButtonVisuals()
 end
 
 -- For a button switched back on while playing: RefreshMicromenu only re-places, it never skins.
