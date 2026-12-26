@@ -201,13 +201,25 @@ local function BagsterRetailItemSlot(btn)
         pt:SetPoint('CENTER', btn, 'CENTER')
     end
 
-    local ht = btn:GetHighlightTexture()
-    if ht then
-        ht:SetTexture(CT.slot_highlight)
-        ht:SetSize(37, 37)
-        ht:ClearAllPoints()
-        ht:SetPoint('CENTER', btn, 'CENTER')
+    -- Replace template HighlightTexture with a fresh HIGHLIGHT-layer texture; mutating the
+    -- inherited texture via SetTexture() on 5.4.8 can leave it stuck visible until first hover.
+    local oldHt = btn:GetHighlightTexture()
+    if oldHt then
+        oldHt:SetTexture(nil)
+        oldHt:Hide()
     end
+    local ht = btn._dragonuiSlotHighlight
+    if not ht then
+        ht = btn:CreateTexture(nil, 'HIGHLIGHT')
+        btn._dragonuiSlotHighlight = ht
+    end
+    ht:SetTexture(CT.slot_highlight)
+    ht:SetBlendMode('ADD')
+    ht:SetSize(37, 37)
+    ht:ClearAllPoints()
+    ht:SetPoint('CENTER', btn, 'CENTER')
+    btn:SetHighlightTexture(ht)
+    btn:UnlockHighlight()
 
     local name = btn:GetName()
     if not name then return end
