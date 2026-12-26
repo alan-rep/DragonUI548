@@ -2642,22 +2642,37 @@ local function ApplyMicromenuSystem()
         or CreateFrame("CheckButton", "DragonUI_BagsToggle", MainMenuBarBackpackButton)
     addon.BagsToggle = foldToggle
     foldToggle:SetSize(12, 18)
+    foldToggle:ClearAllPoints()
     foldToggle:SetPoint("RIGHT", MainMenuBarBackpackButton, "LEFT", 0, -2)
-    foldToggle:SetNormalTexture("")
-    foldToggle:SetPushedTexture("")
-    foldToggle:SetHighlightTexture("")
+    foldToggle:SetFrameLevel(MainMenuBarBackpackButton:GetFrameLevel() + 2)
     foldToggle:RegisterForClicks("LeftButtonUp")
-    foldToggle:Show()
 
-    local foldFaces = {
-        foldToggle:GetNormalTexture(), foldToggle:GetPushedTexture(), foldToggle:GetHighlightTexture(),
-    }
+    -- On 5.4.8, Set*Texture("") clears the texture so Get*Texture() returns nil; create explicit textures.
+    local normalTex = foldToggle:GetNormalTexture() or foldToggle:CreateTexture(nil, "ARTWORK")
+    normalTex:SetAllPoints(foldToggle)
+    foldToggle:SetNormalTexture(normalTex)
+
+    local pushedTex = foldToggle:GetPushedTexture() or foldToggle:CreateTexture(nil, "ARTWORK")
+    pushedTex:SetAllPoints(foldToggle)
+    foldToggle:SetPushedTexture(pushedTex)
+
+    local highlightTex = foldToggle:GetHighlightTexture() or foldToggle:CreateTexture(nil, "HIGHLIGHT")
+    highlightTex:SetAllPoints(foldToggle)
+    highlightTex:SetBlendMode("ADD")
+    foldToggle:SetHighlightTexture(highlightTex)
+
+    local foldFaces = { normalTex, pushedTex, highlightTex }
     function foldToggle:PaintFold(folded)
         local atlas = folded and "bag-arrow-2x" or "bag-arrow-invert-2x"
         for _, face in ipairs(foldFaces) do
             face:SetAtlasTexture(atlas)
         end
     end
+
+    local initialFolded = GetBagCollapseState() and true or false
+    foldToggle:PaintFold(initialFolded)
+    foldToggle:SetChecked(initialFolded and true or nil)
+    foldToggle:Show()
 
     -- A CheckButton flips its checked state before OnClick runs, so GetChecked is the new state.
     foldToggle:SetScript("OnClick", function(self)
