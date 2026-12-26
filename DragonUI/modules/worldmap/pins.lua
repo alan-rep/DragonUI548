@@ -34,28 +34,33 @@ local pendingQuestFlash, pendingQuestFlashUntil
 
 function WM.SetPOIIcon(texture, index)
     local x1, x2, y1, y2 = (GetPOITextureCoords or WorldMap_GetPOITextureCoords)(index)
-    texture:SetTexture(POI_SHEET)
-    texture:SetTexCoord(x1, x2, y1 * POI_SHEET_ROWS, y2 * POI_SHEET_ROWS)
+    texture:SetTexture("Interface\\Minimap\\POIIcons")
+    texture:SetTexCoord(x1, x2, y1, y2)
 end
+
+local FLIGHT_POI = { [178] = true, [179] = true, [180] = true }
+local PET_TAMER_POI = 196
 
 -- Blizzard anchors pins in the map's own units and scales them with it; retail keeps pins one size.
 local function restyleLandmarks()
     local scale = WM.canvasScale
     if not scale then return end
-    local shown = WM:Config().landmarks ~= false
+    local showLandmarks = WM:Config().landmarks ~= false
     local pinScale = PIN_SCALE / scale
     local width, height = WorldMapButton:GetWidth(), WorldMapButton:GetHeight()
     for index = 1, GetNumMapLandmarks() do
         local pin = _G["WorldMapFramePOI" .. index]
         if pin then
-            if shown then
-                local _, _, textureIndex, x, y = GetMapLandmarkInfo(index)
-                WM.SetPOIIcon(_G[pin:GetName() .. "Texture"], textureIndex)
-                pin:SetScale(pinScale)
-                pin:ClearAllPoints()
-                pin:SetPoint("CENTER", WorldMapButton, "TOPLEFT", x * width / pinScale, -y * height / pinScale)
-                -- Only WorldMapFrame_Update shows these, so re-enabling the filter waits for a map change.
-                pin:Show()
+            local _, _, textureIndex, x, y = GetMapLandmarkInfo(index)
+            -- DragonUI's mappins layer renders flight masters with tooltips; hide Blizzard's duplicate POI.
+            if FLIGHT_POI[textureIndex] then
+                pin:Hide()
+            elseif showLandmarks or textureIndex == PET_TAMER_POI then
+                if pin:IsShown() then
+                    pin:SetScale(pinScale)
+                    pin:ClearAllPoints()
+                    pin:SetPoint("CENTER", WorldMapButton, "TOPLEFT", x * width / pinScale, -y * height / pinScale)
+                end
             else
                 pin:Hide()
             end
@@ -507,7 +512,22 @@ local function filterEntries()
             overlay = npcScan,
         }
     end
-    toggle(L["Show Landmarks"], "landmarks", restyleLandmarks)
+    toggle(L["Show Landmarks"], "landmarks", function()
+        if WorldMapFrame_Update then WorldMapFrame_Update() else restyleLandmarks() end
+    end)
+    if GetCVar("showTamers") ~= nil then
+        entries[#entries + 1] = {
+            text = SHOW_PET_BATTLES_ON_MAP_TEXT or L["Show Pet Tamers"],
+            checked = function() return GetCVarBool("showTamers") end,
+            keepShown = true,
+            func = function()
+                local nextVal = not GetCVarBool("showTamers")
+                SetCVar("showTamers", nextVal and "1" or "0")
+                if WorldMapFrame_UpdateMap then WorldMapFrame_UpdateMap() end
+                if WorldMapFrame_Update then WorldMapFrame_Update() end
+            end,
+        }
+    end
     toggle(L["Show Undiscovered Areas"], "fog", WM.RefreshFog)
     toggle(L["Show Dungeon Entrances"], "entrances", WM.RefreshMapPins)
     toggle(L["Show Graveyards"], "graveyards", WM.RefreshMapPins)
