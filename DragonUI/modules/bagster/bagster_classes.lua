@@ -220,7 +220,8 @@ do
         border:Hide()
         item.border = border
 
-        -- Kill template's built-in IconQuestTexture and IconBorder to avoid overlap
+        -- Kill template's built-in IconQuestTexture, IconBorder, and MoP 5.4+ new-item textures
+        -- (keep the keys intact because ContainerFrameItemButton_OnEnter still calls :Hide()/:IsPlaying() on them)
         local templateQuest = _G[name .. "IconQuestTexture"]
         if templateQuest then
             templateQuest:SetTexture(nil)
@@ -230,6 +231,23 @@ do
         if templateBorder then
             templateBorder:Hide()
         end
+        local newItemTex = item.NewItemTexture or _G[name .. "NewItemTexture"]
+        if newItemTex then
+            newItemTex:SetTexture(nil)
+            newItemTex:Hide()
+        end
+        local battlepayTex = item.BattlepayItemTexture or _G[name .. "BattlepayItemTexture"]
+        if battlepayTex then
+            battlepayTex:SetTexture(nil)
+            battlepayTex:Hide()
+        end
+        local flashTex = item.flash or _G[name .. "Flash"]
+        if flashTex then
+            flashTex:SetTexture(nil)
+            flashTex:Hide()
+        end
+        if item.flashAnim then item.flashAnim:Stop() end
+        if item.newitemglowAnim then item.newitemglowAnim:Stop() end
 
         -- Quest item border (yellow overlay for quest items)
         local questBorder = item:CreateTexture(nil, "OVERLAY")
