@@ -328,10 +328,13 @@ local function RefreshBagsterFrames()
             frame:UpdateBottomLayout()
         end
 
-        -- Re-apply borders and layout so glow/scale/spacing option changes show live
+        -- Re-apply borders, BoE tags and layout so display option changes show live
         if frame and frame.itemFrame then
             for _, item in pairs(frame.itemFrame.items) do
                 item:UpdateBorder()
+                if item.UpdateBoE then
+                    item:UpdateBoE(item:GetItem())
+                end
             end
             frame.itemFrame:RequestLayout()
         end

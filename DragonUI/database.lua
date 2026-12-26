@@ -1336,6 +1336,7 @@ local defaults = {
                 glow_quality = true, -- Colored ring on uncommon and better items
                 glow_quest = true, -- Golden border on quest items
                 glow_alpha = 1, -- Quality ring opacity
+                show_boe = true, -- Show "BoE" badge on unbound Bind-on-Equip items
                 show_quality_filter = true, -- Rarity filter dots centered on the bottom band
                 tooltip_count = true, -- Total owned (bags + bank) line on item tooltips
             },

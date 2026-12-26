@@ -798,6 +798,17 @@ local function BuildBagsTab(scroll)
         disabled = function() return not IsBagsterEnabled() end,
     })
 
+    C:AddToggle(displaySection, {
+        label = LO["BoE Indicator"] or "BoE Indicator",
+        desc = LO["Show a 'BoE' tag on unbound Bind-on-Equip items."] or "Show a 'BoE' tag on unbound Bind-on-Equip items.",
+        getFunc = function()
+            local mc = GetBagsterConfig(false)
+            return not mc or mc.show_boe ~= false
+        end,
+        setFunc = function(val) SetBagsterOption("show_boe", val) end,
+        disabled = function() return not IsBagsterEnabled() end,
+    })
+
     C:AddSlider(displaySection, {
         label = LO["Glow Intensity"] or "Glow Intensity",
         desc = LO["Opacity of the quality ring on item slots."] or "Opacity of the quality ring on item slots.",

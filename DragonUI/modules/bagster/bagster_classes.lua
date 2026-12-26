@@ -240,6 +240,16 @@ do
         questBorder:Hide()
         item.questBorder = questBorder
 
+        -- BoE indicator badge (top-left, avoids count at BOTTOMRIGHT and item level at BOTTOM)
+        local boeText = item:CreateFontString(nil, "OVERLAY")
+        boeText:SetFont((addon.Fonts and addon.Fonts.ACTIONBAR) or STANDARD_TEXT_FONT, 10, "OUTLINE")
+        boeText:SetPoint("TOPLEFT", item, "TOPLEFT", 2, -2)
+        boeText:SetJustifyH("LEFT")
+        boeText:SetTextColor(0.2, 1, 0.4)
+        boeText:SetText("BoE")
+        boeText:Hide()
+        item.boeText = boeText
+
         -- Cooldown
         item.cooldown = _G[name .. "Cooldown"]
 
@@ -251,6 +261,7 @@ do
         self:SetParent(nil)
         self:UnlockHighlight()
         self:SetAlpha(1)
+        if self.boeText then self.boeText:Hide() end
         unused[self] = true
     end
 
@@ -369,6 +380,7 @@ do
         self:SetReadable(readable)
         self:SetBorderQuality(quality)
         self:UpdateItemLevel(link)
+        self:UpdateBoE(link)
         self:UpdateSlotColor()
         self:UpdateCooldown()
         self:SetAlpha(self:MatchesSearch() and 1 or 0.3)
@@ -547,6 +559,21 @@ do
     function ItemSlot:UpdateItemLevel(link)
         if addon.UpdateItemLevelSlot then
             addon.UpdateItemLevelSlot(self, link, nil, self:IsBank() and "bank" or "bags")
+        end
+    end
+
+    function ItemSlot:UpdateBoE(link)
+        local boeText = self.boeText
+        if not boeText then return end
+        local cfg = mod.GetModuleConfig()
+        if not link or (cfg and cfg.show_boe == false) or not mod.ItemSearch or not mod.ItemSearch.IsSlotBoE then
+            boeText:Hide()
+            return
+        end
+        if mod.ItemSearch:IsSlotBoE(self:GetBag(), self:GetID(), link, self:IsCached()) then
+            boeText:Show()
+        else
+            boeText:Hide()
         end
     end
 

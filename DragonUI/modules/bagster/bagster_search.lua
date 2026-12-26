@@ -51,13 +51,19 @@ end
 
 local scanner
 
-local function ScanLink(link)
+local function EnsureScanner()
     if not scanner then
         scanner = CreateFrame("GameTooltip", SCANNER_NAME, UIParent, "GameTooltipTemplate")
     end
-    scanner:SetOwner(UIParent, "ANCHOR_NONE")
-    scanner:SetHyperlink(link)
-    return scanner:NumLines() or 0
+    return scanner
+end
+
+local function ScanLink(link)
+    local tip = EnsureScanner()
+    tip:SetOwner(UIParent, "ANCHOR_NONE")
+    tip:ClearLines()
+    tip:SetHyperlink(link)
+    return tip:NumLines() or 0
 end
 
 local function ScannedLine(index)
@@ -106,8 +112,15 @@ local function MatchBindLine(link, bindText, memo)
     local known = id and memo[id]
     if known ~= nil then return known end
     local count = ScanLink(link)
-    -- Heroic items carry an extra "Heroic" line that pushes the bind text down to line 3.
-    local hit = (count >= 2 and ScannedLine(2) == bindText) or (count >= 3 and ScannedLine(3) == bindText)
+    -- MoP items can carry Heroic/Raid Finder/Warforged/Upgrade Level/Item Level lines above the bind text.
+    local limit = count < 6 and count or 6
+    local hit = false
+    for index = 2, limit do
+        if ScannedLine(index) == bindText then
+            hit = true
+            break
+        end
+    end
     scanner:Hide()
     if id then memo[id] = hit end
     return hit
@@ -303,4 +316,47 @@ function BagsterItemSearch:Find(link, query)
         if AlternativeHolds(plan[i], link) then return true end
     end
     return false
+end
+
+-- Checks whether a bag/bank slot currently holds an unbound Bind-on-Equip item.
+-- Live slots are scanned via SetBagItem/SetInventoryItem so already-soulbound gear is excluded.
+function BagsterItemSearch:IsSlotBoE(bag, slot, link, isCached)
+    local boeText = _G.ITEM_BIND_ON_EQUIP
+    if not link or not boeText then return false end
+
+    local _, _, _, _, _, _, _, _, equipLoc = GetItemInfo(link)
+    if not equipLoc or equipLoc == "" then return false end
+
+    if isCached or not bag or not slot then
+        return MatchBindLine(link, boeText, BindMemo(boeText))
+    end
+
+    local tip = EnsureScanner()
+    tip:SetOwner(UIParent, "ANCHOR_NONE")
+    tip:ClearLines()
+    if bag == _G.BANK_CONTAINER then
+        if not _G.BankButtonIDToInvSlotID then
+            tip:Hide()
+            return false
+        end
+        tip:SetInventoryItem("player", _G.BankButtonIDToInvSlotID(slot))
+    else
+        tip:SetBagItem(bag, slot)
+    end
+
+    local soulboundText = _G.ITEM_SOULBOUND
+    local count = tip:NumLines() or 0
+    local limit = count < 6 and count or 6
+    local hit = false
+    for index = 2, limit do
+        local text = ScannedLine(index)
+        if text == boeText then
+            hit = true
+            break
+        elseif soulboundText and text == soulboundText then
+            break
+        end
+    end
+    tip:Hide()
+    return hit
 end
