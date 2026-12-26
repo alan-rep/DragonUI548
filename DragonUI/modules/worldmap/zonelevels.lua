@@ -5,33 +5,60 @@ local WM = addon.WorldMap
 
 -- AreaTable.dbc carries one exploration level and no range, so this list is kept by hand.
 -- Keyed by GetMapInfo()'s map file, like fogdata and graveyarddata. Cities are left out on purpose.
+-- Updated for Mists of Pandaria (5.4.8) zone level ranges.
 WM.ZoneLevels = {
+    -- Starter zones
     ["Elwynn"] = { 1, 10 }, ["DunMorogh"] = { 1, 10 }, ["Tirisfal"] = { 1, 10 },
     ["Durotar"] = { 1, 10 }, ["Mulgore"] = { 1, 10 }, ["Teldrassil"] = { 1, 10 },
     ["EversongWoods"] = { 1, 10 }, ["AzuremystIsle"] = { 1, 10 },
-    ["Westfall"] = { 10, 20 }, ["LochModan"] = { 10, 20 }, ["Silverpine"] = { 10, 20 },
+    ["Gilneas"] = { 1, 12 }, ["Kezan"] = { 1, 5 }, ["TheLostIsles"] = { 5, 12 },
+    ["TheWanderingIsle"] = { 1, 12 },
+    -- Kalimdor & Eastern Kingdoms (Cataclysm / MoP 5.4.8 rework)
+    ["Westfall"] = { 10, 15 }, ["LochModan"] = { 10, 20 }, ["Silverpine"] = { 10, 20 },
     ["Darkshore"] = { 10, 20 }, ["Ghostlands"] = { 10, 20 }, ["BloodmystIsle"] = { 10, 20 },
-    ["Barrens"] = { 10, 25 }, ["Redridge"] = { 15, 25 }, ["StonetalonMountains"] = { 15, 27 },
-    ["Ashenvale"] = { 18, 30 }, ["Duskwood"] = { 18, 30 }, ["Hilsbrad"] = { 20, 30 },
-    ["Wetlands"] = { 20, 30 }, ["ThousandNeedles"] = { 25, 35 },
-    ["Alterac"] = { 30, 40 }, ["Arathi"] = { 30, 40 }, ["Desolace"] = { 30, 40 },
-    ["Stranglethorn"] = { 30, 45 }, ["Badlands"] = { 35, 45 },
-    ["SwampOfSorrows"] = { 35, 45 }, ["Dustwallow"] = { 35, 45 },
-    ["Hinterlands"] = { 40, 50 }, ["Feralas"] = { 40, 50 }, ["Tanaris"] = { 40, 50 },
-    ["SearingGorge"] = { 43, 50 }, ["BlastedLands"] = { 45, 55 }, ["Aszhara"] = { 45, 55 },
-    ["Felwood"] = { 48, 55 }, ["UngoroCrater"] = { 48, 55 },
-    ["BurningSteppes"] = { 50, 58 }, ["WesternPlaguelands"] = { 51, 58 },
-    ["EasternPlaguelands"] = { 53, 60 }, ["ScarletEnclave"] = { 55, 58 },
-    ["DeadwindPass"] = { 55, 60 }, ["Silithus"] = { 55, 60 },
-    ["Winterspring"] = { 55, 60 }, ["Moonglade"] = { 55, 60 },
+    ["Aszhara"] = { 10, 20 }, ["Barrens"] = { 10, 20 },
+    ["Redridge"] = { 15, 20 }, ["Duskwood"] = { 20, 25 },
+    ["HillsbradFoothills"] = { 20, 25 }, ["Hilsbrad"] = { 20, 25 },
+    ["Wetlands"] = { 20, 25 }, ["Ashenvale"] = { 20, 25 },
+    ["StonetalonMountains"] = { 25, 30 }, ["Arathi"] = { 25, 30 },
+    ["StranglethornJungle"] = { 25, 30 }, ["Stranglethorn"] = { 25, 35 },
+    ["TheCapeOfStranglethorn"] = { 30, 35 },
+    ["SouthernBarrens"] = { 30, 35 }, ["Hinterlands"] = { 30, 35 },
+    ["Desolace"] = { 30, 35 }, ["Dustwallow"] = { 35, 40 },
+    ["Feralas"] = { 35, 40 }, ["WesternPlaguelands"] = { 35, 40 },
+    ["EasternPlaguelands"] = { 40, 45 }, ["ThousandNeedles"] = { 40, 45 },
+    ["Badlands"] = { 44, 48 }, ["Felwood"] = { 45, 50 }, ["Tanaris"] = { 45, 50 },
+    ["SearingGorge"] = { 47, 51 }, ["BurningSteppes"] = { 49, 52 },
+    ["UngoroCrater"] = { 50, 55 }, ["Winterspring"] = { 50, 55 },
+    ["SwampOfSorrows"] = { 52, 54 }, ["BlastedLands"] = { 54, 58 },
+    ["Silithus"] = { 55, 60 }, ["DeadwindPass"] = { 55, 60 },
+    ["ScarletEnclave"] = { 55, 58 }, ["Moonglade"] = { 55, 60 },
+    ["Alterac"] = { 20, 25 }, ["AhnQirajTheFallenKingdom"] = { 55, 60 },
+    -- Outland
     ["Hellfire"] = { 58, 63 }, ["Zangarmarsh"] = { 60, 64 }, ["TerokkarForest"] = { 62, 65 },
     ["Nagrand"] = { 64, 67 }, ["BladesEdgeMountains"] = { 65, 68 },
     ["Netherstorm"] = { 67, 70 }, ["ShadowmoonValley"] = { 67, 70 }, ["Sunwell"] = { 70, 70 },
+    -- Northrend
     ["BoreanTundra"] = { 68, 72 }, ["HowlingFjord"] = { 68, 72 },
     ["Dragonblight"] = { 71, 75 }, ["GrizzlyHills"] = { 73, 75 }, ["ZulDrak"] = { 74, 77 },
     ["SholazarBasin"] = { 76, 78 }, ["CrystalsongForest"] = { 77, 80 },
     ["TheStormPeaks"] = { 77, 80 }, ["IcecrownGlacier"] = { 77, 80 },
     ["HrothgarsLanding"] = { 77, 80 }, ["LakeWintergrasp"] = { 77, 80 },
+    -- Cataclysm
+    ["Hyjal"] = { 80, 82 }, ["Vashjir"] = { 80, 82 },
+    ["VashjirKelpForest"] = { 80, 82 }, ["VashjirRuins"] = { 80, 82 }, ["VashjirDepths"] = { 80, 82 },
+    ["Deepholm"] = { 82, 83 }, ["Uldum"] = { 83, 84 },
+    ["TwilightHighlands"] = { 84, 85 }, ["TolBarad"] = { 85, 85 }, ["TolBaradDailyArea"] = { 85, 85 },
+    -- Pandaria (5.4.8)
+    ["TheJadeForest"] = { 85, 86 }, ["ValleyoftheFourWinds"] = { 86, 87 },
+    ["Krasarang"] = { 86, 87 }, ["TheHiddenPass"] = { 87, 88 },
+    ["KunLaiSummit"] = { 87, 88 }, ["TownlongWastes"] = { 88, 89 },
+    ["DreadWastes"] = { 89, 90 }, ["ValeofEternalBlossoms"] = { 90, 90 },
+    ["IsleOfThunder"] = { 90, 90 }, ["IsleofThunder"] = { 90, 90 },
+    ["IsleOfGiants"] = { 90, 90 }, ["IsleofGiants"] = { 90, 90 },
+    ["TimelessIsle"] = { 90, 90 },
+}
+
 -- MapAreaID -> canonical mapFile key for reliable lookup on WoW 5.4.8 regardless of GetMapInfo() casing.
 WM.MapFileByID = {
     [4] = "Durotar", [9] = "Mulgore", [11] = "Barrens", [16] = "Arathi",
