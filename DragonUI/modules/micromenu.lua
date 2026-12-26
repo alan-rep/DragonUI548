@@ -131,6 +131,12 @@ local function HasCollectionsButton()
 end
 
 local bagslots = {_G.CharacterBag0Slot, _G.CharacterBag1Slot, _G.CharacterBag2Slot, _G.CharacterBag3Slot};
+local bagslotLookup = {}
+for i = 1, #bagslots do
+    if bagslots[i] then
+        bagslotLookup[bagslots[i]] = true
+    end
+end
 
 -- State tracking
 local originalBlizzardHandlers = {}
@@ -301,9 +307,9 @@ local function ScheduleBagSlotIconRefreshes()
     end
 end
 
--- Adjusts icon alpha for all bag slots to reflect empty/filled state.
--- Blizzard's default handler already updates IconTexture on BAG_UPDATE, so
--- only the alpha fade needs to be applied here.
+-- Adjusts icon texture and alpha for all bag slots to reflect empty/filled state.
+-- On MoP 5.4.8, BAG_UPDATE can fire before Blizzard's PaperDollItemSlotButton_Update
+-- replaces the empty placeholder texture, so sync the icon texture directly here.
 local PAPERDOLL_BAG_PLACEHOLDER = "interface\\paperdoll\\ui-paperdoll-slot-bag"
 local function UpdateBagSlotAlpha()
     local collapsed = GetBagCollapseState()
@@ -321,17 +327,23 @@ local function UpdateBagSlotAlpha()
             if icon then
                 local inventorySlot = bagButton:GetID()
                 local bagLink = inventorySlot and GetInventoryItemLink("player", inventorySlot) or nil
-                local tex = icon:GetTexture()
-                local texPath = tex and tostring(tex):lower() or nil
-                -- Primary source of truth: equipped bag link.
-                -- Texture path is a fallback signal for placeholder visuals.
-                local isEmpty = (not bagLink)
-                if not isEmpty and texPath and texPath:find(PAPERDOLL_BAG_PLACEHOLDER, 1, true) then
-                    isEmpty = true
-                end
-
-                if not isEmpty then
-                    icon:SetAlpha(forceHideCollapsed and 0 or 1)
+                if bagLink then
+                    local itemTexture = GetInventoryItemTexture("player", inventorySlot)
+                    if itemTexture then
+                        icon:SetTexture(itemTexture)
+                        pcall(icon.SetTexCoord, icon, 0.08, 0.92, 0.08, 0.92)
+                        icon:Show()
+                        icon:SetAlpha(forceHideCollapsed and 0 or 1)
+                    else
+                        local tex = icon:GetTexture()
+                        local texPath = tex and tostring(tex):lower() or nil
+                        if texPath and not texPath:find(PAPERDOLL_BAG_PLACEHOLDER, 1, true) then
+                            icon:Show()
+                            icon:SetAlpha(forceHideCollapsed and 0 or 1)
+                        else
+                            icon:SetAlpha(0)
+                        end
+                    end
                 else
                     icon:SetAlpha(0)
                 end
@@ -1177,13 +1189,16 @@ local function HideUnwantedBagFrames()
         end
 
         -- Hide problematic texture regions
+        local bagIcon = _G[bagName .. "IconTexture"]
         local numRegions = bags:GetNumRegions()
         for j = 1, numRegions do
             local region = select(j, bags:GetRegions())
             if region and region:GetObjectType() == "Texture" then
-                -- Keep DragonUI managed textures visible; only suppress
-                -- Blizzard default layers.
-                if region == bags.customBorder or region == bags.background then
+                -- Keep DragonUI managed textures and the bag item icon visible;
+                -- only suppress Blizzard default layers.
+                if region == bagIcon then
+                    -- Managed by RefreshBagSlotIcons / UpdateBagSlotAlpha
+                elseif region == bags.customBorder or region == bags.background then
                     region:Show()
                     if region.SetAlpha then
                         region:SetAlpha(1)
@@ -2709,9 +2724,25 @@ local function ApplyMicromenuSystem()
         if not IsModuleEnabled() then return end
         if eventName == "BAG_UPDATE" then
             SyncKeyRingToKeys()
+            RefreshBagSlotIcons()
             UpdateBagSlotAlpha()
         end
     end, "BAG_UPDATE")
+
+    addon.package:Subscribe(function()
+        if not IsModuleEnabled() then return end
+        RefreshBagSlotIcons()
+        UpdateBagSlotAlpha()
+    end, "BAG_UPDATE_DELAYED")
+
+    addon.package:Subscribe(function(_, _, bagOrSlot, slot)
+        if not IsModuleEnabled() then return end
+        -- ITEM_LOCK_CHANGED fires with (inventorySlot, nil) when dragging/dropping equipped bags.
+        if slot == nil and bagOrSlot and bagOrSlot >= ContainerIDToInventoryID(1) and bagOrSlot <= ContainerIDToInventoryID(4) then
+            RefreshBagSlotIcons()
+            UpdateBagSlotAlpha()
+        end
+    end, "ITEM_LOCK_CHANGED")
 
     -- The Collections button takes the eleventh slot, so the strip starts further left.
     local function ResolveMicroStripOffset()
@@ -2803,15 +2834,21 @@ local function ApplyMicromenuSystem()
         end)
     end
 
+    if not MicromenuModule.hooks.PaperDollItemSlotButton_Update and _G.PaperDollItemSlotButton_Update then
+        MicromenuModule.hooks.PaperDollItemSlotButton_Update = true
+        hooksecurefunc('PaperDollItemSlotButton_Update', function(slotButton)
+            if IsModuleEnabled() and bagslotLookup[slotButton] then
+                UpdateBagSlotAlpha()
+            end
+        end)
+    end
+
     addon.package:Subscribe(function(self, event, slotID)
         if not IsModuleEnabled() then return end
 
         -- Bag slot swaps (equipped container changes) must refresh icons explicitly.
         -- Container 0 is the backpack (no inventory slot); equipped bags are 1-4.
         if slotID and slotID >= ContainerIDToInventoryID(1) and slotID <= ContainerIDToInventoryID(4) then
-            if MainMenuMicroButtonMixin.SetupBagButtons then
-                MainMenuMicroButtonMixin:SetupBagButtons()
-            end
             RefreshBagSlotIcons()
             UpdateBagSlotAlpha()
             HideUnwantedBagFrames()
