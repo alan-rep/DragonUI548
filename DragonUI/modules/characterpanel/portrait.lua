@@ -24,6 +24,13 @@ local function applyGeometry()
     local p = _G.CharacterFramePortrait
     local cf = _G.CharacterFrame
     if not p or not cf or p._duiGeometry then return end
+    if not p._duiOrigSize then
+        p._duiOrigSize = { p:GetSize() }
+        p._duiOrigPoints = {}
+        for i = 1, p:GetNumPoints() do
+            p._duiOrigPoints[i] = { p:GetPoint(i) }
+        end
+    end
     p._duiGeometry = true
 
     p:SetSize(PORTRAIT_SIZE, PORTRAIT_SIZE)
@@ -174,13 +181,23 @@ CP.UpdatePortrait = refreshPortrait
 function CP.RestorePortrait()
     local p = _G.CharacterFramePortrait
     local cf = _G.CharacterFrame
-    if not p or not cf then return end
+    if not p or not cf or not p._duiGeometry then return end
     p._duiGeometry = nil
     p._duiMode = nil
 
-    p:SetSize(VANILLA_SIZE, VANILLA_SIZE)
+    if p._duiOrigSize then
+        p:SetSize(unpack(p._duiOrigSize))
+    else
+        p:SetSize(VANILLA_SIZE, VANILLA_SIZE)
+    end
     p:ClearAllPoints()
-    p:SetPoint("TOPLEFT", cf, "TOPLEFT", VANILLA_X, VANILLA_Y)
+    if p._duiOrigPoints and #p._duiOrigPoints > 0 then
+        for _, pt in ipairs(p._duiOrigPoints) do
+            p:SetPoint(unpack(pt))
+        end
+    else
+        p:SetPoint("TOPLEFT", cf, "TOPLEFT", VANILLA_X, VANILLA_Y)
+    end
     -- The class icon samples a sub-rect, and SetPortraitTexture does not reset it.
     p:SetTexCoord(0, 1, 0, 1)
     if SetPortraitTexture then SetPortraitTexture(p, "player") end

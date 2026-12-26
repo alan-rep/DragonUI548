@@ -653,6 +653,98 @@ local function UpdateCharacterPortraitVisibility()
         charBtn.DragonUIBackground:Show()
     end
 end
+
+-- MoP 5.4.8 replaced WotLK's SocialsMicroButton with GuildMicroButton, which overlays a
+-- dynamic GuildMicroButtonTabard child frame and resets button textures inside
+-- GuildMicroButton_UpdateTabard / UpdateMicroButtons.
+local function ApplyGuildMicroTexture(button, getter, setter, path, coords)
+    if not (coords and #coords >= 4) then return end
+    local tex = button[getter](button)
+    if not tex then
+        button[setter](button, path)
+        tex = button[getter](button)
+        if not tex then return end
+    end
+    tex:SetTexture(coords[5] or path)
+    tex:SetTexCoord(coords[1], coords[2], coords[3], coords[4])
+    tex:ClearAllPoints()
+    tex:SetAllPoints(button)
+end
+
+local function UpdateGuildMicroButtonVisuals()
+    if not MicromenuModule.applied or not IsModuleEnabled() then
+        return
+    end
+
+    local guildBtn = _G.GuildMicroButton
+    if not guildBtn then
+        return
+    end
+
+    -- Always hide Blizzard's MoP guild tabard overlay and use DragonUI's native Guild/Communities icon.
+    local tabard = _G.GuildMicroButtonTabard
+    if tabard then
+        tabard:Hide()
+        tabard:SetAlpha(0)
+    end
+
+    local useGrayscale = addon and addon.db and addon.db.profile and addon.db.profile.micromenu
+        and addon.db.profile.micromenu.grayscale_icons
+
+    if useGrayscale then
+        local nt = guildBtn:GetNormalTexture()
+        local pt = guildBtn:GetPushedTexture()
+        local dt = guildBtn:GetDisabledTexture()
+        local ht = guildBtn:GetHighlightTexture()
+        if nt then nt:SetAtlasTexture('ui-hud-micromenu-socials-up-2x') end
+        if pt then pt:SetAtlasTexture('ui-hud-micromenu-socials-down-2x') end
+        if dt then dt:SetAtlasTexture('ui-hud-micromenu-socials-disabled-2x') end
+        if ht then
+            ht:SetAtlasTexture('ui-hud-micromenu-socials-mouseover-2x')
+            ht:SetBlendMode('ADD')
+            ht:SetAlpha(1)
+            ht:ClearAllPoints()
+            ht:SetAllPoints(guildBtn)
+        end
+        if guildBtn.DragonUIBackground then guildBtn.DragonUIBackground:Hide() end
+        if guildBtn.DragonUIBackgroundPushed then guildBtn.DragonUIBackgroundPushed:Hide() end
+        return
+    end
+
+    local microTexture = 'Interface\\AddOns\\DragonUI\\Textures\\Micromenu\\uimicromenu2x'
+    local offX, offY = guildBtn:GetPushedTextOffset()
+    local pushed = (guildBtn.dragonUIState and guildBtn.dragonUIState.pushed)
+        or (_G.GuildFrame and _G.GuildFrame:IsVisible() and true or false)
+        or (guildBtn.GetButtonState and guildBtn:GetButtonState() == "PUSHED")
+
+    if guildBtn.DragonUIBackground and guildBtn.DragonUIBackgroundPushed then
+        if pushed then
+            guildBtn.DragonUIBackground:Hide()
+            guildBtn.DragonUIBackgroundPushed:Show()
+        else
+            guildBtn.DragonUIBackground:Show()
+            guildBtn.DragonUIBackgroundPushed:Hide()
+        end
+    end
+
+    ApplyGuildMicroTexture(guildBtn, 'GetNormalTexture', 'SetNormalTexture', microTexture, GetColoredTextureCoords('socials', 'Up'))
+    ApplyGuildMicroTexture(guildBtn, 'GetPushedTexture', 'SetPushedTexture', microTexture, GetColoredTextureCoords('socials', 'Down'))
+    ApplyGuildMicroTexture(guildBtn, 'GetDisabledTexture', 'SetDisabledTexture', microTexture, GetColoredTextureCoords('socials', 'Disabled'))
+    ApplyGuildMicroTexture(guildBtn, 'GetHighlightTexture', 'SetHighlightTexture', microTexture, GetColoredTextureCoords('socials', 'Mouseover'))
+    local ht = guildBtn:GetHighlightTexture()
+    if ht then
+        ht:SetBlendMode('ADD')
+        ht:SetAlpha(1)
+        ht:ClearAllPoints()
+        if pushed then
+            ht:SetPoint('TOPLEFT', guildBtn, 'TOPLEFT', offX, offY)
+            ht:SetPoint('BOTTOMRIGHT', guildBtn, 'BOTTOMRIGHT', offX, offY)
+        else
+            ht:SetAllPoints(guildBtn)
+        end
+    end
+end
+
 -- ============================================================================
 -- APPLY/RESTORE SYSTEM
 -- ============================================================================
@@ -862,6 +954,12 @@ local function RestoreMicromenuSystem()
                     MicroButtonPortrait:Show()
                     MicroButtonPortrait:SetAlpha(1)
                 end
+                if button == _G.GuildMicroButton and _G.GuildMicroButtonTabard then
+                    _G.GuildMicroButtonTabard:SetAlpha(1)
+                    if _G.GuildMicroButton_UpdateTabard then
+                        _G.GuildMicroButton_UpdateTabard(true)
+                    end
+                end
 
                 button.dragonUIState = nil
                 button.dragonUIPanelPushed = nil
@@ -1031,7 +1129,12 @@ if UpdateMicroButtons then
         SyncSpecialMicroButtonState(_G.CharacterMicroButton, "Character")
         SyncSpecialMicroButtonState(_G.PVPMicroButton, "PVP")
         UpdateCharacterPortraitVisibility()
+        UpdateGuildMicroButtonVisuals()
     end)
+end
+
+if _G.GuildMicroButton_UpdateTabard then
+    hooksecurefunc("GuildMicroButton_UpdateTabard", UpdateGuildMicroButtonVisuals)
 end
 
 
@@ -2148,6 +2251,10 @@ local function layoutMicroButtons(xOffset)
                     button.dragonUIPanelPushed = pushedNow
 
                     button.HandleDragonUIState = function()
+                        if button == _G.GuildMicroButton then
+                            UpdateGuildMicroButtonVisuals()
+                            return
+                        end
                         local state = button.dragonUIState
                         local hlTex = button:GetHighlightTexture()
                         if state and state.pushed then
@@ -2268,6 +2375,7 @@ local function layoutMicroButtons(xOffset)
     end
     LayoutMicroButtons()
     UpdateCharacterPortraitVisibility()
+    UpdateGuildMicroButtonVisuals()
 
     -- Latency strip on HelpMicroButton (3.3.5a) or MainMenuMicroButton (5.4.8): green / yellow / red from GetNetStats.
     local showLatency = addon.db.profile.micromenu.show_latency_indicator
@@ -2463,6 +2571,7 @@ LayoutMicroButtons()
 
 addon.RefreshMicromenuVehicle()
 UpdateCharacterPortraitVisibility()
+UpdateGuildMicroButtonVisuals()
 end
 
 -- For a button switched back on while playing: RefreshMicromenu only re-places, it never skins.
@@ -2533,22 +2642,37 @@ local function ApplyMicromenuSystem()
         or CreateFrame("CheckButton", "DragonUI_BagsToggle", MainMenuBarBackpackButton)
     addon.BagsToggle = foldToggle
     foldToggle:SetSize(12, 18)
+    foldToggle:ClearAllPoints()
     foldToggle:SetPoint("RIGHT", MainMenuBarBackpackButton, "LEFT", 0, -2)
-    foldToggle:SetNormalTexture("")
-    foldToggle:SetPushedTexture("")
-    foldToggle:SetHighlightTexture("")
+    foldToggle:SetFrameLevel(MainMenuBarBackpackButton:GetFrameLevel() + 2)
     foldToggle:RegisterForClicks("LeftButtonUp")
-    foldToggle:Show()
 
-    local foldFaces = {
-        foldToggle:GetNormalTexture(), foldToggle:GetPushedTexture(), foldToggle:GetHighlightTexture(),
-    }
+    -- On 5.4.8, Set*Texture("") clears the texture so Get*Texture() returns nil; create explicit textures.
+    local normalTex = foldToggle:GetNormalTexture() or foldToggle:CreateTexture(nil, "ARTWORK")
+    normalTex:SetAllPoints(foldToggle)
+    foldToggle:SetNormalTexture(normalTex)
+
+    local pushedTex = foldToggle:GetPushedTexture() or foldToggle:CreateTexture(nil, "ARTWORK")
+    pushedTex:SetAllPoints(foldToggle)
+    foldToggle:SetPushedTexture(pushedTex)
+
+    local highlightTex = foldToggle:GetHighlightTexture() or foldToggle:CreateTexture(nil, "HIGHLIGHT")
+    highlightTex:SetAllPoints(foldToggle)
+    highlightTex:SetBlendMode("ADD")
+    foldToggle:SetHighlightTexture(highlightTex)
+
+    local foldFaces = { normalTex, pushedTex, highlightTex }
     function foldToggle:PaintFold(folded)
         local atlas = folded and "bag-arrow-2x" or "bag-arrow-invert-2x"
         for _, face in ipairs(foldFaces) do
             face:SetAtlasTexture(atlas)
         end
     end
+
+    local initialFolded = GetBagCollapseState() and true or false
+    foldToggle:PaintFold(initialFolded)
+    foldToggle:SetChecked(initialFolded and true or nil)
+    foldToggle:Show()
 
     -- A CheckButton flips its checked state before OnClick runs, so GetChecked is the new state.
     foldToggle:SetScript("OnClick", function(self)

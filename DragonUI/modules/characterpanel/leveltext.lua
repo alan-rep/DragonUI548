@@ -64,6 +64,13 @@ local function placeLevelLine()
     local line, pane = _G.CharacterLevelText, _G.PaperDollFrame
     if not (line and pane) or not CP:Enabled() then return end
 
+    if not line._duiOrigPoints then
+        line._duiOrigPoints = {}
+        for i = 1, line:GetNumPoints() do
+            line._duiOrigPoints[i] = { line:GetPoint(i) }
+        end
+    end
+
     local guildLine = _G.CharacterGuildText
     local y = LEVEL_Y_ALONE
     if guildLine and guildLine:IsShown() then y = LEVEL_Y_PAIRED end
@@ -98,12 +105,23 @@ end
 -- Blizzard anchors the pair in XML only, so nothing but this puts them back.
 function CP.RestoreLevelText()
     local fs = _G.CharacterLevelText
-    if not fs or not _G.CharacterNameText then return end
-    fs:ClearAllPoints()
-    fs:SetPoint("TOP", _G.CharacterNameText, "BOTTOM", 0, -6)
+    if not fs or not fs._duiOrigPoints then return end
+    if fs._duiOrigPoints and #fs._duiOrigPoints > 0 then
+        fs:ClearAllPoints()
+        for _, pt in ipairs(fs._duiOrigPoints) do
+            fs:SetPoint(unpack(pt))
+        end
+    elseif _G.CharacterNameText then
+        fs:ClearAllPoints()
+        fs:SetPoint("TOP", _G.CharacterNameText, "BOTTOM", 0, -6)
+    end
     if _G.PaperDollFrame_SetLevel then PaperDollFrame_SetLevel() end
-    -- Wrath never fills this; leaving our text behind would be the one line vanilla does not draw.
-    if _G.CharacterGuildText then _G.CharacterGuildText:SetText("") end
+    if _G.CharacterFrameTitleText then
+        if _G.PaperDollFrame_SetGuild then PaperDollFrame_SetGuild() end
+    elseif _G.CharacterGuildText then
+        -- Wrath never fills this; leaving our text behind would be the one line vanilla does not draw.
+        _G.CharacterGuildText:SetText("")
+    end
 end
 
 local hookedSetLevel, hookedSetGuild = false, false

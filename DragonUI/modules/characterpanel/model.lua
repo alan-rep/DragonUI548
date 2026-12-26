@@ -42,6 +42,14 @@ local function resizeViewport()
     local inset = owner and owner.Inset
     if viewport == nil or inset == nil or viewport._duiResized then return end
 
+    if not viewport._duiOrigSize then
+        viewport._duiOrigSize = { viewport:GetSize() }
+        viewport._duiOrigPoints = {}
+        for i = 1, viewport:GetNumPoints() do
+            viewport._duiOrigPoints[i] = { viewport:GetPoint(i) }
+        end
+    end
+
     viewport._duiResized = true
     viewport:SetSize(MODEL_W, MODEL_H)
     viewport:ClearAllPoints()
@@ -240,17 +248,28 @@ CP.ApplyModelBackdrop = paintBackdrop
 -- Blizzard anchors the viewport in XML only; nothing else undoes our placement without a reload.
 function CP.RestoreModel()
     local model = _G.CharacterModelFrame
-    if not model then return end
+    if not model or not model._duiResized then return end
     model._duiResized = nil
 
-    model:SetSize(VANILLA_W, VANILLA_H)
+    if model._duiOrigSize then
+        model:SetSize(unpack(model._duiOrigSize))
+    else
+        model:SetSize(VANILLA_W, VANILLA_H)
+    end
     model:ClearAllPoints()
-    model:SetPoint("TOPLEFT", model:GetParent(), "TOPLEFT", VANILLA_X, VANILLA_Y)
+    if model._duiOrigPoints and #model._duiOrigPoints > 0 then
+        for _, pt in ipairs(model._duiOrigPoints) do
+            model:SetPoint(unpack(pt))
+        end
+    else
+        model:SetPoint("TOPLEFT", model:GetParent(), "TOPLEFT", VANILLA_X, VANILLA_Y)
+    end
 
     if model._duiRaceBg then
-        for _, tex in pairs(model._duiRaceBg) do tex:Hide() end
+        CP.HideRaceBackdrop(model._duiRaceBg, model._duiRaceBgOverlay)
+    elseif model._duiRaceBgOverlay then
+        model._duiRaceBgOverlay:Hide()
     end
-    if model._duiRaceBgOverlay then model._duiRaceBgOverlay:Hide() end
 end
 
 -- The art hangs off the viewport, so the viewport has to be at its final size first.

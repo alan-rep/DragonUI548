@@ -96,6 +96,9 @@ local function ApplyCharacterPanelSystem()
 end
 
 local function RestoreCharacterPanelSystem()
+    if not CharacterPanelModule.initialized and not CharacterPanelModule.applied then
+        return
+    end
     CharacterPanelModule.applied = false
     -- Before RestoreChrome: putting the sidebar away frees the width that restore then settles.
     if CP.RestoreSidebar then CP.RestoreSidebar() end

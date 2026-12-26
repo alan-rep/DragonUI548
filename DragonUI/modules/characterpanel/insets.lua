@@ -58,7 +58,7 @@ end
 -- Blizzard's layout, built against the stock 384x512 window, so they keep exactly those dimensions.
 local function setInsetForTab(tabName)
     local cf = _G.CharacterFrame
-    if not cf or not cf.Inset or not CP:CanLayout() then return end
+    if not cf or not cf.Inset or not CP:CanLayout() or not CP:Enabled() then return end
     local inset = cf.Inset
 
     inset:ClearAllPoints()

@@ -17,14 +17,60 @@ local ROW_INSET = 2
 local SECTION_GAP = 3
 local ROWS_PER_SECTION = 6
 
--- Blizzard's own UpdatePaperdollStats drives these, so every Wrath formula comes from the client.
+local function isMoPStats()
+    return _G.UpdatePaperdollStats == nil and _G.PAPERDOLL_STATINFO ~= nil
+end
+
+-- Blizzard's own UpdatePaperdollStats (Wrath) or PAPERDOLL_STATCATEGORIES/STATINFO (MoP 5.4.8) drives these.
 local SECTIONS = {
-    { prefix = "DragonUIStatBase", index = "PLAYERSTAT_BASE_STATS" },
-    { prefix = "DragonUIStatMelee", index = "PLAYERSTAT_MELEE_COMBAT" },
-    { prefix = "DragonUIStatRanged", index = "PLAYERSTAT_RANGED_COMBAT" },
-    { prefix = "DragonUIStatSpell", index = "PLAYERSTAT_SPELL_COMBAT" },
-    { prefix = "DragonUIStatDefense", index = "PLAYERSTAT_DEFENSES" },
+    { prefix = "DragonUIStatBase", index = "PLAYERSTAT_BASE_STATS", mopCategory = "ATTRIBUTES" },
+    { prefix = "DragonUIStatMelee", index = "PLAYERSTAT_MELEE_COMBAT", mopCategory = "MELEE" },
+    { prefix = "DragonUIStatRanged", index = "PLAYERSTAT_RANGED_COMBAT", mopCategory = "RANGED" },
+    { prefix = "DragonUIStatSpell", index = "PLAYERSTAT_SPELL_COMBAT", mopCategory = "SPELL" },
+    { prefix = "DragonUIStatDefense", index = "PLAYERSTAT_DEFENSES", mopCategory = "DEFENSE" },
 }
+if isMoPStats() then
+    table.insert(SECTIONS, 1, {
+        prefix = "DragonUIStatGeneral",
+        index = "PLAYERSTAT_GENERAL",
+        mopCategory = "GENERAL",
+        fallbackTitle = "General",
+    })
+end
+
+local MOP_SECTION_STATS = {
+    PLAYERSTAT_GENERAL = { "HEALTH", "POWER", "ALTERNATEMANA", "ITEMLEVEL", "MOVESPEED" },
+    PLAYERSTAT_BASE_STATS = { "STRENGTH", "AGILITY", "STAMINA", "INTELLECT", "SPIRIT" },
+    PLAYERSTAT_MELEE_COMBAT = {
+        "MELEE_DAMAGE", "MELEE_DPS", "MELEE_AP", "MELEE_ATTACKSPEED", "HASTE", "HIT",
+        "MELEE_CRIT", "EXPERTISE", "ENERGY_REGEN", "RUNE_REGEN", "MASTERY", "PVP_POWER",
+    },
+    PLAYERSTAT_RANGED_COMBAT = {
+        "RANGED_DAMAGE", "RANGED_DPS", "RANGED_AP", "RANGED_ATTACKSPEED", "RANGED_HASTE",
+        "RANGED_HIT", "RANGED_CRIT", "RANGED_EXPERTISE", "FOCUS_REGEN", "MASTERY", "PVP_POWER",
+    },
+    PLAYERSTAT_SPELL_COMBAT = {
+        "SPELLDAMAGE", "SPELLHEALING", "SPELL_HASTE", "SPELL_HIT", "SPELLPENETRATION",
+        "MANAREGEN", "COMBATMANAREGEN", "SPELL_CRIT", "MASTERY", "PVP_POWER",
+    },
+    PLAYERSTAT_DEFENSES = { "ARMOR", "DODGE", "PARRY", "BLOCK", "RESILIENCE_REDUCTION", "PVP_POWER" },
+}
+
+local function getSectionStats(section)
+    local cats = _G.PAPERDOLL_STATCATEGORIES
+    if cats and section.mopCategory and cats[section.mopCategory] and cats[section.mopCategory].stats then
+        return cats[section.mopCategory].stats
+    end
+    return MOP_SECTION_STATS[section.index]
+end
+
+local function sectionTitle(section)
+    if isMoPStats() and section.mopCategory then
+        local localized = _G["STAT_CATEGORY_" .. section.mopCategory]
+        if localized and localized ~= "" then return localized end
+    end
+    return _G[section.index] or section.fallbackTitle or section.index
+end
 
 local RESIST_SCHOOLS = { 2, 3, 4, 5, 6 }
 
@@ -48,7 +94,7 @@ local SPEC_PROFILE = {
         { stat = 3, combat = "PLAYERSTAT_MELEE_COMBAT" }, -- Protection
     },
     DEATHKNIGHT = {
-        { stat = 3, combat = "PLAYERSTAT_MELEE_COMBAT" }, -- Blood, Wrath's tanking tree
+        { stat = 3, combat = "PLAYERSTAT_MELEE_COMBAT" }, -- Blood, tanking tree
         { stat = 1, combat = "PLAYERSTAT_MELEE_COMBAT" }, -- Frost
         { stat = 1, combat = "PLAYERSTAT_MELEE_COMBAT" }, -- Unholy
     },
@@ -62,7 +108,17 @@ local SPEC_PROFILE = {
         { stat = 2, combat = "PLAYERSTAT_MELEE_COMBAT" }, -- Enhancement
         { stat = 4, combat = "PLAYERSTAT_SPELL_COMBAT" }, -- Restoration
     },
-    DRUID = {
+    MONK = {
+        { stat = 3, combat = "PLAYERSTAT_MELEE_COMBAT" }, -- Brewmaster
+        { stat = 4, combat = "PLAYERSTAT_SPELL_COMBAT" }, -- Mistweaver
+        { stat = 2, combat = "PLAYERSTAT_MELEE_COMBAT" }, -- Windwalker
+    },
+    DRUID = GetSpecialization and {
+        { stat = 4, combat = "PLAYERSTAT_SPELL_COMBAT" }, -- Balance
+        { stat = 2, combat = "PLAYERSTAT_MELEE_COMBAT" }, -- Feral
+        { stat = 3, combat = "PLAYERSTAT_MELEE_COMBAT" }, -- Guardian
+        { stat = 4, combat = "PLAYERSTAT_SPELL_COMBAT" }, -- Restoration
+    } or {
         { stat = 4, combat = "PLAYERSTAT_SPELL_COMBAT" }, -- Balance
         -- Feral Combat covers both Cat and Bear -- 3.3.5a never split a separate Guardian tree the
         -- way later expansions did, so the two roles are told apart by shapeshift form instead.
@@ -295,7 +351,13 @@ local function buildStatRow(parent, name, isEven, ownerStatIndex)
     row.Value = value
 
     row:EnableMouse(true)
-    row:SetScript("OnEnter", PaperDollStatTooltip)
+    row:SetScript("OnEnter", function(self)
+        if self.onEnterFunc then
+            self:onEnterFunc()
+        elseif PaperDollStatTooltip then
+            PaperDollStatTooltip(self)
+        end
+    end)
     row:SetScript("OnLeave", function() GameTooltip:Hide() end)
     return row
 end
@@ -423,14 +485,16 @@ local function startAnimator()
     animator:Show()
 end
 
--- Base Stats and Defense never move; only which combat category leads is class/spec-dependent.
+-- General, Base Stats, and Defense stay anchored; only which combat category leads is class/spec-dependent.
 local function orderedSections()
     local _, combatKey = CP.GetPrimaryStatProfile()
     if not combatKey then return SECTIONS end
 
-    local base, defense, promoted, others = nil, nil, nil, {}
+    local general, base, defense, promoted, others = nil, nil, nil, nil, {}
     for _, section in ipairs(SECTIONS) do
-        if section.index == "PLAYERSTAT_BASE_STATS" then
+        if section.index == "PLAYERSTAT_GENERAL" then
+            general = section
+        elseif section.index == "PLAYERSTAT_BASE_STATS" then
             base = section
         elseif section.index == "PLAYERSTAT_DEFENSES" then
             defense = section
@@ -443,6 +507,7 @@ local function orderedSections()
     if not promoted then return SECTIONS end
 
     local out = {}
+    if general then out[#out + 1] = general end
     if base then out[#out + 1] = base end
     out[#out + 1] = promoted
     for _, section in ipairs(others) do out[#out + 1] = section end
@@ -667,6 +732,7 @@ local function sectionVisible(key)
     local cfg = CP:Config()
     if key == "itemlevel" then return cfg.show_item_level ~= false end
     if key == "gearscore" then return cfg.show_gear_score and true or false end
+    if key == "resistance" and isMoPStats() then return false end
     return true
 end
 
@@ -830,11 +896,14 @@ local function buildSidebar()
     for _, section in ipairs(SECTIONS) do
         local rows = {}
         local isBaseStats = section.index == "PLAYERSTAT_BASE_STATS"
-        for i = 1, ROWS_PER_SECTION do
+        local mopStats = isMoPStats() and getSectionStats(section) or nil
+        local rowCount = (mopStats and #mopStats > 0) and #mopStats or ROWS_PER_SECTION
+        section.rowCount = rowCount
+        for i = 1, rowCount do
             rows[i] = buildStatRow(scrollChild, section.prefix .. i, i % 2 == 0,
                                    isBaseStats and i <= 5 and i or nil)
         end
-        addSection(section.index, _G[section.index] or section.index, rows)
+        addSection(section.index, sectionTitle(section), rows)
     end
 
     local resists = {}
@@ -933,14 +1002,21 @@ local function refreshGearScore()
     gsRow.tooltip2 = addon.L["Weighted score of your equipped gear."]
 end
 
--- SECTIONS[1] is Base Stats by construction; that's the only section its 5 rows can highlight.
 local function refreshStatHighlight()
     local statIndex = CP.GetPrimaryStatProfile()
     local _, classToken = UnitClass("player")
     local color = classToken and RAID_CLASS_COLORS and RAID_CLASS_COLORS[classToken]
 
+    local basePrefix = "DragonUIStatBase"
+    for _, section in ipairs(SECTIONS) do
+        if section.index == "PLAYERSTAT_BASE_STATS" then
+            basePrefix = section.prefix
+            break
+        end
+    end
+
     for i = 1, 5 do
-        local row = _G[SECTIONS[1].prefix .. i]
+        local row = _G[basePrefix .. i]
         local hl = row and row.Highlight
         if hl then
             if statIndex == i then
@@ -958,14 +1034,6 @@ local function refreshStatHighlight()
     end
 end
 
-local MOP_SECTION_STATS = {
-    PLAYERSTAT_BASE_STATS = { "STRENGTH", "AGILITY", "STAMINA", "INTELLECT", "SPIRIT", "MASTERY" },
-    PLAYERSTAT_MELEE_COMBAT = { "MELEE_DAMAGE", "MELEE_DPS", "MELEE_AP", "MELEE_ATTACKSPEED", "MELEE_CRIT", "HIT" },
-    PLAYERSTAT_RANGED_COMBAT = { "RANGED_DAMAGE", "RANGED_DPS", "RANGED_AP", "RANGED_ATTACKSPEED", "RANGED_CRIT", "HIT" },
-    PLAYERSTAT_SPELL_COMBAT = { "SPELLDAMAGE", "SPELLHEALING", "SPELL_HASTE", "SPELL_CRIT", "SPELL_HIT", "MANAREGEN" },
-    PLAYERSTAT_DEFENSES = { "ARMOR", "DODGE", "PARRY", "BLOCK", "RESILIENCE_REDUCTION", "PVP_POWER" },
-}
-
 local function refresh()
     if not pane then return end
     refreshItemLevel()
@@ -974,15 +1042,19 @@ local function refresh()
     local updateStats = _G.UpdatePaperdollStats
     local statInfo = _G.PAPERDOLL_STATINFO
     for _, section in ipairs(SECTIONS) do
+        local rowCount = section.rowCount or ROWS_PER_SECTION
         if updateStats then
             updateStats(section.prefix, section.index)
         elseif statInfo then
-            local stats = MOP_SECTION_STATS[section.index]
-            for i = 1, ROWS_PER_SECTION do
+            local stats = getSectionStats(section)
+            for i = 1, rowCount do
                 local row = _G[section.prefix .. i]
                 if row then
                     local key = stats and stats[i]
                     local info = key and statInfo[key]
+                    row.tooltip = nil
+                    row.tooltip2 = nil
+                    row.onEnterFunc = nil
                     if info and info.updateFunc then
                         row:Show()
                         if not pcall(info.updateFunc, row, "player") then
@@ -994,15 +1066,23 @@ local function refresh()
                 end
             end
         end
-        -- Capture what Blizzard chose to hide before the re-flow overwrites visibility.
-        for i = 1, ROWS_PER_SECTION do
+        -- Capture what Blizzard chose to hide before the re-flow overwrites visibility,
+        -- and re-apply zebra striping across visible rows so hidden class stats stay clean.
+        local visibleIdx = 0
+        for i = 1, rowCount do
             local row = _G[section.prefix .. i]
-            if row then row._duiBlizzHidden = not row:IsShown() end
+            if row then
+                row._duiBlizzHidden = not row:IsShown()
+                if not row._duiBlizzHidden then
+                    visibleIdx = visibleIdx + 1
+                    if row.Bg then row.Bg:SetShownCompat(visibleIdx % 2 == 0) end
+                end
+            end
         end
     end
 
     refreshStatHighlight()
-    refreshResistances()
+    if not isMoPStats() then refreshResistances() end
     CP.RelayoutSidebar()
 end
 
@@ -1070,9 +1150,21 @@ end
 -- Deliberately ungated, unlike collapse(): the module flag is already off by the time a restore
 -- runs, so anything that asks CP:Enabled() first would decline to clean up after itself.
 function CP.RestoreSidebar()
+    if pane then pane:Hide() end
     restoreBlizzMopSidebar()
     local cf = _G.CharacterFrame
-    if cf and cf.InsetRight then cf.InsetRight:Hide() end
+    if cf and cf.InsetRight then
+        if cf.InsetRight:GetName() == "DragonUICharacterFrameInsetRight" then
+            cf.InsetRight:Hide()
+        elseif cf.Expanded then
+            cf.InsetRight:Show()
+        end
+    end
+    if _G.CharacterFrameExpandButton then _G.CharacterFrameExpandButton:Show() end
+    if cf and cf.Expanded then
+        if _G.PaperDollSidebarTabs then _G.PaperDollSidebarTabs:Show() end
+        if _G.CharacterStatsPane then _G.CharacterStatsPane:Show() end
+    end
     -- Hand the average back to itemlevel.lua, which has been holding it hidden for us.
     if addon.SetCharacterAverageSuppressed then addon.SetCharacterAverageSuppressed(false) end
     if CP.SetSidebarTabsShown then CP.SetSidebarTabsShown(false) end
@@ -1102,6 +1194,11 @@ events:RegisterEvent("COMBAT_RATING_UPDATE")
 events:RegisterEvent("PLAYER_EQUIPMENT_CHANGED")
 events:RegisterEvent("PLAYER_TALENT_UPDATE")
 pcall(events.RegisterEvent, events, "PLAYER_SPECIALIZATION_CHANGED")
+pcall(events.RegisterEvent, events, "UNIT_MAXHEALTH")
+pcall(events.RegisterEvent, events, "UNIT_MAXPOWER")
+pcall(events.RegisterEvent, events, "UNIT_DISPLAYPOWER")
+pcall(events.RegisterEvent, events, "MASTERY_UPDATE")
+pcall(events.RegisterEvent, events, "PVP_POWER_UPDATE")
 events:RegisterEvent("ACTIVE_TALENT_GROUP_CHANGED")
 -- Only Feral's Cat/Bear split needs this, and every other class fires it too (stances share the API).
 if select(2, UnitClass("player")) == "DRUID" then

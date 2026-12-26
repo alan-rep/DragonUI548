@@ -210,6 +210,7 @@ end
 -- Blizzard sits the tabs at BOTTOMLEFT+(11,46), i.e. inside the frame where our nineslice
 -- now runs; retail hangs them off the bottom edge instead.
 local function rechain()
+    if not CP:Enabled() then return end
     local prev
     for i = 1, NUM_TABS do
         local t = tab(i)
@@ -325,6 +326,7 @@ local function build()
     if _G.CharacterFrame_ShowSubFrame and not showSubFrameHooked then
         showSubFrameHooked = true
         hooksecurefunc("CharacterFrame_ShowSubFrame", function(frameName)
+            if not CP:Enabled() then return end
             if CP.SetInsetForTab then CP.SetInsetForTab(frameName) end
             if CP.ApplySidebarForTab then CP.ApplySidebarForTab(frameName) end
             if CP.UpdatePortrait then CP.UpdatePortrait(frameName) end
