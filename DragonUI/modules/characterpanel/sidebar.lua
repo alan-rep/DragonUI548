@@ -1070,9 +1070,21 @@ end
 -- Deliberately ungated, unlike collapse(): the module flag is already off by the time a restore
 -- runs, so anything that asks CP:Enabled() first would decline to clean up after itself.
 function CP.RestoreSidebar()
+    if pane then pane:Hide() end
     restoreBlizzMopSidebar()
     local cf = _G.CharacterFrame
-    if cf and cf.InsetRight then cf.InsetRight:Hide() end
+    if cf and cf.InsetRight then
+        if cf.InsetRight:GetName() == "DragonUICharacterFrameInsetRight" then
+            cf.InsetRight:Hide()
+        elseif cf.Expanded then
+            cf.InsetRight:Show()
+        end
+    end
+    if _G.CharacterFrameExpandButton then _G.CharacterFrameExpandButton:Show() end
+    if cf and cf.Expanded then
+        if _G.PaperDollSidebarTabs then _G.PaperDollSidebarTabs:Show() end
+        if _G.CharacterStatsPane then _G.CharacterStatsPane:Show() end
+    end
     -- Hand the average back to itemlevel.lua, which has been holding it hidden for us.
     if addon.SetCharacterAverageSuppressed then addon.SetCharacterAverageSuppressed(false) end
     if CP.SetSidebarTabsShown then CP.SetSidebarTabsShown(false) end

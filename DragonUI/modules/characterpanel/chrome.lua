@@ -187,6 +187,11 @@ local function applyNineSlice(cf)
     if cf._duiNineSlice then return end
     local layout = DragonUI_NineSlice and DragonUI_NineSlice.GetLayout("PortraitFrameTemplate")
     if not layout then return end
+    cf._duiOwnNineSlice = {}
+    for _, key in ipairs({ "TopLeftCorner", "TopRightCorner", "BottomLeftCorner", "BottomRightCorner",
+                           "TopEdge", "BottomEdge", "LeftEdge", "RightEdge" }) do
+        if cf[key] == nil then cf._duiOwnNineSlice[key] = true end
+    end
     DragonUI_NineSlice.ApplyLayout(cf, layout)
     cf._duiNineSlice = true
 end
@@ -306,7 +311,7 @@ end
 
 function CP.ApplyChromeForTab(tabName)
     local cf = _G.CharacterFrame
-    if not cf or not cf._duiChromeBuilt then return end
+    if not cf or not cf._duiChromeBuilt or not CP:Enabled() then return end
 
     -- Which tab is genuinely up, not the name the caller passed: this runs from every subframe's
     -- OnShow, and load-on-demand Blizzard_TokenUI makes the last to fire differ between loads.
@@ -318,6 +323,7 @@ function CP.ApplyChromeForTab(tabName)
         if t then if retail then t:Show() else t:Hide() end end
     end
     if cf._duiRockBg then if retail then cf._duiRockBg:Show() else cf._duiRockBg:Hide() end end
+    if cf._duiStreaks then if retail then cf._duiStreaks:Show() else cf._duiStreaks:Hide() end end
     -- Only on the tabs we draw ourselves, which are the only ones whose grounds it controls.
     -- Paperdoll only: on the list tabs that top-right slot is where retail puts their filter, and
     -- the cog's own menu is all model and ground settings that only mean anything on this one.
@@ -338,6 +344,7 @@ local function hookFrameShow()
     if not cf or cf._duiChromeShowHooked then return end
     cf._duiChromeShowHooked = true
     cf:HookScript("OnShow", function()
+        if not CP:Enabled() then return end
         CP.ApplyChromeForTab(CP.ActiveTabName and CP.ActiveTabName() or "PaperDollFrame")
         -- The database is certainly up by now, so a builder's half-loaded config gets its real value.
         CP.ApplyBodyBackground()
@@ -352,6 +359,7 @@ local function hookSubframes()
         if not frame._duiChromeHooked then
             frame._duiChromeHooked = true
             frame:HookScript("OnShow", function(self)
+                if not CP:Enabled() then return end
                 CP.ApplyChromeForTab(self:GetName())
             end)
             -- Once only: the client compresses levels, so a later re-base lands on the sidebar tabs.
@@ -366,6 +374,12 @@ local function build()
     local cf = _G.CharacterFrame
     if not cf then return end
 
+    if not cf._duiOrigSize then
+        cf._duiOrigSize = { cf:GetWidth(), cf:GetHeight() }
+        cf._duiOrigMouse = cf:IsMouseEnabled()
+        cf._duiOrigHitRect = { cf:GetHitRectInsets() }
+    end
+
     if not cf._duiChromeBuilt then
         cf._duiChromeBuilt = true
         applyDimensions(cf)
@@ -374,6 +388,8 @@ local function build()
         applyBackgrounds(cf)
         applyNineSlice(cf)
         applyCloseButton()
+    else
+        applyDimensions(cf)
     end
 
     -- Stock leaves the window mouse-off; its tabs' hit rects are trimmed to the old art's margins.
@@ -386,7 +402,7 @@ end
 
 function CP.RestoreChrome()
     local cf = _G.CharacterFrame
-    if not cf then return end
+    if not cf or not cf._duiChromeBuilt then return end
     for _, region in ipairs(hiddenRegions) do
         if region._duiShow then
             region.Show = region._duiShow
@@ -396,14 +412,43 @@ function CP.RestoreChrome()
         region:Show()
     end
     if cf._duiRockBg then cf._duiRockBg:Hide() end
-    for _, piece in ipairs({ "TopLeftCorner", "TopRightCorner", "BottomLeftCorner",
-                             "BottomRightCorner", "TopEdge", "BottomEdge", "LeftEdge", "RightEdge" }) do
-        if cf[piece] then cf[piece]:Hide() end
+    if cf._duiStreaks then cf._duiStreaks:Hide() end
+    if cf.Inset and cf.Inset._duiPanelGroundTex then cf.Inset._duiPanelGroundTex:Hide() end
+    if CP.InnerBorderPieces then
+        for _, piece in ipairs(CP.InnerBorderPieces) do
+            if piece and piece.Hide then piece:Hide() end
+        end
     end
-    cf:EnableMouse(false)
-    cf:SetHitRectInsets(0, 30, 0, 45)
-    cf:SetWidth(384)
-    cf:SetHeight(512)
+    if CP.SetSettingsCogShown then CP.SetSettingsCogShown(false) end
+    for _, piece in ipairs(NINESLICE_PIECES) do
+        if cf[piece] and (not cf._duiOwnNineSlice or cf._duiOwnNineSlice[piece]) then
+            cf[piece]:Hide()
+        end
+    end
+    if cf._duiOrigMouse ~= nil then
+        cf:EnableMouse(cf._duiOrigMouse)
+    else
+        cf:EnableMouse(false)
+    end
+    if cf._duiOrigHitRect then
+        cf:SetHitRectInsets(unpack(cf._duiOrigHitRect))
+    else
+        cf:SetHitRectInsets(0, 30, 0, 45)
+    end
+    if cf._duiOrigSize then
+        cf:SetWidth(cf._duiOrigSize[1])
+        cf:SetHeight(cf._duiOrigSize[2])
+    elseif _G.CharacterFrame_Expand and _G.CharacterFrame_Collapse then
+        cf:SetHeight(CP.PANEL_HEIGHT)
+        if cf.Expanded then
+            pcall(_G.CharacterFrame_Expand)
+        else
+            pcall(_G.CharacterFrame_Collapse)
+        end
+    else
+        cf:SetWidth(384)
+        cf:SetHeight(512)
+    end
 end
 
 CP:RegisterBuilder("chrome", build)
