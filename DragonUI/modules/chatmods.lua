@@ -101,6 +101,7 @@
     -- ============================================================================
 
     local ALPHA_EPSILON = 0.01
+    local BUTTON_MOUSE_ALPHA_THRESHOLD = 0.05
     local HOVER_UPDATE_THROTTLE = 0.1
     local HOVER_IDLE_TICKS_TO_SLEEP = 3
 
@@ -139,7 +140,7 @@
         if IsAlphaChanged(button:GetAlpha(), alpha) then
             button:SetAlpha(alpha)
         end
-        SetMouseIfChanged(button, alpha >= 0.95)
+        SetMouseIfChanged(button, alpha > BUTTON_MOUSE_ALPHA_THRESHOLD)
     end
 
 local function GetOverflowButton()
@@ -186,7 +187,7 @@ local function SetOverflowButtonAlpha(alpha)
     if IsAlphaChanged(overflow:GetAlpha(), alpha) then
         overflow:SetAlpha(alpha)
     end
-    SetMouseIfChanged(overflow, alpha >= 0.95)
+    SetMouseIfChanged(overflow, alpha > BUTTON_MOUSE_ALPHA_THRESHOLD)
 end
 
 local function SetPrimaryChatButtonsAlpha(alpha)
@@ -381,6 +382,9 @@ local function OnChatHoverInteraction()
     if overflow and overflow:IsShown() and UIFrameFadeRemoveFrame then
         UIFrameFadeRemoveFrame(overflow)
     end
+    if IsDockChromeHovered() then
+        SetPrimaryChatButtonsAlpha(1)
+    end
     StartChatButtonsHoverUpdater(true)
 end
 
@@ -407,6 +411,7 @@ StartChatButtonsHoverUpdater = function(forceUpdate)
 
     if forceUpdate then
         ChatModsModule.frames.chatHoverForceUpdate = true
+        ChatModsModule.frames.chatHoverThrottle = HOVER_UPDATE_THROTTLE
     end
     ChatModsModule.frames.chatHoverIdleTicks = 0
 
@@ -421,12 +426,15 @@ local function EnsureChatButtonsHoverUpdater()
     end
 
     local updater = CreateFrame("Frame")
-    local _throttle = 0
+    ChatModsModule.frames.chatHoverThrottle = 0
 
     ChatModsModule.frames.chatHoverOnUpdate = function(_, elapsed)
-        _throttle = _throttle + elapsed
-        if _throttle < HOVER_UPDATE_THROTTLE then return end
-        _throttle = 0
+        local throttle = (ChatModsModule.frames.chatHoverThrottle or 0) + elapsed
+        if throttle < HOVER_UPDATE_THROTTLE then
+            ChatModsModule.frames.chatHoverThrottle = throttle
+            return
+        end
+        ChatModsModule.frames.chatHoverThrottle = 0
 
         if not ChatModsModule.applied then
             StopChatButtonsHoverUpdater()
