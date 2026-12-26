@@ -255,9 +255,20 @@ local function ShouldForceCollapsedSecondaryInvisible()
     return (tonumber(hiddenAlpha) or 0) > 0
 end
 
+local function GetEquippedBagSlotInfo(inventorySlot)
+    if not inventorySlot then return false, nil end
+    local bagLink = GetInventoryItemLink("player", inventorySlot)
+    local itemID = GetInventoryItemID and GetInventoryItemID("player", inventorySlot) or nil
+    local itemTexture = GetInventoryItemTexture("player", inventorySlot)
+        or (itemID and GetItemIcon and GetItemIcon(itemID))
+        or nil
+    local hasBag = (bagLink ~= nil) or (itemID ~= nil) or (itemTexture ~= nil)
+    return hasBag, itemTexture
+end
+
 -- Bag icon refresh helper.
--- In 3.3.5a, item textures can be temporarily unavailable right after reload;
--- avoid clearing/hiding valid icon data on transient nil returns.
+-- In 3.3.5a/5.4.8, item links/textures can be temporarily unavailable right after
+-- reload or auto-equipping a looted bag; check itemID/texture as well as link.
 local function RefreshBagSlotIcons()
     local collapsed = GetBagCollapseState()
     local forceHideCollapsed = collapsed and ShouldForceCollapsedSecondaryInvisible()
@@ -265,11 +276,9 @@ local function RefreshBagSlotIcons()
         if bagButton then
             local icon = _G[bagButton:GetName() .. 'IconTexture']
             if icon then
-                local inventorySlot = bagButton:GetID()
-                local bagLink = GetInventoryItemLink("player", inventorySlot)
-                local itemTexture = GetInventoryItemTexture("player", inventorySlot)
+                local hasBag, itemTexture = GetEquippedBagSlotInfo(bagButton:GetID())
 
-                if bagLink then
+                if hasBag then
                     if itemTexture then
                         icon:SetTexture(itemTexture)
                     end
@@ -308,7 +317,7 @@ local function ScheduleBagSlotIconRefreshes()
 end
 
 -- Adjusts icon texture and alpha for all bag slots to reflect empty/filled state.
--- On MoP 5.4.8, BAG_UPDATE can fire before Blizzard's PaperDollItemSlotButton_Update
+-- On MoP 5.4.8, BAG_UPDATE/ITEM_PUSH can fire before Blizzard's PaperDollItemSlotButton_Update
 -- replaces the empty placeholder texture, so sync the icon texture directly here.
 local PAPERDOLL_BAG_PLACEHOLDER = "interface\\paperdoll\\ui-paperdoll-slot-bag"
 local function UpdateBagSlotAlpha()
@@ -325,10 +334,8 @@ local function UpdateBagSlotAlpha()
 
             local icon = _G[bagButton:GetName() .. 'IconTexture']
             if icon then
-                local inventorySlot = bagButton:GetID()
-                local bagLink = inventorySlot and GetInventoryItemLink("player", inventorySlot) or nil
-                if bagLink then
-                    local itemTexture = GetInventoryItemTexture("player", inventorySlot)
+                local hasBag, itemTexture = GetEquippedBagSlotInfo(bagButton:GetID())
+                if hasBag then
                     if itemTexture then
                         icon:SetTexture(itemTexture)
                         pcall(icon.SetTexCoord, icon, 0.08, 0.92, 0.08, 0.92)
@@ -382,9 +389,8 @@ local function ApplyCollapsedSecondaryAlpha(alpha)
 
             local icon = _G[bags:GetName() .. 'IconTexture']
             if icon then
-                local inventorySlot = bags:GetID()
-                local bagLink = inventorySlot and GetInventoryItemLink("player", inventorySlot) or nil
-                icon:SetAlpha(bagLink and alpha or 0)
+                local hasBag = GetEquippedBagSlotInfo(bags:GetID())
+                icon:SetAlpha(hasBag and alpha or 0)
             end
         end
     end
@@ -2720,6 +2726,22 @@ local function ApplyMicromenuSystem()
     -- EVENT HANDLERS
     -- ============================================================================
 
+    local bagRefreshPending = false
+    local function QueueBagIconRefresh()
+        RefreshBagSlotIcons()
+        UpdateBagSlotAlpha()
+        if not bagRefreshPending and addon.core and addon.core.ScheduleTimer then
+            bagRefreshPending = true
+            addon.core:ScheduleTimer(function()
+                bagRefreshPending = false
+                if IsModuleEnabled() then
+                    RefreshBagSlotIcons()
+                    UpdateBagSlotAlpha()
+                end
+            end, 0.15)
+        end
+    end
+
     addon.package:Subscribe(function(_, eventName)
         if not IsModuleEnabled() then return end
         if eventName == "BAG_UPDATE" then
@@ -2734,6 +2756,19 @@ local function ApplyMicromenuSystem()
         RefreshBagSlotIcons()
         UpdateBagSlotAlpha()
     end, "BAG_UPDATE_DELAYED")
+
+    addon.package:Subscribe(function(_, _, unit)
+        if not IsModuleEnabled() then return end
+        if unit == "player" then
+            QueueBagIconRefresh()
+        end
+    end, "UNIT_INVENTORY_CHANGED")
+
+    addon.package:Subscribe(function()
+        if not IsModuleEnabled() then return end
+        -- Auto-equipping a looted bag into an empty bag slot fires ITEM_PUSH.
+        QueueBagIconRefresh()
+    end, "ITEM_PUSH")
 
     addon.package:Subscribe(function(_, _, bagOrSlot, slot)
         if not IsModuleEnabled() then return end
