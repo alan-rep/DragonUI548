@@ -1,10 +1,14 @@
 -- Copyright (c) 2026 NeticSoul. Licensed under the MIT License; see LICENSE.
--- GENERATED from Map.dbc, AreaTable.dbc, WorldMapArea.dbc and LFGDungeons.dbc. Do not edit.
+-- MoP 5.4.8 dungeon & raid entrance coordinates (Classic post-Cataclysm, TBC, WotLK, Cataclysm, Pandaria).
 -- Game data (c) Blizzard Entertainment; not covered by DragonUI's MIT license.
 
 local addon = select(2, ...)
 
 addon.WorldMap.Entrances = {
+  ["AhnQirajTheFallenKingdom"] = {
+    { x = 0.4678, y = 0.0745, lfg = 161, mapID = 766, raid = true, name = "Ahn'Qiraj Temple", header = "Ahn'Qiraj" },
+    { x = 0.5892, y = 0.1429, lfg = 160, mapID = 717, raid = true, name = "Ruins of Ahn'Qiraj", header = "Ruins of Ahn'Qiraj" },
+  },
   ["Ashenvale"] = {
     { x = 0.1420, y = 0.1470, lfg = 10, raid = false, name = "Blackfathom Deeps", header = "Blackfathom Deeps" },
   },
@@ -12,9 +16,7 @@ addon.WorldMap.Entrances = {
     { x = 0.4250, y = 0.1150, lfg = 22, raid = false, name = "Uldaman", header = "Uldaman" },
   },
   ["Barrens"] = {
-    { x = 0.5090, y = 0.9290, lfg = 20, raid = false, name = "Razorfen Downs", header = "Razorfen Downs" },
-    { x = 0.4240, y = 0.8990, lfg = 16, raid = false, name = "Razorfen Kraul", header = "Razorfen Kraul" },
-    { x = 0.4600, y = 0.3650, lfg = 1, raid = false, name = "Wailing Caverns", header = "Wailing Caverns" },
+    { x = 0.3890, y = 0.6920, lfg = 1, mapID = 749, raid = false, name = "Wailing Caverns", header = "Wailing Caverns" },
   },
   ["BladesEdgeMountains"] = {
     { x = 0.6823, y = 0.2441, lfg = 177, raid = true, name = "Gruul's Lair", header = "Gruul's Lair" },
@@ -25,6 +27,8 @@ addon.WorldMap.Entrances = {
     { x = 0.2753, y = 0.2685, lfg = 206, raid = false, name = "The Oculus", header = "The Oculus" },
   },
   ["BurningSteppes"] = {
+    { x = 0.2100, y = 0.3800, mapID = 753, minLevel = 80, maxLevel = 83, raid = false, name = "Blackrock Caverns", header = "Blackrock Caverns" },
+    { x = 0.2319, y = 0.2646, mapID = 754, minLevel = 85, maxLevel = 85, raid = true, name = "Blackwing Descent", header = "Blackwing Descent" },
     { x = 0.3299, y = 0.2517, lfg = 32, raid = false, name = "Blackrock Spire", header = "Blackrock Spire" },
     { x = 0.3250, y = 0.3238, lfg = 50, raid = true, name = "Blackwing Lair", header = "Blackwing Lair" },
     { x = 0.2629, y = 0.2455, lfg = 48, raid = true, name = "Molten Core", header = "Molten Core" },
@@ -35,6 +39,9 @@ addon.WorldMap.Entrances = {
   ["DeadwindPass"] = {
     { x = 0.4683, y = 0.7462, lfg = 175, raid = true, name = "Karazhan", header = "Karazhan" },
   },
+  ["Deepholm"] = {
+    { x = 0.4770, y = 0.5198, mapID = 768, minLevel = 82, maxLevel = 84, raid = false, name = "The Stonecore", header = "The Stonecore" },
+  },
   ["Desolace"] = {
     { x = 0.2910, y = 0.6287, lfg = 26, raid = false, name = "Maraudon", header = "Maraudon" },
   },
@@ -44,6 +51,9 @@ addon.WorldMap.Entrances = {
     { x = 0.8730, y = 0.5090, lfg = 159, raid = true, name = "Naxxramas", header = "Naxxramas" },
     { x = 0.6003, y = 0.5714, lfg = 224, raid = true, name = "The Obsidian Sanctum", header = "The Obsidian Sanctum" },
     { x = 0.6003, y = 0.5714, lfg = 293, raid = true, name = "The Ruby Sanctum", header = "The Ruby Sanctum" },
+  },
+  ["DreadWastes"] = {
+    { x = 0.3892, y = 0.3502, mapID = 897, minLevel = 90, maxLevel = 90, raid = true, name = "Heart of Fear", header = "Heart of Fear" },
   },
   ["DunMorogh"] = {
     { x = 0.2430, y = 0.3950, lfg = 14, raid = false, name = "Gnomeregan", header = "Gnomeregan" },
@@ -58,7 +68,7 @@ addon.WorldMap.Entrances = {
     { x = 0.6204, y = 0.3327, lfg = 34, raid = false, name = "Dire Maul", header = "Dire Maul" },
   },
   ["Ghostlands"] = {
-    { x = 0.8201, y = 0.6435, lfg = 197, raid = true, name = "Zul'Aman", header = "Zul'Aman" },
+    { x = 0.8228, y = 0.6430, mapID = 781, minLevel = 85, maxLevel = 85, raid = false, name = "Zul'Aman", header = "Zul'Aman" },
   },
   ["GrizzlyHills"] = {
     { x = 0.1738, y = 0.2120, lfg = 214, raid = false, name = "Drak'Tharon Keep", header = "Drak'Tharon Keep" },
@@ -73,6 +83,9 @@ addon.WorldMap.Entrances = {
     { x = 0.5740, y = 0.4725, lfg = 202, raid = false, name = "Utgarde Keep", header = "Utgarde Keep" },
     { x = 0.5728, y = 0.4674, lfg = 203, raid = false, name = "Utgarde Pinnacle", header = "Utgarde Pinnacle" },
   },
+  ["Hyjal"] = {
+    { x = 0.4734, y = 0.7800, mapID = 800, minLevel = 85, maxLevel = 85, raid = true, name = "Firelands", header = "Firelands" },
+  },
   ["IcecrownGlacier"] = {
     { x = 0.5534, y = 0.9084, lfg = 255, raid = false, name = "Halls of Reflection", header = "Halls of Reflection" },
     { x = 0.5387, y = 0.8730, lfg = 279, raid = true, name = "Icecrown Citadel", header = "Icecrown Citadel" },
@@ -81,17 +94,30 @@ addon.WorldMap.Entrances = {
     { x = 0.7418, y = 0.2046, lfg = 245, raid = false, name = "Trial of the Champion", header = "Trial of the Champion" },
     { x = 0.7507, y = 0.2181, lfg = 246, raid = true, name = "Trial of the Crusader", header = "Trial of the Crusader" },
   },
+  ["IsleOfThunder"] = {
+    { x = 0.6362, y = 0.3225, mapID = 930, minLevel = 90, maxLevel = 90, raid = true, name = "Throne of Thunder", header = "Throne of Thunder" },
+  },
+  ["KunLaiSummit"] = {
+    { x = 0.3670, y = 0.4750, mapID = 877, minLevel = 87, maxLevel = 89, raid = false, name = "Shado-Pan Monastery", header = "Shado-Pan Monastery" },
+    { x = 0.5957, y = 0.3925, mapID = 896, minLevel = 90, maxLevel = 90, raid = true, name = "Mogu'shan Vaults", header = "Mogu'shan Vaults" },
+  },
   ["LakeWintergrasp"] = {
     { x = 0.5004, y = 0.1152, lfg = 239, raid = true, name = "Vault of Archavon", header = "Vault of Archavon" },
   },
   ["Netherstorm"] = {
-    { x = 0.7370, y = 0.6440, lfg = 193, raid = true, name = "Tempest Keep", header = "Tempest Keep" },
-    { x = 0.7370, y = 0.6440, lfg = 174, raid = false, name = "Tempest Keep: The Arcatraz", header = "The Arcatraz" },
-    { x = 0.7370, y = 0.6440, lfg = 173, raid = false, name = "Tempest Keep: The Botanica", header = "The Botanica" },
-    { x = 0.7370, y = 0.6440, lfg = 172, raid = false, name = "Tempest Keep: The Mechanar", header = "The Mechanar" },
+    { x = 0.7380, y = 0.6370, lfg = 193, raid = true, name = "Tempest Keep", header = "Tempest Keep" },
+    { x = 0.7449, y = 0.5768, lfg = 174, raid = false, name = "Tempest Keep: The Arcatraz", header = "The Arcatraz" },
+    { x = 0.7176, y = 0.5493, lfg = 173, raid = false, name = "Tempest Keep: The Botanica", header = "The Botanica" },
+    { x = 0.7062, y = 0.6978, lfg = 172, raid = false, name = "Tempest Keep: The Mechanar", header = "The Mechanar" },
   },
   ["Ogrimmar"] = {
-    { x = 0.5296, y = 0.4887, lfg = 4, raid = false, name = "Ragefire Chasm", header = "Ragefire Chasm" },
+    { x = 0.5296, y = 0.4887, lfg = 4, mapID = 680, raid = false, name = "Ragefire Chasm", header = "Ragefire Chasm" },
+  },
+  ["Ogrimmar1"] = {
+    { x = 0.5296, y = 0.4887, lfg = 4, mapID = 680, raid = false, name = "Ragefire Chasm", header = "Ragefire Chasm" },
+  },
+  ["Ogrimmar2"] = {
+    { x = 0.7010, y = 0.4895, lfg = 4, mapID = 680, raid = false, name = "Ragefire Chasm", header = "Ragefire Chasm" },
   },
   ["SearingGorge"] = {
     { x = 0.2715, y = 0.7248, lfg = 30, raid = false, name = "Blackrock Depths", header = "Blackrock Depths" },
@@ -100,17 +126,20 @@ addon.WorldMap.Entrances = {
     { x = 0.7105, y = 0.4627, lfg = 196, raid = true, name = "Black Temple", header = "Black Temple" },
   },
   ["Silithus"] = {
-    { x = 0.2902, y = 0.9270, lfg = 161, raid = true, name = "Ahn'Qiraj Temple", header = "Ahn'Qiraj" },
-    { x = 0.2903, y = 0.9282, lfg = 160, raid = true, name = "Ruins of Ahn'Qiraj", header = "Ruins of Ahn'Qiraj" },
+    { x = 0.2902, y = 0.9270, lfg = 161, mapID = 766, raid = true, name = "Ahn'Qiraj Temple", header = "Ahn'Qiraj" },
+    { x = 0.2903, y = 0.9282, lfg = 160, mapID = 717, raid = true, name = "Ruins of Ahn'Qiraj", header = "Ruins of Ahn'Qiraj" },
   },
   ["Silverpine"] = {
     { x = 0.4472, y = 0.6777, lfg = 8, raid = false, name = "Shadowfang Keep", header = "Shadowfang Keep" },
   },
+  ["SouthernBarrens"] = {
+    { x = 0.4072, y = 0.9439, lfg = 16, mapID = 761, raid = false, name = "Razorfen Kraul", header = "Razorfen Kraul" },
+  },
   ["Stormwind"] = {
     { x = 0.5035, y = 0.6618, lfg = 12, raid = false, name = "Stormwind Stockade", header = "The Stockade" },
   },
-  ["Stranglethorn"] = {
-    { x = 0.5399, y = 0.1757, lfg = 42, raid = true, name = "Zul'Gurub", header = "Zul'Gurub" },
+  ["StranglethornJungle"] = {
+    { x = 0.7218, y = 0.3291, mapID = 793, minLevel = 85, maxLevel = 85, raid = false, name = "Zul'Gurub", header = "Zul'Gurub" },
   },
   ["Sunwell"] = {
     { x = 0.6135, y = 0.3096, lfg = 198, raid = false, name = "Magister's Terrace", header = "Magisters' Terrace" },
@@ -124,6 +153,10 @@ addon.WorldMap.Entrances = {
     { x = 0.5744, y = 0.5008, lfg = 195, raid = true, name = "The Battle for Mount Hyjal", header = "Hyjal Summit" },
     { x = 0.6143, y = 0.6263, lfg = 209, raid = false, name = "The Culling of Stratholme", header = "The Culling of Stratholme" },
     { x = 0.5569, y = 0.5293, lfg = 170, raid = false, name = "The Escape From Durnholde", header = "Old Hillsbrad Foothills" },
+    { x = 0.5740, y = 0.6150, mapID = 820, minLevel = 85, maxLevel = 85, raid = false, name = "End Time", header = "End Time" },
+    { x = 0.5740, y = 0.6150, mapID = 816, minLevel = 85, maxLevel = 85, raid = false, name = "Well of Eternity", header = "Well of Eternity" },
+    { x = 0.5740, y = 0.6150, mapID = 819, minLevel = 85, maxLevel = 85, raid = false, name = "Hour of Twilight", header = "Hour of Twilight" },
+    { x = 0.6120, y = 0.5020, mapID = 824, minLevel = 85, maxLevel = 85, raid = true, name = "Dragon Soul", header = "Dragon Soul" },
     { x = 0.3873, y = 0.1990, lfg = 24, raid = false, name = "Zul'Farrak", header = "Zul'Farrak" },
   },
   ["TerokkarForest"] = {
@@ -132,16 +165,53 @@ addon.WorldMap.Entrances = {
     { x = 0.4477, y = 0.6561, lfg = 150, raid = false, name = "Auchindoun: Sethekk Halls", header = "Sethekk Halls" },
     { x = 0.3963, y = 0.7335, lfg = 151, raid = false, name = "Auchindoun: Shadow Labyrinth", header = "Shadow Labyrinth" },
   },
+  ["TheHiddenPass"] = {
+    { x = 0.4843, y = 0.6156, mapID = 886, minLevel = 90, maxLevel = 90, raid = true, name = "Terrace of Endless Spring", header = "Terrace of Endless Spring" },
+  },
+  ["TheJadeForest"] = {
+    { x = 0.5620, y = 0.5790, mapID = 867, minLevel = 85, maxLevel = 87, raid = false, name = "Temple of the Jade Serpent", header = "Temple of the Jade Serpent" },
+  },
   ["TheStormPeaks"] = {
     { x = 0.4539, y = 0.2136, lfg = 207, raid = false, name = "Halls of Lightning", header = "Halls of Lightning" },
     { x = 0.3949, y = 0.2691, lfg = 208, raid = false, name = "Halls of Stone", header = "Halls of Stone" },
     { x = 0.4157, y = 0.1768, lfg = 243, raid = true, name = "Ulduar", header = "Ulduar" },
   },
+  ["ThousandNeedles"] = {
+    { x = 0.4765, y = 0.2365, lfg = 20, mapID = 760, raid = false, name = "Razorfen Downs", header = "Razorfen Downs" },
+  },
   ["Tirisfal"] = {
-    { x = 0.8450, y = 0.3060, lfg = 18, raid = false, name = "Scarlet Monastery", header = "Scarlet Monastery" },
+    { x = 0.8540, y = 0.3160, mapID = 871, minLevel = 26, maxLevel = 36, raid = false, name = "Scarlet Halls", header = "Scarlet Halls" },
+    { x = 0.8480, y = 0.3060, mapID = 874, minLevel = 28, maxLevel = 38, raid = false, name = "Scarlet Monastery", header = "Scarlet Monastery" },
+  },
+  ["TolBarad"] = {
+    { x = 0.4620, y = 0.4790, mapID = 752, minLevel = 85, maxLevel = 85, raid = true, name = "Baradin Hold", header = "Baradin Hold" },
+  },
+  ["TownlongWastes"] = {
+    { x = 0.3470, y = 0.8140, mapID = 887, minLevel = 88, maxLevel = 90, raid = false, name = "Siege of Niuzao Temple", header = "Siege of Niuzao Temple" },
+  },
+  ["TwilightHighlands"] = {
+    { x = 0.1914, y = 0.5384, mapID = 757, minLevel = 84, maxLevel = 85, raid = false, name = "Grim Batol", header = "Grim Batol" },
+    { x = 0.3404, y = 0.7791, mapID = 758, minLevel = 85, maxLevel = 85, raid = true, name = "The Bastion of Twilight", header = "The Bastion of Twilight" },
+  },
+  ["Uldum"] = {
+    { x = 0.7681, y = 0.8455, mapID = 769, minLevel = 82, maxLevel = 84, raid = false, name = "The Vortex Pinnacle", header = "The Vortex Pinnacle" },
+    { x = 0.6909, y = 0.5297, mapID = 759, minLevel = 84, maxLevel = 85, raid = false, name = "Halls of Origination", header = "Halls of Origination" },
+    { x = 0.6055, y = 0.6432, mapID = 747, minLevel = 84, maxLevel = 85, raid = false, name = "Lost City of the Tol'vir", header = "Lost City of the Tol'vir" },
+    { x = 0.3850, y = 0.8050, mapID = 773, minLevel = 85, maxLevel = 85, raid = true, name = "Throne of the Four Winds", header = "Throne of the Four Winds" },
+  },
+  ["ValeofEternalBlossoms"] = {
+    { x = 0.8090, y = 0.3260, mapID = 885, minLevel = 87, maxLevel = 89, raid = false, name = "Mogu'shan Palace", header = "Mogu'shan Palace" },
+    { x = 0.1590, y = 0.7430, mapID = 875, minLevel = 88, maxLevel = 90, raid = false, name = "Gate of the Setting Sun", header = "Gate of the Setting Sun" },
+    { x = 0.7250, y = 0.4410, mapID = 953, minLevel = 90, maxLevel = 90, raid = true, name = "Siege of Orgrimmar", header = "Siege of Orgrimmar" },
+  },
+  ["ValleyoftheFourWinds"] = {
+    { x = 0.3600, y = 0.6910, mapID = 876, minLevel = 85, maxLevel = 87, raid = false, name = "Stormstout Brewery", header = "Stormstout Brewery" },
+  },
+  ["VashjirDepths"] = {
+    { x = 0.6949, y = 0.2499, mapID = 767, minLevel = 80, maxLevel = 83, raid = false, name = "Throne of the Tides", header = "Throne of the Tides" },
   },
   ["WesternPlaguelands"] = {
-    { x = 0.6905, y = 0.7297, lfg = 2, raid = false, name = "Scholomance", header = "Scholomance" },
+    { x = 0.6905, y = 0.7297, lfg = 2, mapID = 898, raid = false, name = "Scholomance", header = "Scholomance" },
   },
   ["Westfall"] = {
     { x = 0.4250, y = 0.7150, lfg = 6, raid = false, name = "Deadmines", header = "The Deadmines" },
@@ -153,12 +223,14 @@ addon.WorldMap.Entrances = {
     { x = 0.5385, y = 0.3493, lfg = 146, raid = false, name = "Coilfang: The Underbog", header = "The Underbog" },
   },
   ["ZulDrak"] = {
+    { x = 0.2852, y = 0.8693, lfg = 214, raid = false, name = "Drak'Tharon Keep", header = "Drak'Tharon Keep" },
     { x = 0.8120, y = 0.2884, lfg = 216, raid = false, name = "Gundrak", header = "Gundrak" },
   },
 }
 
 -- The id SetMapByID takes for each zone above; GetMapInfo() names them but cannot.
 addon.WorldMap.EntranceZone = {
+  ["AhnQirajTheFallenKingdom"] = 772,
   ["Ashenvale"] = 43,
   ["Badlands"] = 17,
   ["Barrens"] = 11,
@@ -167,8 +239,10 @@ addon.WorldMap.EntranceZone = {
   ["BurningSteppes"] = 29,
   ["Dalaran1"] = 504,
   ["DeadwindPass"] = 32,
+  ["Deepholm"] = 640,
   ["Desolace"] = 101,
   ["Dragonblight"] = 488,
+  ["DreadWastes"] = 858,
   ["DunMorogh"] = 27,
   ["Dustwallow"] = 141,
   ["EasternPlaguelands"] = 23,
@@ -177,22 +251,38 @@ addon.WorldMap.EntranceZone = {
   ["GrizzlyHills"] = 490,
   ["Hellfire"] = 465,
   ["HowlingFjord"] = 491,
+  ["Hyjal"] = 606,
   ["IcecrownGlacier"] = 492,
+  ["IsleOfThunder"] = 928,
+  ["KunLaiSummit"] = 809,
   ["LakeWintergrasp"] = 501,
   ["Netherstorm"] = 479,
   ["Ogrimmar"] = 321,
+  ["Ogrimmar1"] = 321,
+  ["Ogrimmar2"] = 321,
   ["SearingGorge"] = 28,
   ["ShadowmoonValley"] = 473,
   ["Silithus"] = 261,
   ["Silverpine"] = 21,
+  ["SouthernBarrens"] = 607,
   ["Stormwind"] = 301,
-  ["Stranglethorn"] = 37,
+  ["StranglethornJungle"] = 37,
   ["Sunwell"] = 499,
   ["SwampOfSorrows"] = 38,
   ["Tanaris"] = 161,
   ["TerokkarForest"] = 478,
+  ["TheHiddenPass"] = 873,
+  ["TheJadeForest"] = 806,
   ["TheStormPeaks"] = 495,
+  ["ThousandNeedles"] = 61,
   ["Tirisfal"] = 20,
+  ["TolBarad"] = 708,
+  ["TownlongWastes"] = 810,
+  ["TwilightHighlands"] = 700,
+  ["Uldum"] = 720,
+  ["ValeofEternalBlossoms"] = 811,
+  ["ValleyoftheFourWinds"] = 807,
+  ["VashjirDepths"] = 614,
   ["WesternPlaguelands"] = 22,
   ["Westfall"] = 39,
   ["Zangarmarsh"] = 467,

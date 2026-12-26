@@ -115,15 +115,20 @@ end
 
 -- Not minLevel/maxLevel: those are the gate to enter, so every level-cap raid reads "70 - 83". The
 -- recommended band is what the instance was built for, capped because its top runs past the cap too.
-function WM.DungeonLevelText(lfgID)
-    if not lfgID or WM:Config().zoneLevels == false then return end
-    local _, _, _, _, recLevel, minLevel, maxLevel = GetLFGDungeonInfo(lfgID)
-    if not minLevel or minLevel <= 0 then
-        if not recLevel or recLevel <= 0 then return end
-        return rangeText(recLevel, recLevel)
+function WM.DungeonLevelText(lfgID, fallbackMin, fallbackMax)
+    if WM:Config().zoneLevels == false then return end
+    if lfgID then
+        local _, _, _, _, recLevel, minLevel, maxLevel = GetLFGDungeonInfo(lfgID)
+        if minLevel and minLevel > 0 then
+            local cap = (MAX_PLAYER_LEVEL or 0) > 0 and MAX_PLAYER_LEVEL or nil
+            if cap and maxLevel and maxLevel > cap then maxLevel = cap end
+            if maxLevel and maxLevel < minLevel then maxLevel = minLevel end
+            return rangeText(minLevel, maxLevel)
+        elseif recLevel and recLevel > 0 then
+            return rangeText(recLevel, recLevel)
+        end
     end
-    local cap = (MAX_PLAYER_LEVEL or 0) > 0 and MAX_PLAYER_LEVEL or nil
-    if cap and maxLevel and maxLevel > cap then maxLevel = cap end
-    if maxLevel and maxLevel < minLevel then maxLevel = minLevel end
-    return rangeText(minLevel, maxLevel)
+    if fallbackMin and fallbackMin > 0 then
+        return rangeText(fallbackMin, fallbackMax or fallbackMin)
+    end
 end
