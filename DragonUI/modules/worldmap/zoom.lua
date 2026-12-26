@@ -31,9 +31,17 @@ local overlayHomes = {}
 local overlayScales = {}
 local overlayLevels = {}
 local overlayAlphas = {}
+local zygOverlayHome, zygOverlayScale, zygOverlayLevel
+local zygClippedAlphas = {}
+local zygClippedMouse = {}
 local panning, moved, panX, panY, panViewX, panViewY, panScale
 local cursorInside = true
 local muted = {}
+
+local STRATA_ORDER = {
+    BACKGROUND = 1, LOW = 2, MEDIUM = 3, HIGH = 4,
+    DIALOG = 5, FULLSCREEN = 6, FULLSCREEN_DIALOG = 7, TOOLTIP = 8,
+}
 
 local function currentMapKey()
     return (GetCurrentMapAreaID() or 0) .. ":" .. (GetCurrentMapDungeonLevel() or 0)
@@ -66,10 +74,51 @@ local function liftOverlay(overlay)
     overlay:SetFrameLevel(math.max(overlayLevels[overlay], (WORLDMAP_POI_FRAMELEVEL or 10) + 100))
 end
 
+-- In WoW 5.4.8, moving Zygor's overlay (whose markers force explicit FrameStrata) into a
+-- ScrollFrame leaves stuck ghost markers on screen after closing the map. Lift it onto
+-- WorldMapFrame while zoomed and clip individual markers against the viewport.
+local function liftZygorOverlay()
+    local overlay = _G.ZygorGuidesViewerPointerOverlay
+    if not overlay or zygOverlayHome then return end
+    local parent = overlay:GetParent()
+    if parent ~= WorldMapButton then return end
+    zygOverlayHome = parent
+    zygOverlayScale = overlay:GetScale() or 1
+    zygOverlayLevel = overlay:GetFrameLevel() or 1
+    overlay:SetParent(WorldMapFrame)
+    overlay:ClearAllPoints()
+    overlay:SetAllPoints(WorldMapButton)
+    overlay:SetFrameLevel(math.max(zygOverlayLevel, WorldMapButton:GetFrameLevel() + 1))
+end
+
+local function syncZygorOverlay(canvasScale)
+    if not zygOverlayHome then return end
+    local overlay = _G.ZygorGuidesViewerPointerOverlay
+    if overlay then
+        overlay:SetScale((zygOverlayScale or 1) * canvasScale)
+    end
+end
+
+local function restoreZygorOverlay()
+    if not zygOverlayHome then return end
+    local overlay = _G.ZygorGuidesViewerPointerOverlay
+    if overlay then
+        overlay:SetParent(zygOverlayHome)
+        overlay:ClearAllPoints()
+        overlay:SetAllPoints(true)
+        overlay:SetScale(zygOverlayScale or 1)
+        overlay:SetFrameLevel(zygOverlayLevel or 1)
+    end
+    zygOverlayHome = nil
+    zygOverlayScale = nil
+    zygOverlayLevel = nil
+end
+
 local function liftMapOverlays()
     for _, name in ipairs(OVERLAY_NAMES) do
         liftOverlay(_G[name])
     end
+    liftZygorOverlay()
     -- Also lift any 3D Model child of the canvas frames (e.g. ping/arrow models).
     for _, parent in ipairs(CANVAS) do
         if parent and parent.GetChildren then
@@ -94,6 +143,74 @@ local function syncLiftedOverlays()
         end
         overlay:SetScale((overlayScales[overlay] or 1) * homeScale)
     end
+    syncZygorOverlay(canvasScale)
+end
+
+local function syncZygorMarkerStrata(marker)
+    if not marker or not marker.GetFrameStrata then return end
+    local targetStrata = WorldMapButton:GetFrameStrata()
+    local curOrder = STRATA_ORDER[marker:GetFrameStrata()]
+    local minOrder = STRATA_ORDER[targetStrata]
+    if curOrder and minOrder and curOrder < minOrder then
+        marker:SetFrameStrata(targetStrata)
+        marker:SetFrameLevel(math.max(marker:GetFrameLevel() or 1, WorldMapButton:GetFrameLevel() + 2))
+    end
+end
+
+local function syncAllZygorMarkers()
+    local overlay = _G.ZygorGuidesViewerPointerOverlay
+    if not overlay or not overlay.GetChildren then return end
+    for _, child in ipairs({ overlay:GetChildren() }) do
+        syncZygorMarkerStrata(child)
+    end
+end
+
+local function clipZygorMarkers(cLeft, cRight, cBottom, cTop)
+    local overlay = _G.ZygorGuidesViewerPointerOverlay
+    if not overlay or not overlay.GetChildren then return end
+    for _, child in ipairs({ overlay:GetChildren() }) do
+        if child:IsShown() then
+            local cx, cy = child:GetCenter()
+            if cx and cy then
+                local os = child:GetEffectiveScale()
+                local x, y = cx * os, cy * os
+                local inside = x >= cLeft and x <= cRight and y >= cBottom and y <= cTop
+                if inside then
+                    if zygClippedAlphas[child] ~= nil then
+                        child:SetAlpha(zygClippedAlphas[child])
+                        zygClippedAlphas[child] = nil
+                    end
+                    if zygClippedMouse[child] then
+                        if cursorInside then child:EnableMouse(true) end
+                        zygClippedMouse[child] = nil
+                    end
+                else
+                    if zygClippedAlphas[child] == nil then
+                        local alpha = child:GetAlpha()
+                        zygClippedAlphas[child] = alpha > 0 and alpha or 1
+                    end
+                    if child:GetAlpha() ~= 0 then
+                        child:SetAlpha(0)
+                    end
+                    if child:IsMouseEnabled() then
+                        child:EnableMouse(false)
+                        zygClippedMouse[child] = true
+                    end
+                end
+            end
+        end
+    end
+end
+
+local function restoreZygorMarkers()
+    for child, alpha in pairs(zygClippedAlphas) do
+        child:SetAlpha(alpha)
+        zygClippedAlphas[child] = nil
+    end
+    for child in pairs(zygClippedMouse) do
+        child:EnableMouse(true)
+        zygClippedMouse[child] = nil
+    end
 end
 
 local function clipLiftedOverlays()
@@ -112,6 +229,7 @@ local function clipLiftedOverlays()
             overlay:SetAlpha(inside and (overlayAlphas[overlay] or 1) or 0)
         end
     end
+    clipZygorMarkers(cLeft, cRight, cBottom, cTop)
 end
 
 local function restoreLiftedOverlays()
@@ -135,6 +253,8 @@ local function restoreLiftedOverlays()
         overlayLevels[overlay] = nil
         overlayAlphas[overlay] = nil
     end
+    restoreZygorMarkers()
+    restoreZygorOverlay()
 end
 
 local function clampView()
@@ -164,13 +284,19 @@ local function setMapMouse(inside)
     WorldMapButton:EnableMouseWheel(inside)
     if inside then
         for frame in pairs(muted) do
-            frame:EnableMouse(true)
+            if not zygClippedMouse[frame] then
+                frame:EnableMouse(true)
+            end
             muted[frame] = nil
         end
     else
         mute(WorldMapButton)
         muteAll(WorldMapButton:GetChildren())
         muteAll(WorldMapPOIFrame:GetChildren())
+        local zygOverlay = _G.ZygorGuidesViewerPointerOverlay
+        if zygOverlay and zygOverlay.GetChildren then
+            muteAll(zygOverlay:GetChildren())
+        end
     end
 end
 
@@ -239,7 +365,10 @@ local function unzoom()
     for _, frame in ipairs(CANVAS) do
         local home = homes[frame]
         if home then
-            moveTo(frame, home)
+            -- Only restore if still inside our scroll child (e.g. Zygor detaches WorldMapBlobFrame in combat).
+            if frame:GetParent() == content then
+                moveTo(frame, home)
+            end
             homes[frame] = nil
         end
     end
@@ -364,6 +493,18 @@ function WM.BuildZoom()
     -- Fires when the map closes too, since the clip is only shown while zoomed.
     clip:SetScript("OnHide", WM.ResetZoom)
     WorldMapFrame:HookScript("OnHide", hideMapOverlays)
+    WorldMapFrame:HookScript("OnShow", syncAllZygorMarkers)
+
+    -- Ensure Zygor ant markers do not render behind DragonUI's map strata.
+    local ZGV = _G.ZygorGuidesViewer
+    if ZGV and ZGV.Pointer and type(ZGV.Pointer.MakeMarkerFrames) == "function" then
+        hooksecurefunc(ZGV.Pointer, "MakeMarkerFrames", function(_, marker)
+            if marker and marker.worldmapFrame then
+                syncZygorMarkerStrata(marker.worldmapFrame)
+            end
+        end)
+    end
+    syncAllZygorMarkers()
 
     WorldMapButton:EnableMouseWheel(true)
     WorldMapButton:HookScript("OnMouseWheel", onWheel)
