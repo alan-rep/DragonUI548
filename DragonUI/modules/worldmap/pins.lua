@@ -274,7 +274,27 @@ local function heldPin(index)
     pin:SetScript("OnLeave", function() WorldMapTooltip:Hide() end)
     pin:SetScript("OnClick", function(self)
         PlaySound("igMainMenuOptionCheckBoxOn")
-        if WM.PickQuestFromCanvas then WM.PickQuestFromCanvas(self.row.questId) end
+        local row = self.row
+        if not row then return end
+        if WM.PickQuestFromCanvas then WM.PickQuestFromCanvas(row.questId) end
+        -- Forward POI clicks to Zygor's "Point to POIs" feature when active.
+        local ZGV = _G.ZygorGuidesViewer
+        if ZGV and ZGV.Pointer and ZGV.db and ZGV.db.profile and ZGV.db.profile.point_to_pois
+            and row.x and row.y then
+            local q = ZGV.questsbyid and ZGV.questsbyid[row.questId]
+            local title = (q and q.title) or (row.questLogIndex and GetQuestLogTitle(row.questLogIndex))
+            if title then
+                ZGV.Pointer:ClearWaypoints("manual")
+                ZGV.Pointer:SetWaypoint(nil, nil, row.x, row.y, {
+                    title = title,
+                    type = "manual",
+                    onminimap = "always",
+                    overworld = true,
+                    showonedge = true,
+                    findpath = true,
+                }, true)
+            end
+        end
     end)
     heldPool[index] = pin
     return pin
