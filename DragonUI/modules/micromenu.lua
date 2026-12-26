@@ -1141,13 +1141,28 @@ local function RestoreMicromenuSystem()
     end
 end
 
+local LayoutMicroButtons
+
 -- WeakAuras/PlayerModel init can invalidate MicroButtonPortrait; re-apply on Blizzard refresh.
+-- Also re-apply layout via secure post-hooks instead of overriding button.SetPoint (which taints
+-- UpdateMicroButtons -> GameMenuFrame_OnShow -> VoiceChat_Toggle in combat).
 if UpdateMicroButtons then
     hooksecurefunc("UpdateMicroButtons", function()
+        if MicromenuModule.applied and IsModuleEnabled() and LayoutMicroButtons then
+            LayoutMicroButtons()
+        end
         SyncSpecialMicroButtonState(_G.CharacterMicroButton, "Character")
         SyncSpecialMicroButtonState(_G.PVPMicroButton, "PVP")
         UpdateCharacterPortraitVisibility()
         UpdateGuildMicroButtonVisuals()
+    end)
+end
+
+if _G.MoveMicroButtons then
+    hooksecurefunc("MoveMicroButtons", function()
+        if MicromenuModule.applied and IsModuleEnabled() and LayoutMicroButtons then
+            LayoutMicroButtons()
+        end
     end)
 end
 
@@ -1992,7 +2007,7 @@ local function GetMicroLayoutMetrics(config, useGrayscale, numButtons)
     return buttonWidth, buttonHeight, hStep, vStep, columns, rows, totalWidth, totalHeight
 end
 
-local function LayoutMicroButtons()
+LayoutMicroButtons = function()
     local menu = _G.DragonUI_MicroButtonBar
     if not menu or not addon.db or not addon.db.profile or not addon.db.profile.micromenu then
         return
@@ -2019,18 +2034,24 @@ local function LayoutMicroButtons()
     local _, _, hStep, vStep, columns, _, totalWidth, totalHeight =
         GetMicroLayoutMetrics(config, useGrayscale, numButtons)
 
+    local inCombat = InCombatLockdown()
     for i = 1, numButtons do
         local button = buttons[i]
         local idx = i - 1
         local x = (idx % columns) * hStep
         local y = MICRO_LAYOUT_BASE_Y + math.floor(idx / columns) * vStep
 
-        if button.SetPoint == addon._noop then
-            button.SetPoint = UIParent.SetPoint
+        if not (inCombat and button:IsProtected()) then
+            if button:GetParent() ~= menu then
+                button:SetParent(menu)
+            end
+            local pt, relTo, relPt, curX, curY = button:GetPoint(1)
+            if button:GetNumPoints() ~= 1 or pt ~= "BOTTOMLEFT" or relTo ~= menu or relPt ~= "BOTTOMRIGHT"
+                or math.abs((curX or 0) - x) > 0.01 or math.abs((curY or 0) - y) > 0.01 then
+                button:ClearAllPoints()
+                button:SetPoint("BOTTOMLEFT", menu, "BOTTOMRIGHT", x, y)
+            end
         end
-        button:ClearAllPoints()
-        button:SetPoint("BOTTOMLEFT", menu, "BOTTOMRIGHT", x, y)
-        button.SetPoint = addon._noop
     end
 
     local menuScale = config.scale_menu or 1
@@ -2169,7 +2190,6 @@ local function layoutMicroButtons(xOffset)
                 button:SetSize(32, 40)
             end
 
-            button.SetPoint = addon._noop
             button:SetHitRectInsets(0, 0, 0, 0)
 
             button:SetFrameLevel(menu:GetFrameLevel() + 2)
