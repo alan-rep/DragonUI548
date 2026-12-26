@@ -698,6 +698,7 @@ L["Maximize"] = true
 L["Show Quest Log"] = true
 L["Hide Quest Log"] = true
 L["Show Landmarks"] = true
+L["Show Pet Tamers"] = true
 L["Show Undiscovered Areas"] = true
 L["No quests on this map."] = true
 L["Untrack"] = true
