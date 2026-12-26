@@ -374,6 +374,9 @@ end
 R.errorMessagesVisibility = function()
     if addon.VisibilityFade then addon.VisibilityFade.Update("errorMessages") end
 end
+R.extraActionButton = function()
+    if addon.ApplyExtraActionButtonPosition then addon.ApplyExtraActionButtonPosition() end
+end
 -- Same as the Options toggles: apply the bar, then push the flags to Blizzard's own action bar settings.
 R.barToggle = function()
     R.barVisibility()
@@ -2041,6 +2044,9 @@ Fades("boss", Dotted("unitframe.boss"), R.boss)
 E.Register("errorMessages", { compact = true, settings = {} })
 Fades("errorMessages", Dotted("widgets.errorMessages"), R.errorMessagesVisibility,
     { alwaysHidden = true, hideInCombat = true, noHover = true })
+E.Register("extraActionButton", { compact = true, settings = {
+    Slider(T("Scale"), "widgets.extraActionButton.scale", 0.5, 2.0, 0.05, R.extraActionButton, { resize = true }),
+} })
 
 -- Dialogs with few settings and no wide dropdowns shrink to the width of their coordinate rows.
 for _, frameName in ipairs({
