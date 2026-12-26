@@ -657,8 +657,6 @@ end
 -- MoP 5.4.8 replaced WotLK's SocialsMicroButton with GuildMicroButton, which overlays a
 -- dynamic GuildMicroButtonTabard child frame and resets button textures inside
 -- GuildMicroButton_UpdateTabard / UpdateMicroButtons.
-local guildTabardShowHooked = false
-
 local function ApplyGuildMicroTexture(button, getter, setter, path, coords)
     if not (coords and #coords >= 4) then return end
     local tex = button[getter](button)
@@ -683,23 +681,16 @@ local function UpdateGuildMicroButtonVisuals()
         return
     end
 
+    -- Always hide Blizzard's MoP guild tabard overlay and use DragonUI's native Guild/Communities icon.
     local tabard = _G.GuildMicroButtonTabard
     if tabard then
         tabard:Hide()
         tabard:SetAlpha(0)
-        if not guildTabardShowHooked then
-            guildTabardShowHooked = true
-            hooksecurefunc(tabard, "Show", function(self)
-                if MicromenuModule.applied and IsModuleEnabled() then
-                    self:Hide()
-                    self:SetAlpha(0)
-                end
-            end)
-        end
     end
 
     local useGrayscale = addon and addon.db and addon.db.profile and addon.db.profile.micromenu
         and addon.db.profile.micromenu.grayscale_icons
+
     if useGrayscale then
         local nt = guildBtn:GetNormalTexture()
         local pt = guildBtn:GetPushedTexture()
@@ -712,22 +703,44 @@ local function UpdateGuildMicroButtonVisuals()
             ht:SetAtlasTexture('ui-hud-micromenu-socials-mouseover-2x')
             ht:SetBlendMode('ADD')
             ht:SetAlpha(1)
+            ht:ClearAllPoints()
+            ht:SetAllPoints(guildBtn)
         end
         if guildBtn.DragonUIBackground then guildBtn.DragonUIBackground:Hide() end
         if guildBtn.DragonUIBackgroundPushed then guildBtn.DragonUIBackgroundPushed:Hide() end
-    else
-        local microTexture = 'Interface\\AddOns\\DragonUI\\Textures\\Micromenu\\uimicromenu2x'
-        ApplyGuildMicroTexture(guildBtn, 'GetNormalTexture', 'SetNormalTexture', microTexture, GetColoredTextureCoords('socials', 'Up'))
-        ApplyGuildMicroTexture(guildBtn, 'GetPushedTexture', 'SetPushedTexture', microTexture, GetColoredTextureCoords('socials', 'Down'))
-        ApplyGuildMicroTexture(guildBtn, 'GetDisabledTexture', 'SetDisabledTexture', microTexture, GetColoredTextureCoords('socials', 'Disabled'))
-        ApplyGuildMicroTexture(guildBtn, 'GetHighlightTexture', 'SetHighlightTexture', microTexture, GetColoredTextureCoords('socials', 'Mouseover'))
-        local ht = guildBtn:GetHighlightTexture()
-        if ht then
-            ht:SetBlendMode('ADD')
-            ht:SetAlpha(1)
+        return
+    end
+
+    local microTexture = 'Interface\\AddOns\\DragonUI\\Textures\\Micromenu\\uimicromenu2x'
+    local offX, offY = guildBtn:GetPushedTextOffset()
+    local pushed = (guildBtn.dragonUIState and guildBtn.dragonUIState.pushed)
+        or (_G.GuildFrame and _G.GuildFrame:IsVisible() and true or false)
+        or (guildBtn.GetButtonState and guildBtn:GetButtonState() == "PUSHED")
+
+    if guildBtn.DragonUIBackground and guildBtn.DragonUIBackgroundPushed then
+        if pushed then
+            guildBtn.DragonUIBackground:Hide()
+            guildBtn.DragonUIBackgroundPushed:Show()
+        else
+            guildBtn.DragonUIBackground:Show()
+            guildBtn.DragonUIBackgroundPushed:Hide()
         end
-        if guildBtn.HandleDragonUIState then
-            guildBtn.HandleDragonUIState()
+    end
+
+    ApplyGuildMicroTexture(guildBtn, 'GetNormalTexture', 'SetNormalTexture', microTexture, GetColoredTextureCoords('socials', 'Up'))
+    ApplyGuildMicroTexture(guildBtn, 'GetPushedTexture', 'SetPushedTexture', microTexture, GetColoredTextureCoords('socials', 'Down'))
+    ApplyGuildMicroTexture(guildBtn, 'GetDisabledTexture', 'SetDisabledTexture', microTexture, GetColoredTextureCoords('socials', 'Disabled'))
+    ApplyGuildMicroTexture(guildBtn, 'GetHighlightTexture', 'SetHighlightTexture', microTexture, GetColoredTextureCoords('socials', 'Mouseover'))
+    local ht = guildBtn:GetHighlightTexture()
+    if ht then
+        ht:SetBlendMode('ADD')
+        ht:SetAlpha(1)
+        ht:ClearAllPoints()
+        if pushed then
+            ht:SetPoint('TOPLEFT', guildBtn, 'TOPLEFT', offX, offY)
+            ht:SetPoint('BOTTOMRIGHT', guildBtn, 'BOTTOMRIGHT', offX, offY)
+        else
+            ht:SetAllPoints(guildBtn)
         end
     end
 end
@@ -2238,6 +2251,10 @@ local function layoutMicroButtons(xOffset)
                     button.dragonUIPanelPushed = pushedNow
 
                     button.HandleDragonUIState = function()
+                        if button == _G.GuildMicroButton then
+                            UpdateGuildMicroButtonVisuals()
+                            return
+                        end
                         local state = button.dragonUIState
                         local hlTex = button:GetHighlightTexture()
                         if state and state.pushed then
