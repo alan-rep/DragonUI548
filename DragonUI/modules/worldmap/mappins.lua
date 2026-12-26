@@ -281,8 +281,17 @@ function WM.RefreshMapPins()
     local scale = WM.canvasScale
     if scale then
         local mapFile = GetMapInfo() or ""
+        local areaID = GetCurrentMapAreaID and GetCurrentMapAreaID()
+        local idKey = areaID and WM.MapFileByID and WM.MapFileByID[areaID]
         -- Floors key by level (Dalaran1), so the terrain's pins never land on a floor's own coordinates.
-        if not WM.OnTerrainFloor() then mapFile = mapFile .. GetCurrentMapDungeonLevel() end
+        local floorSuffix = ""
+        if not WM.OnTerrainFloor() then floorSuffix = tostring(GetCurrentMapDungeonLevel()) end
+        local key = mapFile .. floorSuffix
+        local altKey = idKey and (idKey .. floorSuffix) or nil
+        local function lookup(tbl)
+            if not tbl then return EMPTY end
+            return tbl[key] or (altKey and tbl[altKey]) or (floorSuffix == "" and idKey and tbl[idKey]) or EMPTY
+        end
         local config = WM:Config()
         -- Pins keep one screen size; positions are worked in those units, not the canvas's.
         local width, height = WorldMapButton:GetWidth() * scale, WorldMapButton:GetHeight() * scale
@@ -291,17 +300,17 @@ function WM.RefreshMapPins()
             items[#items + 1] = { px = x * width, py = y * height, size = size, style = style, entry = entry }
         end
         if config.entrances ~= false then
-            for _, entry in ipairs(WM.Entrances[mapFile] or EMPTY) do add(entry.x, entry.y, ENTRANCE_SIZE, styleEntrance, entry) end
+            for _, entry in ipairs(lookup(WM.Entrances)) do add(entry.x, entry.y, ENTRANCE_SIZE, styleEntrance, entry) end
         end
         if config.flightPoints ~= false then
             local faction = UnitFactionGroup("player")
-            for _, entry in ipairs(WM.FlightPoints[mapFile] or EMPTY) do
+            for _, entry in ipairs(lookup(WM.FlightPoints)) do
                 if not entry.faction or entry.faction == faction then add(entry.x, entry.y, FLIGHT_SIZE, styleFlightPoint, entry) end
             end
         end
         if config.inns ~= false then
             local home, faction = homeInn(), UnitFactionGroup("player")
-            for _, inn in ipairs(WM.Inns[mapFile] or EMPTY) do
+            for _, inn in ipairs(lookup(WM.Inns)) do
                 if inn == home then
                     add(inn[INN_X], inn[INN_Y], HOME_SIZE, styleHome, inn)
                 elseif usable(inn, faction) then
@@ -310,7 +319,7 @@ function WM.RefreshMapPins()
             end
         end
         if config.graveyards ~= false then
-            for _, point in ipairs(WM.Graveyards[mapFile] or EMPTY) do add(point[1], point[2], GRAVEYARD_H, styleGraveyard) end
+            for _, point in ipairs(lookup(WM.Graveyards)) do add(point[1], point[2], GRAVEYARD_H, styleGraveyard) end
         end
         spread(items, width, height)
 
