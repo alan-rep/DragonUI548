@@ -399,6 +399,10 @@ function addon.InitializeCooldowns()
             self._dui_cdDur   = duration
             return origSetCooldown(self, start, duration, ...)
         end
+        cd:HookScript("OnHide", function(self)
+            self._dui_cdStart = nil
+            self._dui_cdDur = nil
+        end)
         cd._dui_sweepProtected = true
     end
 
