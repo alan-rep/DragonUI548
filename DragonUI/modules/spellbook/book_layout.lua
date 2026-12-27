@@ -52,8 +52,14 @@ function Book.FlowSections(sections, pagesPerSpread, width)
         if row >= ROWS then page, row, column = page + 1, 0, 0 end
     end
 
+    local WIDE_STEP = 78
+    local WIDE_ROWS = 8
+
     for _, section in ipairs(sections) do
         if #section.entries > 0 then
+            if section.newPage and (row > 0 or column > 0) then
+                page, row, column = page + 1, 0, 0
+            end
             if section.title then
                 if column > 0 then row, column = row + 1, 0 end
                 turnWhenFull()
@@ -68,14 +74,27 @@ function Book.FlowSections(sections, pagesPerSpread, width)
                 row = row + 1
             end
             for _, entry in ipairs(section.entries) do
-                turnWhenFull()
-                local spread, x = locate()
-                spread.cards[#spread.cards + 1] = {
-                    entry = entry,
-                    x = x + column * COLUMN_STEP,
-                    y = VIEW_TOP - row * ROW_STEP,
-                }
-                if column == COLUMNS - 1 then row, column = row + 1, 0 else column = column + 1 end
+                if section.wide then
+                    if column > 0 then row, column = row + 1, 0 end
+                    if row >= WIDE_ROWS then page, row, column = page + 1, 0, 0 end
+                    local spread, x = locate()
+                    local y = row == 0 and VIEW_TOP or (VIEW_TOP - 64 - (row - 1) * WIDE_STEP)
+                    spread.cards[#spread.cards + 1] = {
+                        entry = entry,
+                        x = x,
+                        y = y,
+                    }
+                    row, column = row + 1, 0
+                else
+                    turnWhenFull()
+                    local spread, x = locate()
+                    spread.cards[#spread.cards + 1] = {
+                        entry = entry,
+                        x = x + column * COLUMN_STEP,
+                        y = VIEW_TOP - row * ROW_STEP,
+                    }
+                    if column == COLUMNS - 1 then row, column = row + 1, 0 else column = column + 1 end
+                end
             end
         end
     end

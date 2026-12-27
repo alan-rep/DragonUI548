@@ -288,6 +288,14 @@ local function withRank(entry, note)
 end
 
 local function greySubtitle(entry)
+    if entry.coreAbility then
+        local hint = entry.coreHint or ""
+        if entry.level and entry.level > 0 and entry.level > Book.PlayerLevel() then
+            local req = tr["Available at level %d"]:format(entry.level)
+            return hint ~= "" and (hint .. "\n" .. req) or req
+        end
+        return hint ~= "" and hint or (entry.sub or "")
+    end
     if entry.offSpec then
         if entry.level and entry.level > 0 and entry.level > Book.PlayerLevel() then
             return tr["Available at level %d"]:format(entry.level)
@@ -409,7 +417,37 @@ function Book.PaintCard(card, entry)
     card.icon:SetAlpha(alpha)
     card.name:SetAlpha(alpha)
     card.sub:SetAlpha(alpha)
-    local width = Book.CardTextWidth()
+    local isCore = entry.coreAbility == true
+    local width
+    if isCore then
+        local wideCardW = GRID.viewW - 24
+        card:SetSize(wideCardW, 72)
+        card.well:ClearAllPoints()
+        card.well:SetPoint("TOPLEFT", card, "TOPLEFT", 0, -4)
+        card.name:ClearAllPoints()
+        card.name:SetPoint("TOPLEFT", card.well, "TOPRIGHT", 12, 2)
+        card.sub:ClearAllPoints()
+        card.sub:SetPoint("TOPLEFT", card.name, "BOTTOMLEFT", 0, -3)
+        card.plate:ClearAllPoints()
+        card.plate:SetPoint("TOPLEFT", card, "TOPLEFT", -8, 4)
+        card.plate:SetPoint("BOTTOMRIGHT", card, "BOTTOMRIGHT", 4, -4)
+        width = wideCardW - TEXT_LEFT - TEXT_RIGHT
+        card.sub:SetJustifyV("TOP")
+        card.sub:SetHeight(subLine * 3 + 6)
+    else
+        card:SetSize(GRID.cardW, GRID.cardH)
+        card.well:ClearAllPoints()
+        card.well:SetPoint("LEFT", card, "LEFT", 0, 0)
+        card.name:ClearAllPoints()
+        card.name:SetPoint("TOPLEFT", card.well, "TOPRIGHT", 10, -1)
+        card.sub:ClearAllPoints()
+        card.sub:SetPoint("TOPLEFT", card.name, "BOTTOMLEFT", 0, -2)
+        card.plate:ClearAllPoints()
+        card.plate:SetAtlasTexture("spellbook-item-backplate", true)
+        card.plate:SetPoint("CENTER", card, "CENTER", 5, -5)
+        width = Book.CardTextWidth()
+        card.sub:SetHeight(subLine + 1)
+    end
     card.name:SetWidth(width)
     card.sub:SetWidth(width)
     card.name:SetHeight(0)
@@ -578,6 +616,10 @@ function Book.CardEnter(card)
         tip:SetHyperlink("spell:" .. shown.spellID)
     else
         tip:SetText(shown.name)
+    end
+    if shown.coreHint and shown.coreHint ~= "" then
+        tip:AddLine(" ")
+        tip:AddLine(shown.coreHint, 1, 0.82, 0, true)
     end
     if shown.trainer then
         tip:AddLine(tr["Available from your class trainer"], 0.1, 1, 0.1)

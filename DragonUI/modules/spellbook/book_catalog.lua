@@ -583,20 +583,128 @@ local function petSections(filters)
     return { { title = UnitName("pet"), entries = abilities } }
 end
 
+local coreHintCache = {}
+
+local function getCoreHintsForSpec(specIndex, specID, count)
+    local cached = coreHintCache[specID]
+    if cached then return cached end
+    local hints = {}
+    local specTexts = _G.SPEC_CORE_ABILITY_TEXT and _G.SPEC_CORE_ABILITY_TEXT[specID]
+    if type(specTexts) == "table" then
+        for i = 1, count do
+            if type(specTexts[i]) == "string" and specTexts[i] ~= "" then
+                hints[i] = specTexts[i]
+            end
+        end
+    end
+    -- On MoP 5.4.8, Blizzard keeps the localized "Use when..." strings inside SpellBookFrame.lua;
+    -- asking the hidden SpellBookCoreAbilitiesFrame to update populates InfoText for any class/locale.
+    if not next(hints) and _G.SpellBookCoreAbilitiesFrame and _G.SpellBook_UpdateCoreAbilitiesTab then
+        local frame = _G.SpellBookCoreAbilitiesFrame
+        local prevSpec = frame.selectedSpec
+        frame.selectedSpec = specIndex
+        pcall(_G.SpellBook_UpdateCoreAbilitiesTab)
+        local abilities = frame.Abilities
+        if type(abilities) == "table" then
+            for i = 1, count do
+                local btn = abilities[i]
+                local txt = btn and btn.InfoText and btn.InfoText:GetText()
+                if type(txt) == "string" and txt ~= "" then
+                    hints[i] = txt
+                end
+            end
+        end
+        frame.selectedSpec = prevSpec
+    end
+    if next(hints) then coreHintCache[specID] = hints end
+    return hints
+end
+
+local function coreAbilitiesSections(filters)
+    if not isMoP or not _G.SPEC_CORE_ABILITY_DISPLAY or not GetNumSpecializations or not GetSpecializationInfo then
+        return {}
+    end
+    local numSpecs = GetNumSpecializations() or 0
+    if numSpecs <= 0 then return {} end
+
+    local activeSpec = GetSpecialization and GetSpecialization() or nil
+    local order = {}
+    if activeSpec and activeSpec >= 1 and activeSpec <= numSpecs then
+        order[#order + 1] = activeSpec
+    end
+    for i = 1, numSpecs do
+        if i ~= activeSpec then
+            order[#order + 1] = i
+        end
+    end
+
+    local sections = {}
+    for _, specIndex in ipairs(order) do
+        local specID, specName = GetSpecializationInfo(specIndex)
+        local spellList = specID and _G.SPEC_CORE_ABILITY_DISPLAY[specID]
+        if spellList and #spellList > 0 then
+            local isActive = (specIndex == activeSpec)
+            local hints = getCoreHintsForSpec(specIndex, specID, #spellList)
+            local entries = {}
+            for i, spellID in ipairs(spellList) do
+                local name, rank, icon = GetSpellInfo(spellID)
+                if name and icon and Book.NameMatches(name, filters.query) then
+                    local slot = FindSpellBookSlotBySpellID and FindSpellBookSlotBySpellID(spellID) or nil
+                    local skillType = slot and GetSpellBookItemInfo and GetSpellBookItemInfo(slot, "spell") or nil
+                    local isKnown = isActive and slot ~= nil and skillType ~= "FUTURESPELL"
+                    local passive = ((slot and IsPassiveSpell(slot, "spell")) or IsPassiveSpell(spellID)) and true or false
+                    local reqLevel = (GetSpellLevelLearned and GetSpellLevelLearned(spellID))
+                        or (slot and GetSpellAvailableLevel and GetSpellAvailableLevel(slot, "spell")) or 0
+                    local hint = hints[i] or ""
+                    local subText = hint ~= "" and hint or (rank or "")
+                    local entry = {
+                        book = "spell",
+                        index = isKnown and slot or nil,
+                        name = name,
+                        sub = subText,
+                        icon = icon,
+                        passive = passive,
+                        spellID = spellID,
+                        coreAbility = true,
+                        coreHint = hint,
+                        level = reqLevel,
+                        grey = not isKnown,
+                        key = "core:" .. specID .. ":" .. spellID,
+                    }
+                    if isKnown and not passive then
+                        entry.cast = spellID
+                    end
+                    entries[#entries + 1] = entry
+                end
+            end
+            if #entries > 0 then
+                sections[#sections + 1] = { title = specName, entries = entries, wide = true, newPage = true }
+            end
+        end
+    end
+    return sections
+end
+
 function Book.CategoryExists(cat)
     if cat == Book.PET then return Book.PetBook() ~= nil end
+    if cat == Book.CORE then
+        return isMoP and _G.CORE_ABILITIES ~= nil and _G.SPEC_CORE_ABILITY_DISPLAY ~= nil
+            and GetNumSpecializations ~= nil and (GetNumSpecializations() or 0) > 0
+    end
     return true
 end
 
 function Book.BuildSections(cat, filters)
     if cat == Book.CLASS then return Book.ClassSections(filters) end
     if cat == Book.GENERAL then return generalSections(filters) end
+    if cat == Book.CORE then return coreAbilitiesSections(filters) end
     return petSections(filters)
 end
 
 function Book.CategoryLabel(cat)
     if cat == Book.CLASS then return (UnitClass("player")) end
     if cat == Book.GENERAL then return (GetSpellTabInfo(1)) end
+    if cat == Book.CORE then return _G.CORE_ABILITIES or "Core Abilities" end
     local _, token = Book.PetBook()
     return _G["PET_TYPE_" .. (token or "PET")]
 end
