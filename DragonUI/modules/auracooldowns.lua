@@ -305,7 +305,7 @@ local function UpdateCooldownText(cooldown)
     end
 
     local button = cooldown.GetParent and cooldown:GetParent()
-    if not button then
+    if not button or not button:IsShown() then
         HideCooldownText(cooldown)
         return
     end
@@ -415,13 +415,13 @@ local function GetUnitTokenForFrame(frameName)
 end
 
 local function GetAuraTiming(unitToken, index, isDebuff)
-    if not unitToken then
+    if not unitToken or not index or index <= 0 then
         return 0, 0
     end
 
     local duration, expirationTime
     if isDebuff then
-        duration, expirationTime = select(6, UnitDebuff(unitToken, index, "INCLUDE_NAME_PLATE_ONLY"))
+        duration, expirationTime = select(6, UnitDebuff(unitToken, index))
     else
         duration, expirationTime = select(6, UnitBuff(unitToken, index))
     end
@@ -444,13 +444,27 @@ local function ScanAuraCooldownsForFrame(frameName)
     local unitToken = GetUnitTokenForFrame(frameName)
 
     for i = 1, MAX_AURA_BUFFS do
-        local start, duration = GetAuraTiming(unitToken, i, false)
-        TrackCooldown(_G[frameName .. "Buff" .. i .. "Cooldown"], start, duration)
+        local button = _G[frameName .. "Buff" .. i]
+        local cooldown = _G[frameName .. "Buff" .. i .. "Cooldown"]
+        if button and button:IsShown() then
+            local auraIndex = (button.GetID and button:GetID()) or i
+            local start, duration = GetAuraTiming(unitToken, auraIndex, false)
+            TrackCooldown(cooldown, start, duration)
+        elseif cooldown then
+            TrackCooldown(cooldown, 0, 0)
+        end
     end
 
     for i = 1, MAX_AURA_DEBUFFS do
-        local start, duration = GetAuraTiming(unitToken, i, true)
-        TrackCooldown(_G[frameName .. "Debuff" .. i .. "Cooldown"], start, duration)
+        local button = _G[frameName .. "Debuff" .. i]
+        local cooldown = _G[frameName .. "Debuff" .. i .. "Cooldown"]
+        if button and button:IsShown() then
+            local auraIndex = (button.GetID and button:GetID()) or i
+            local start, duration = GetAuraTiming(unitToken, auraIndex, true)
+            TrackCooldown(cooldown, start, duration)
+        elseif cooldown then
+            TrackCooldown(cooldown, 0, 0)
+        end
     end
 end
 
