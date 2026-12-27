@@ -12,14 +12,29 @@ if addon.RegisterModule then
         { lifecyclePrefix = "InspectFrame", loadOnce = true })
 end
 
--- Where Blizzard's 384x512 art shows: from here the retail ring circles Blizzard's own portrait.
-local LEFT, TOP, RIGHT, BOTTOM = 11, -12, -32, 76
+local IS_MOP = (select(4, GetBuildInfo()) or 0) >= 50000
+
+-- WotLK InspectFrame is 384x512 with transparent margins; MoP 5.4.8 uses ButtonFrameTemplate (338x424, no margins).
+local LEFT, TOP, RIGHT, BOTTOM
+if IS_MOP then
+    LEFT, TOP, RIGHT, BOTTOM = 0, 0, 0, 0
+else
+    LEFT, TOP, RIGHT, BOTTOM = 11, -12, -32, 76
+end
 
 -- Blizzard's frame art in each subframe: unnamed textures in one layer, which no Blizzard code reaches.
 local STOCK_ART = {
     InspectPaperDollFrame = "BACKGROUND",
     InspectPVPFrame = "BACKGROUND",
     InspectTalentFrame = "BORDER",
+}
+
+-- MoP 5.4.8 ButtonFrameTemplate outer chrome textures on InspectFrame itself.
+local MOP_STOCK_REGIONS = {
+    "InspectFrameBg", "InspectFrameTitleBg", "InspectFrameTopTileStreaks", "InspectFramePortraitFrame",
+    "InspectFrameTopBorder", "InspectFrameBottomBorder", "InspectFrameLeftBorder", "InspectFrameRightBorder",
+    "InspectFrameTopLeftCorner", "InspectFrameTopRightCorner", "InspectFrameBotLeftCorner", "InspectFrameBotRightCorner",
+    "InspectFrameBtnCornerLeft", "InspectFrameBtnCornerRight", "InspectFrameButtonBottomBorder",
 }
 
 local SLOT_GROUPS = {
@@ -31,20 +46,29 @@ local SLOT_GROUPS = {
 }
 local WEAPON_CAPS = {
     { "InspectMainHandSlot", "gapLeft", "TOPRIGHT", "TOPLEFT" },
-    { "InspectRangedSlot", "gapRight", "TOPLEFT", "TOPRIGHT" },
+    { IS_MOP and "InspectSecondaryHandSlot" or "InspectRangedSlot", "gapRight", "TOPLEFT", "TOPRIGHT" },
 }
 
 -- Same lift as the character panel's: the weapon row now covers the model's foot.
 local ITEM_LEVEL_LIFT = 24
 
 -- InspectModelFrame's anchor in Blizzard's XML.
-local MODEL_X, MODEL_Y = 65, -78
+local MODEL_X, MODEL_Y = IS_MOP and 52 or 65, IS_MOP and -66 or -78
 
-local NUM_TABS = 3
+local NUM_TABS = IS_MOP and 4 or 3
 
 local chrome, stage, raceArt, raceShade
 
 local function hideStockArt()
+    if IS_MOP then
+        for _, name in ipairs(MOP_STOCK_REGIONS) do
+            local region = _G[name]
+            if region then
+                region:Hide()
+                if region.SetAlpha then region:SetAlpha(0) end
+            end
+        end
+    end
     for frameName, layer in pairs(STOCK_ART) do
         local frame = _G[frameName]
         if frame then
