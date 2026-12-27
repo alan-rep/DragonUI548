@@ -324,6 +324,10 @@ local function SetBuffsCollapsed(collapsed)
             end
         end
     end
+
+    if BuffFrameModule._FixDebuffPositions then
+        BuffFrameModule._FixDebuffPositions()
+    end
 end
 
 -- Create the collapse/expand toggle button
@@ -881,14 +885,29 @@ function BuffFrameModule:Enable()
     -- detaches it immediately; Reset re-anchors it to the default offset.
     -- ========================================================================
     do
-        dragonUIDebuffFrame = addon.CreateUIFrame(BuffFrame:GetWidth(), BuffFrame:GetHeight(), "Debuffs")
+        local debuffFrameW = math.max(BuffFrame:GetWidth() or 0, 50)
+        local debuffFrameH = math.max(BuffFrame:GetHeight() or 0, 50)
+        dragonUIDebuffFrame = addon.CreateUIFrame(debuffFrameW, debuffFrameH, "Debuffs")
 
         addon:RegisterEditableFrame({
             name = "Debuffs",
             frame = dragonUIDebuffFrame,
             blizzardFrame = _G["DebuffButton1"],
             configPath = {"widgets", "debuffs"},
+            onShow = function()
+                if dragonUIDebuffFrame then
+                    dragonUIDebuffFrame:Show()
+                end
+                if FixDebuffPositions then FixDebuffPositions() end
+            end,
             onHide = function()
+                if not IsDebuffFrameDetached() and addon.db and addon.db.profile
+                   and addon.db.profile.widgets and addon.db.profile.widgets.debuffs then
+                    local w = addon.db.profile.widgets.debuffs
+                    w.anchor = "TOPRIGHT"
+                    w.posX = -270
+                    w.posY = -75
+                end
                 if FixDebuffPositions then FixDebuffPositions() end
             end,
             onNudge = function()
@@ -1019,6 +1038,7 @@ function BuffFrameModule:Enable()
                 firstBuff = ConsolidatedBuffs
                 lastRowStart = ConsolidatedBuffs
             elseif not weaponEnchantsAreSeparated
+                and GetEnchantSlack() > 0
                 and TemporaryEnchantFrame and TemporaryEnchantFrame:IsShown() then
                 firstBuff = TemporaryEnchantFrame
                 lastRowStart = TemporaryEnchantFrame
@@ -1140,6 +1160,7 @@ function BuffFrameModule:Enable()
         end
     end
     BuffFrameModule._FixDebuffPositions = FixDebuffPositions
+    FixDebuffPositions()
 
     local function AnchorFirstBuff(button, slack)
         if weaponEnchantsAreSeparated and ConsolidatedBuffs then
@@ -1417,6 +1438,8 @@ function BuffFrameModule:Enable()
                    and addon.db.profile.buffs.buffs_hidden then
                     SetBuffsCollapsed(true)
                 end
+
+                FixDebuffPositions()
                 
                 -- Reposition the GM ticket frame so it doesn't overlap the minimap
                 if TicketStatusFrame then
@@ -1426,8 +1449,10 @@ function BuffFrameModule:Enable()
             elseif event == "UNIT_AURA" then
                 if unit == 'vehicle' then
                     ShowToggleButtonIf(GetUnitBuffCount("vehicle", 16) > 0)
+                    FixDebuffPositions()
                 elseif unit == 'player' then
                     ShowToggleButtonIf(GetUnitBuffCount("player", 16) > 0)
+                    FixDebuffPositions()
                 end
             elseif event == "UNIT_ENTERED_VEHICLE" then
                 if unit == 'player' then
@@ -1506,5 +1531,8 @@ end)
 function addon:RefreshBuffFrame()
     if BuffFrameModule and addon.db.profile.buffs.enabled then
         BuffFrameModule:UpdatePosition()
+        if BuffFrameModule._FixDebuffPositions then
+            BuffFrameModule._FixDebuffPositions()
+        end
     end
 end
