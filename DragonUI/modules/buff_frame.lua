@@ -830,7 +830,9 @@ function BuffFrameModule:Enable()
     if not addon.db.profile.buffs.enabled then return end
     
     -- Create auxiliary frame for editor mode
-    dragonUIBuffFrame = addon.CreateUIFrame(BuffFrame:GetWidth(), BuffFrame:GetHeight(), "Buff")
+    local buffFrameW = math.max(BuffFrame:GetWidth() or 0, 50)
+    local buffFrameH = math.max(BuffFrame:GetHeight() or 0, 50)
+    dragonUIBuffFrame = addon.CreateUIFrame(buffFrameW, buffFrameH, "Buff")
     
     -- Register with editor system
     addon:RegisterEditableFrame({
