@@ -447,9 +447,6 @@ local MENU, fillMenu = {}, nil
 
 local BASE = {
     { text = tr["Spellbook settings"], isTitle = true },
-    checkItem(tr["Show All Ranks"], allRanksOn, function()
-        if GetCVar("ShowAllSpellRanks") ~= nil then pcall(SetCVar, "ShowAllSpellRanks", allRanksOn() and "0" or "1") end
-    end),
     checkItem(tr["Hide Passives"], function() return Book.Config().hidePassives end, function(profile)
         profile.hidePassives = not profile.hidePassives
     end),
@@ -458,7 +455,13 @@ local BASE = {
     end),
     checkItem(tr["Highlight spells missing from action bars"], function() return Book.Config().highlightUnbound end,
         function(profile) profile.highlightUnbound = not profile.highlightUnbound end),
-    {
+}
+
+if not IS_MOP then
+    table.insert(BASE, 2, checkItem(tr["Show All Ranks"], allRanksOn, function()
+        if GetCVar("ShowAllSpellRanks") ~= nil then pcall(SetCVar, "ShowAllSpellRanks", allRanksOn() and "0" or "1") end
+    end))
+    BASE[#BASE + 1] = {
         text = tr["Show Lower Rank Selector"],
         keepShown = true,
         checked = function() return Book.Config().rankSelectorShown ~= false end,
@@ -469,8 +472,8 @@ local BASE = {
             fillMenu()
             addon.RefreshSpellbookRankSelector()
         end,
-    },
-}
+    }
+end
 
 local STYLE_CHOICES = {
     styleItem(tr["Menu under the icon"], "dropdown"),
@@ -485,7 +488,7 @@ fillMenu = function()
     for _, entry in ipairs(BASE) do
         MENU[#MENU + 1] = entry
     end
-    if Book.Config().rankSelectorShown == false then return end
+    if IS_MOP or Book.Config().rankSelectorShown == false then return end
     for _, entry in ipairs(STYLE_CHOICES) do
         MENU[#MENU + 1] = entry
     end
