@@ -170,10 +170,14 @@ local function ApplyNoopChangesImpl()
         end
     end
 
-    if not PlayerTalentFrame then
-        hooksecurefunc("TalentFrame_LoadUI", MuteTalentSpecSwap)
+    -- Only mute Blizzard's talent frame spec-swap on pre-MoP clients where DragonUI replaces it.
+    -- On MoP 5.4.8, touching PlayerTalentFrame taints the native Talent/Glyph UI and causes ADDON_ACTION_BLOCKED.
+    if (select(4, GetBuildInfo()) or 0) < 50000 then
+        if not PlayerTalentFrame then
+            hooksecurefunc("TalentFrame_LoadUI", MuteTalentSpecSwap)
+        end
+        MuteTalentSpecSwap()
     end
-    MuteTalentSpecSwap()
     
     NoopModule.applied = true
     NoopModule.pendingApply = false
