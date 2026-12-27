@@ -184,6 +184,7 @@ function Book.WindowShown()
         if next(Book.dirty) then
             Book.Rebuild()
         else
+            Book.LayoutTabs()
             Book.ScanActionBars()
             Book.Sync(false)
         end
