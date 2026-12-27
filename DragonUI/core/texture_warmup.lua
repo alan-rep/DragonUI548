@@ -65,7 +65,8 @@ addon:RegisterTextureWarmup(function()
         end
     end
     local class = select(2, UnitClass("player"))
-    if class and (addon:IsModuleEnabled("spellbook") or addon:IsModuleEnabled("talents")) then
+    if class and (not addon.UF or not addon.UF.ALTERNATIVE_CLASS_ICONS or addon.UF.ALTERNATIVE_CLASS_ICONS[class])
+        and (addon:IsModuleEnabled("spellbook") or addon:IsModuleEnabled("talents")) then
         add("ClassIcons\\" .. class)
     end
     -- The talent window paints the class's art for whichever tree is open: every tree of this class.

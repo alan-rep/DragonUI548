@@ -330,6 +330,12 @@ function UF.UseAlternativeClassIcons(unitKey)
     return config and config.classPortrait and config.alternativeClassIcons or false
 end
 
+-- Bundled HD class icons shipped under Textures\ClassIcons\ (WotLK 10 classes; MoP Monk falls back to UI-Classes-Circles).
+UF.ALTERNATIVE_CLASS_ICONS = {
+    DEATHKNIGHT = true, DRUID = true, HUNTER = true, MAGE = true, PALADIN = true,
+    PRIEST = true, ROGUE = true, SHAMAN = true, WARLOCK = true, WARRIOR = true,
+}
+
 function UF.ApplyClassPortraitIcon(icon, classFileName, useAlternative)
     if not icon or not classFileName then
         return false
@@ -342,13 +348,14 @@ function UF.ApplyClassPortraitIcon(icon, classFileName, useAlternative)
         return inset
     end
 
-    if useAlternative then
-        icon:SetTexture(
+    if useAlternative and UF.ALTERNATIVE_CLASS_ICONS[classFileName] then
+        if icon:SetTexture(
             UF.TEXTURES.CLASS_ICON_ALTERNATIVE_PREFIX
             .. classFileName
-            .. UF.TEXTURES.CLASS_ICON_ALTERNATIVE_SUFFIX)
-        icon:SetTexCoord(0, 1, 0, 1)
-        return true
+            .. UF.TEXTURES.CLASS_ICON_ALTERNATIVE_SUFFIX) then
+            icon:SetTexCoord(0, 1, 0, 1)
+            return true
+        end
     end
 
     local coords = CLASS_ICON_TCOORDS and CLASS_ICON_TCOORDS[classFileName]
