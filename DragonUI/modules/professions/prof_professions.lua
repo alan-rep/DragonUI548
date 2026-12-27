@@ -6,28 +6,33 @@ local P = addon.Professions
 local Prof = {}
 P.Professions = Prof
 
+local IS_MOP = (select(4, GetBuildInfo()) or 0) >= 50000
+
 -- Spell ids checked against the 3.3.5a Spell.dbc and AzerothCore spell_ranks (docs/ports/professions/port.yaml).
+-- skillLine ids match MoP 5.4.8 GetProfessionInfo() for locale-independent matching.
 Prof.CATALOG = {
-    { key = "Alchemy", kind = "primary", ranks = { 2259, 3101, 3464, 11611, 28596, 51304 }, crafts = true },
-    { key = "Blacksmithing", kind = "primary", ranks = { 2018, 3100, 3538, 9785, 29844, 51300 }, crafts = true },
-    { key = "Enchanting", kind = "primary", ranks = { 7411, 7412, 7413, 13920, 28029, 51313 }, crafts = true, extra = { 13262 } },
-    { key = "Engineering", kind = "primary", ranks = { 4036, 4037, 4038, 12656, 30350, 51306 }, crafts = true },
-    { key = "Inscription", kind = "primary", ranks = { 45357, 45358, 45359, 45360, 45361, 45363 }, crafts = true, extra = { 51005 } },
-    { key = "Jewelcrafting", kind = "primary", ranks = { 25229, 25230, 28894, 28895, 28897, 51311 }, crafts = true, extra = { 31252 } },
-    { key = "Leatherworking", kind = "primary", ranks = { 2108, 3104, 3811, 10662, 32549, 51302 }, crafts = true },
-    { key = "Tailoring", kind = "primary", ranks = { 3908, 3909, 3910, 12180, 26790, 51309 }, crafts = true },
-    { key = "Mining", kind = "primary", ranks = { 2575, 2576, 3564, 10248, 29354, 50310 }, craftSpell = 2656, extra = { 2580 } },
-    { key = "Herbalism", kind = "primary", ranks = { 2366, 2368, 3570, 11993, 28695, 50300 }, extra = { 2383 } },
-    { key = "Skinning", kind = "primary", ranks = { 8613, 8617, 8618, 10768, 32678, 50305 } },
-    { key = "Cooking", kind = "secondary", ranks = { 2550, 3102, 3413, 18260, 33359, 51296 }, crafts = true, extra = { 818 } },
-    { key = "FirstAid", kind = "secondary", ranks = { 3273, 3274, 7924, 10846, 27028, 45542 }, crafts = true },
-    { key = "Fishing", kind = "secondary", ranks = { 7620, 7731, 7732, 18248, 33095, 51294 }, castsRank = true },
+    { key = "Alchemy", kind = "primary", skillLine = 171, ranks = { 2259, 3101, 3464, 11611, 28596, 51304, 80731, 105206 }, crafts = true },
+    { key = "Blacksmithing", kind = "primary", skillLine = 164, ranks = { 2018, 3100, 3538, 9785, 29844, 51300, 76666, 110396 }, crafts = true },
+    { key = "Enchanting", kind = "primary", skillLine = 333, ranks = { 7411, 7412, 7413, 13920, 28029, 51313, 74258, 110400 }, crafts = true, extra = { 13262 } },
+    { key = "Engineering", kind = "primary", skillLine = 202, ranks = { 4036, 4037, 4038, 12656, 30350, 51306, 82774, 110403 }, crafts = true },
+    { key = "Inscription", kind = "primary", skillLine = 773, ranks = { 45357, 45358, 45359, 45360, 45361, 45363, 86008, 110417 }, crafts = true, extra = { 51005 } },
+    { key = "Jewelcrafting", kind = "primary", skillLine = 755, ranks = { 25229, 25230, 28894, 28895, 28897, 51311, 73318, 110420 }, crafts = true, extra = { 31252 } },
+    { key = "Leatherworking", kind = "primary", skillLine = 165, ranks = { 2108, 3104, 3811, 10662, 32549, 51302, 81199, 110423 }, crafts = true },
+    { key = "Tailoring", kind = "primary", skillLine = 197, ranks = { 3908, 3909, 3910, 12180, 26790, 51309, 75156, 110426 }, crafts = true },
+    { key = "Mining", kind = "primary", skillLine = 186, ranks = { 2575, 2576, 3564, 10248, 29354, 50310, 74517, 102161 }, craftSpell = 2656, extra = { 2580 } },
+    { key = "Herbalism", kind = "primary", skillLine = 182, ranks = { 2366, 2368, 3570, 11993, 28695, 50300, 74519, 110413 }, extra = { 2383 } },
+    { key = "Skinning", kind = "primary", skillLine = 393, ranks = { 8613, 8617, 8618, 10768, 32678, 50305, 74522, 102216 } },
+    { key = "Archaeology", kind = "secondary", skillLine = 794, ranks = { 78670, 88961, 89718, 89719, 89720, 89721, 89722, 110393 }, castsRank = true, extra = { 80451 } },
+    { key = "Cooking", kind = "secondary", skillLine = 185, ranks = { 2550, 3102, 3413, 18260, 33359, 51296, 88053, 104381 }, crafts = true, extra = { 818 } },
+    { key = "FirstAid", kind = "secondary", skillLine = 129, ranks = { 3273, 3274, 7924, 10846, 27028, 45542, 74559, 110406 }, crafts = true },
+    { key = "Fishing", kind = "secondary", skillLine = 356, ranks = { 7620, 7731, 7732, 18248, 33095, 51294, 88868, 110410 }, castsRank = true },
     { key = "Runeforging", kind = "class", ranks = { 53428 }, crafts = true },
     { key = "Poisons", kind = "class", ranks = { 2842 }, crafts = true },
 }
 
-local byId = {}
+local byId, bySkillLine = {}, {}
 for _, entry in ipairs(Prof.CATALOG) do
+    if entry.skillLine then bySkillLine[entry.skillLine] = entry end
     for _, id in ipairs(entry.ranks) do byId[id] = { entry = entry, role = "rank" } end
     if entry.craftSpell then byId[entry.craftSpell] = { entry = entry, role = "craft" } end
     for _, id in ipairs(entry.extra or {}) do byId[id] = { entry = entry, role = "extra" } end
@@ -44,6 +49,19 @@ function Prof.EntryForLine(line)
             if GetSpellInfo(entry.ranks[1]) == line then
                 byLine[line] = entry
                 break
+            end
+        end
+        if not byLine[line] and GetProfessions and GetProfessionInfo then
+            local indices = { GetProfessions() }
+            for i = 1, 6 do
+                local idx = indices[i]
+                if idx then
+                    local name, _, _, _, _, _, skillLine = GetProfessionInfo(idx)
+                    if name == line and skillLine and bySkillLine[skillLine] then
+                        byLine[line] = bySkillLine[skillLine]
+                        break
+                    end
+                end
             end
         end
     end
@@ -70,6 +88,22 @@ end
 
 -- The spellbook slot of a spell by name, its highest rank last; PickupSpell in 3.3.5a takes a slot, not a name.
 function Prof.SpellSlot(name)
+    if not name then return nil end
+    -- On MoP 5.4.8, profession spells live in BOOKTYPE_PROFESSION.
+    if IS_MOP and GetProfessions and GetProfessionInfo and BOOKTYPE_PROFESSION then
+        local indices = { GetProfessions() }
+        for k = 1, 6 do
+            local idx = indices[k]
+            if idx then
+                local _, _, _, _, numAbilities, spelloffset = GetProfessionInfo(idx)
+                for j = 1, numAbilities or 0 do
+                    local slot = (spelloffset or 0) + j
+                    local found = GetSpellBookItemName(slot, BOOKTYPE_PROFESSION)
+                    if found == name then return slot, BOOKTYPE_PROFESSION end
+                end
+            end
+        end
+    end
     local slot
     local i = 1
     while true do
@@ -78,13 +112,13 @@ function Prof.SpellSlot(name)
         if found == name then slot = i end
         i = i + 1
     end
-    return slot
+    return slot, BOOKTYPE_SPELL
 end
 
 -- Puts a spell on the cursor the way SpellButton_OnDrag does, so it can go on an action bar.
 function Prof.PickupSpell(name)
-    local slot = name and Prof.SpellSlot(name)
-    if slot then (PickupSpellBookItem or PickupSpell)(slot, BOOKTYPE_SPELL) end
+    local slot, bookType = Prof.SpellSlot(name)
+    if slot then (PickupSpellBookItem or PickupSpell)(slot, bookType or BOOKTYPE_SPELL) end
 end
 
 -- Expanding a collapsed skill header shows its lines; it is folded back right after reading.
@@ -115,8 +149,102 @@ local function skillLines()
     return lines
 end
 
+-- MoP 5.4.8 discovery via GetProfessions() / GetProfessionInfo() (GetNumSkillLines was removed in Cataclysm).
+local function discoverMoP()
+    local prof1, prof2, archaeology, fishing, cooking, firstAid = GetProfessions()
+    local slots = { prof1, prof2, archaeology, fishing, cooking, firstAid }
+    local list, known = {}, {}
+
+    for i = 1, 6 do
+        local idx = slots[i]
+        if idx then
+            local name, icon, skillLevel, maxSkillLevel, numAbilities, spelloffset, skillLine, skillModifier = GetProfessionInfo(idx)
+            local e = skillLine and bySkillLine[skillLine]
+            if not e and name then e = Prof.EntryForLine(name) end
+            if e then
+                local p = {
+                    key = e.key,
+                    kind = e.kind,
+                    entry = e,
+                    skillName = name,
+                    icon = icon,
+                    rank = skillLevel or 0,
+                    maxRank = maxSkillLevel or 0,
+                    modifier = skillModifier or 0,
+                    skillLine = skillLine,
+                    profIndex = idx,
+                    spells = {},
+                }
+                local bookType = BOOKTYPE_PROFESSION or "professions"
+                for j = 1, numAbilities or 0 do
+                    local slot = (spelloffset or 0) + j
+                    local spellName = GetSpellBookItemName and GetSpellBookItemName(slot, bookType)
+                    local _, spellID = GetSpellBookItemInfo and GetSpellBookItemInfo(slot, bookType)
+                    if spellName and not (IsPassiveSpell and IsPassiveSpell(slot, bookType)) then
+                        local hit = spellID and byId[spellID]
+                        if (hit and hit.role == "craft") or (e.crafts and j == 1 and not p.craftSpell) then
+                            p.craftSpell = spellName
+                        elseif e.castsRank and j == 1 and not p.rankSpell then
+                            p.rankSpell = spellName
+                        else
+                            p.spells[#p.spells + 1] = spellName
+                        end
+                    end
+                end
+                -- Mining's Smelting is the first non-passive spell in BOOKTYPE_PROFESSION.
+                if not p.craftSpell and e.craftSpell then
+                    local craftName = GetSpellInfo(e.craftSpell)
+                    for k, s in ipairs(p.spells) do
+                        if s == craftName then
+                            p.craftSpell = s
+                            table.remove(p.spells, k)
+                            break
+                        end
+                    end
+                end
+                known[e.key] = p
+                list[#list + 1] = p
+            end
+        end
+    end
+
+    -- Class crafting spells (e.g. Death Knight Runeforging) still live in BOOKTYPE_SPELL.
+    local ids = spellBookIds()
+    for id, slot in pairs(ids) do
+        local hit = byId[id]
+        if hit and hit.entry.kind == "class" and not known[hit.entry.key] then
+            local e = hit.entry
+            local spellName = GetSpellInfo(id)
+            local p = {
+                key = e.key,
+                kind = e.kind,
+                entry = e,
+                skillName = spellName,
+                icon = GetSpellTexture(slot, BOOKTYPE_SPELL),
+                rank = 0,
+                maxRank = 0,
+                modifier = 0,
+                craftSpell = e.crafts and spellName or nil,
+                spells = {},
+            }
+            known[e.key] = p
+            list[#list + 1] = p
+        end
+    end
+
+    table.sort(list, function(a, b)
+        local order = { primary = 1, secondary = 2, class = 3 }
+        if order[a.kind] ~= order[b.kind] then return order[a.kind] < order[b.kind] end
+        return a.key < b.key
+    end)
+    return list
+end
+
 -- Known professions with their spells and rank; Herbalism's spell is "Herb Gathering", so it is paired by elimination.
 function Prof.Discover()
+    if IS_MOP and GetProfessions and GetProfessionInfo then
+        return discoverMoP()
+    end
     local ids = spellBookIds()
     local known, list = {}, {}
     for id in pairs(ids) do

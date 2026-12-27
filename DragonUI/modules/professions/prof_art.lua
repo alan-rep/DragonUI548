@@ -173,5 +173,6 @@ function Art.Fill(key)
 end
 
 function Art.Small(key)
-    return "small-" .. key
+    local name = key and ("small-" .. key)
+    return (name and P.Atlas[name]) and name or "card-base"
 end
