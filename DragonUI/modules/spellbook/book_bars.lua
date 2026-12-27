@@ -5,6 +5,11 @@ local Book = addon.SpellbookModule
 
 local ipairs, pairs, next, tonumber, wipe = ipairs, pairs, next, tonumber, wipe
 local strlower = string.lower
+local IS_MOP = (select(4, GetBuildInfo()) or 0) >= 50000
+
+local function lower(s)
+    return Book.FoldCase and Book.FoldCase(s) or strlower(s)
+end
 
 local BUTTON_PREFIXES = { "ActionButton", "BonusActionButton", "MultiBarBottomLeftButton",
     "MultiBarBottomRightButton", "MultiBarRightButton", "MultiBarLeftButton" }
@@ -18,15 +23,15 @@ local refreshMarks
 -- Spells a slot holds: one key per rank, each mapped to the bare lower-case name ---------------
 
 local function exactKey(name, rank)
-    return strlower(name) .. "\0" .. strlower(rank or "")
+    return lower(name) .. "\0" .. lower(rank or "")
 end
 
 local function topKey(name)
-    return strlower(name) .. "\0" .. TOP
+    return lower(name) .. "\0" .. TOP
 end
 
 local function noteExact(into, name, rank)
-    into[exactKey(name, rank)] = strlower(name)
+    into[exactKey(name, rank)] = lower(name)
 end
 
 local function noteTyped(into, text)
@@ -36,7 +41,7 @@ local function noteTyped(into, text)
     if rank and rank ~= "" then
         noteExact(into, name, rank)
     else
-        into[topKey(name)] = strlower(name)
+        into[topKey(name)] = lower(name)
     end
 end
 
@@ -79,13 +84,42 @@ end
 local function actionSpells(action)
     local kind, index, _, spellID = GetActionInfo(action)
     if kind == "macro" then return macroSpells(index) end
+    if kind == "flyout" and index and GetFlyoutInfo and GetFlyoutSlotInfo then
+        local _, _, numSlots, isKnown = GetFlyoutInfo(index)
+        if isKnown and numSlots and numSlots > 0 then
+            local spells = {}
+            for slot = 1, numSlots do
+                local flyoutSpellID, overrideSpellID, known = GetFlyoutSlotInfo(index, slot)
+                if known then
+                    local id = overrideSpellID or flyoutSpellID
+                    local name, rank = id and GetSpellInfo(id)
+                    if name then noteExact(spells, name, rank) end
+                    if flyoutSpellID and flyoutSpellID ~= id then
+                        local baseName, baseRank = GetSpellInfo(flyoutSpellID)
+                        if baseName then noteExact(spells, baseName, baseRank) end
+                    end
+                end
+            end
+            return next(spells) and spells or nil
+        end
+        return nil
+    end
     if kind ~= "spell" then return nil end
-    local id, name, rank = tonumber(spellID), nil, nil
+    -- On MoP 5.4.8, GetActionInfo returns ("spell", spellID, subType) with no 4th argument.
+    local id = tonumber(spellID) or (IS_MOP and tonumber(index))
+    local name, rank = nil, nil
     if id then name, rank = GetSpellInfo(id) end
-    if not name then name, rank = (GetSpellBookItemName or GetSpellName)(index, "spell") end
+    if not name and not IS_MOP then name, rank = (GetSpellBookItemName or GetSpellName)(index, "spell") end
     if not name then return nil end
     local spells = {}
     noteExact(spells, name, rank)
+    if IS_MOP and id and FindSpellOverrideByID then
+        local overrideID = FindSpellOverrideByID(id)
+        if overrideID and overrideID ~= id then
+            local oName, oRank = GetSpellInfo(overrideID)
+            if oName then noteExact(spells, oName, oRank) end
+        end
+    end
     return spells
 end
 
@@ -134,7 +168,7 @@ end
 
 -- Any rank on a bar counts: the glow is about the spell, the pulse is about the rank.
 function Book.IsBound(name)
-    return Book.bound[strlower(name)] == true
+    return Book.bound[lower(name)] == true
 end
 
 -- Pulse on the buttons holding the hovered or dragged rank ----------------------------------------

@@ -71,7 +71,17 @@ local function buildChrome(root)
     local portrait = chrome:CreateTexture(nil, "ARTWORK")
     portrait:SetSize(57, 57)
     portrait:SetPoint("TOPLEFT", root, "TOPLEFT", -3, 6)
-    portrait:SetTexture(addon._dir .. "ClassIcons\\" .. select(2, UnitClass("player")))
+    local classFile = select(2, UnitClass("player"))
+    if not (addon.UF and addon.UF.ApplyClassPortraitIcon and addon.UF.ApplyClassPortraitIcon(portrait, classFile, true)) then
+        local coords = classFile and CLASS_ICON_TCOORDS and CLASS_ICON_TCOORDS[classFile]
+        if coords then
+            local inset = 0.012
+            portrait:SetTexture("Interface\\TargetingFrame\\UI-Classes-Circles")
+            portrait:SetTexCoord(coords[1] + inset, coords[2] - inset, coords[3] + inset, coords[4] - inset)
+        elseif classFile then
+            portrait:SetTexture(addon._dir .. "ClassIcons\\" .. classFile)
+        end
+    end
 
     local band = CreateFrame("Frame", nil, root)
     band:SetAllPoints(root)

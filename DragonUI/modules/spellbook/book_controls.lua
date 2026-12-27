@@ -16,11 +16,13 @@ local SEARCH_W, SEARCH_MIN = 220, 90
 local CORNER_SPEED = 32
 
 -- Left to right on screen; the category ids behind them (and the secure data) keep their numbers.
-local TAB_ORDER = { Book.GENERAL, Book.CLASS, Book.PET }
+local TAB_ORDER = { Book.GENERAL, Book.CLASS, Book.PET, Book.CORE }
 local TAB_BINDINGS = { [Book.CLASS] = "TOGGLESPELLBOOK", [Book.GENERAL] = "TOGGLESPELLBOOK",
     [Book.PET] = "TOGGLEPETBOOK" }
 
+local IS_MOP = (select(4, GetBuildInfo()) or 0) >= 50000
 local tabs, flagged = {}, {}
+local externalTabs = {}
 local drawn = {}
 local pager, pageText, emptyText, gear, modeButton
 local laying, menuHooked, gearRight
@@ -151,6 +153,22 @@ function Book.LayoutTabs()
         end
         if label then x = x + face:GetWidth() + 1 end
     end
+    for _, ext in ipairs(externalTabs) do
+        local show = ext.visible()
+        ext:SetShownCompat(show)
+        if show then
+            ext:SetText(ext.label)
+            if CP and CP.ReskinTab then
+                CP.ReskinTab(ext, true)
+            else
+                PanelTemplates_TabResize(ext, 0)
+            end
+            PanelTemplates_DeselectTab(ext)
+            ext:ClearAllPoints()
+            ext:SetPoint("BOTTOMLEFT", root, "TOPLEFT", x, y)
+            x = x + ext:GetWidth() + 1
+        end
+    end
     fitSearch(x)
     liftFlashes()
     laying = false
@@ -259,6 +277,51 @@ local function buildTabs(deck)
         shimmer:SetAllPoints(flash)
         tab.flash = flash
         tabs[cat] = tab
+    end
+
+    if IS_MOP then
+        local function openBlizzardTab(bookType, fallbackLabel)
+            if Book.RefuseInCombat() then return end
+            Book.CloseBook()
+            if ToggleSpellBook and bookType then
+                if SpellBookFrame and SpellBookFrame:IsShown() and SpellBookFrame.bookType == bookType then
+                    return
+                end
+                ToggleSpellBook(bookType)
+                if SpellBookFrame and SpellBookFrame:IsShown() and SpellBookFrame.bookType == bookType then
+                    return
+                end
+            end
+            if SpellBookFrame then
+                ShowUIPanel(SpellBookFrame)
+                for i = 1, 5 do
+                    local btn = _G["SpellBookFrameTabButton" .. i]
+                    if btn and btn:IsShown() and btn:GetText() == fallbackLabel then
+                        btn:Click()
+                        return
+                    end
+                end
+            end
+        end
+
+        local function addExternalTab(suffix, label, bookType, visibleFn)
+            local tab = CreateFrame("Button", TAB_PREFIX .. suffix, holder, "CharacterFrameTabButtonTemplate")
+            tab:Hide()
+            tab:SetFrameLevel(Book.Level("catcher"))
+            tab.label = label
+            tab.visible = visibleFn
+            tab._duiRelayout = Book.LayoutTabs
+            tab:SetScript("OnClick", function()
+                PlaySound("igCharacterInfoTab")
+                openBlizzardTab(bookType, label)
+            end)
+            externalTabs[#externalTabs + 1] = tab
+        end
+
+        -- Professions tab: shown in Spellbook when DragonUI's professions module is disabled.
+        addExternalTab("Professions", _G.TRADE_SKILLS or "Professions", _G.BOOKTYPE_PROFESSION or "professions", function()
+            return not addon:IsModuleEnabled("professions")
+        end)
     end
 end
 
@@ -384,9 +447,6 @@ local MENU, fillMenu = {}, nil
 
 local BASE = {
     { text = tr["Spellbook settings"], isTitle = true },
-    checkItem(tr["Show All Ranks"], allRanksOn, function()
-        if GetCVar("ShowAllSpellRanks") ~= nil then pcall(SetCVar, "ShowAllSpellRanks", allRanksOn() and "0" or "1") end
-    end),
     checkItem(tr["Hide Passives"], function() return Book.Config().hidePassives end, function(profile)
         profile.hidePassives = not profile.hidePassives
     end),
@@ -395,7 +455,13 @@ local BASE = {
     end),
     checkItem(tr["Highlight spells missing from action bars"], function() return Book.Config().highlightUnbound end,
         function(profile) profile.highlightUnbound = not profile.highlightUnbound end),
-    {
+}
+
+if not IS_MOP then
+    table.insert(BASE, 2, checkItem(tr["Show All Ranks"], allRanksOn, function()
+        if GetCVar("ShowAllSpellRanks") ~= nil then pcall(SetCVar, "ShowAllSpellRanks", allRanksOn() and "0" or "1") end
+    end))
+    BASE[#BASE + 1] = {
         text = tr["Show Lower Rank Selector"],
         keepShown = true,
         checked = function() return Book.Config().rankSelectorShown ~= false end,
@@ -406,8 +472,8 @@ local BASE = {
             fillMenu()
             addon.RefreshSpellbookRankSelector()
         end,
-    },
-}
+    }
+end
 
 local STYLE_CHOICES = {
     styleItem(tr["Menu under the icon"], "dropdown"),
@@ -422,7 +488,7 @@ fillMenu = function()
     for _, entry in ipairs(BASE) do
         MENU[#MENU + 1] = entry
     end
-    if Book.Config().rankSelectorShown == false then return end
+    if IS_MOP or Book.Config().rankSelectorShown == false then return end
     for _, entry in ipairs(STYLE_CHOICES) do
         MENU[#MENU + 1] = entry
     end

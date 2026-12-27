@@ -10,6 +10,7 @@ local Catchers = Prof.Catchers
 local Overview = { cards = {}, buttons = {}, primary = {}, primaries = {}, offset = 0 }
 P.Overview = Overview
 
+local IS_MOP = (select(4, GetBuildInfo()) or 0) >= 50000
 -- Side tabs hold catchers 1-14 and the tracker 40 up; a card per primary can need dozens here.
 local CATCHER_BASE = 200
 -- Primary cards overlap by 5; while they scroll they give up GUTTER on the right to the scroll bar.
@@ -17,10 +18,12 @@ local CARD_W, CARD_H, BANNER_W = 664, 142, 332
 local STRIDE, GUTTER = 137, 16
 -- Clip at the cards' top border line: clear of the window portrait, and the card above stays hidden.
 local CLIP_TOP = 6
--- Forever's order: SecondaryProfession1..3 = cooking, fishing, first aid.
-local SECONDARY = { "Cooking", "Fishing", "FirstAid" }
+-- MoP 5.4.8 adds Archaeology (4 secondary cards across 664px); WotLK keeps 3.
+local SECONDARY = IS_MOP and { "Archaeology", "Cooking", "Fishing", "FirstAid" } or { "Cooking", "Fishing", "FirstAid" }
+local SEC_CARD_W = IS_MOP and 169 or 225
+local SEC_OVERLAP = IS_MOP and -4 or -6
 -- The book's ProfessionsRankBarTemplate overrides: an 18-high frame with its 23-high art hanging from the top.
-local BAR_W, SMALL_BAR_W = 441, 190
+local BAR_W, SMALL_BAR_W = 441, IS_MOP and 148 or 190
 -- FILL_H is one short of the template's: with no mask, the art's soft last row would show below the frame.
 local FRAME_H, ART_H, FILL_H = 18, 23, 17
 -- overrideMaskRightOffset per width: the mask stops this short of bar width x progress.
@@ -30,8 +33,9 @@ local MASK_OFFSET = { [BAR_W] = -7, [SMALL_BAR_W] = -7 }
 -- GameFontHighlightSmall2 (11 pt) does not exist in 3.3.5a.
 local missingFont = addon.ForeverUI.MakeFont("DragonUI_ProfessionsMissingFont", GameFontHighlightSmall, 11)
 
--- PROFESSIONS_*_MISSING in Forever.
+-- PROFESSIONS_*_MISSING in Forever (Archaeology uses Blizzard's localized MoP global).
 local MISSING = {
+    Archaeology = _G.PROFESSIONS_ARCHAEOLOGY_MISSING or "Visit a trainer to learn archaeology. Archaeology lets you uncover priceless artifacts and learn ancient history of the world.",
     Cooking = L["Visit a trainer to learn cooking. Cooking lets you learn recipes to create food that heals you out of combat and grants you temporary buffs."],
     Fishing = L["Visit a trainer to learn fishing. Fishing lets you catch fish and other strange things from water. Fish can be cooked into delicious meals with the Cooking skill."],
     FirstAid = L["Visit a trainer to learn first aid. First aid lets you turn cloth into bandages for healing yourself and others."],
@@ -165,7 +169,7 @@ local function unlearnClick(self)
     local card = self:GetParent()
     local p = card.prof
     if not p or not p.skillName then return end
-    local index = Prof.SkillIndex(p.skillName)
+    local index = IS_MOP and p.skillLine or Prof.SkillIndex(p.skillName)
     if index then StaticPopup_Show("UNLEARN_SKILL", p.skillName, nil, index) end
 end
 
@@ -223,7 +227,7 @@ end
 
 local function newSecondary(parent)
     local card = CreateFrame("Frame", nil, parent)
-    card:SetSize(225, 275)
+    card:SetSize(SEC_CARD_W, 275)
     card.bg = card:CreateTexture(nil, "BACKGROUND")
     card.bg:SetAllPoints()
     card.name = card:CreateFontString(nil, "ARTWORK", "GameFontNormal")
@@ -231,16 +235,20 @@ local function newSecondary(parent)
     card.missing = card:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
     card.missing:SetFontObject(missingFont)
     card.missing:SetJustifyH("LEFT")
-    card.missing:SetWidth(175)
+    card.missing:SetWidth(IS_MOP and 142 or 175)
     card.missing:SetJustifyV("TOP")
-    card.missing:SetPoint("TOP", card.name, "BOTTOM", 5, -13)
+    card.missing:SetPoint("TOP", card.name, "BOTTOM", IS_MOP and 0 or 5, -13)
     card.bar = newBar(card, SMALL_BAR_W)
     card.bar:SetPoint("TOP", card, "TOP", 0, -47)
     card.spellButtons = {}
     for i = 1, 4 do
         local b = newSpellButton(card)
+        if IS_MOP then
+            b.name:SetWidth(94)
+            b.sub:SetWidth(90)
+        end
         if i == 1 then
-            b:SetPoint("BOTTOMLEFT", card, "BOTTOMLEFT", 20, 25)
+            b:SetPoint("BOTTOMLEFT", card, "BOTTOMLEFT", IS_MOP and 14 or 20, 25)
         else
             b:SetPoint("BOTTOM", card.spellButtons[i - 1], "TOP", 0, 0)
         end
@@ -302,12 +310,15 @@ function Overview.Build()
     view:SetScript("OnMouseWheel", function(_, delta) Overview.ScrollTo(Overview.offset - delta) end)
     Overview.view, Overview.child = view, child
     c[1], c[2] = primaryCard(1), primaryCard(2)
-    c[3] = newSecondary(page)
-    c[3]:SetPoint("TOPLEFT", view, "BOTTOMLEFT", 0, 4)
-    c[4] = newSecondary(page)
-    c[4]:SetPoint("TOPLEFT", c[3], "TOPRIGHT", -6, 0)
-    c[5] = newSecondary(page)
-    c[5]:SetPoint("TOPLEFT", c[4], "TOPRIGHT", -6, 0)
+    for i = 1, #SECONDARY do
+        local card = newSecondary(page)
+        if i == 1 then
+            card:SetPoint("TOPLEFT", view, "BOTTOMLEFT", 0, 4)
+        else
+            card:SetPoint("TOPLEFT", c[2 + i - 1], "TOPRIGHT", SEC_OVERLAP, 0)
+        end
+        c[2 + i] = card
+    end
 
     -- Some servers allow more than two primaries; the bar then takes the column the cards give up.
     local bar = addon.ForeverUI.CreateScrollBar(page, {})
@@ -360,7 +371,8 @@ local function fillSecondary(card, key, p)
         if e.key == key then entry = e end
     end
     local learned = p ~= nil
-    card.name:SetText(learned and p.skillName or GetSpellInfo(entry.ranks[1]))
+    local fallbackName = (key == "Archaeology" and _G.PROFESSIONS_ARCHAEOLOGY) or (entry and GetSpellInfo(entry.ranks[1])) or key
+    card.name:SetText(learned and p.skillName or fallbackName)
     Art.Set(card.bg, Art.Small(key))
     card.missing:SetText(learned and "" or MISSING[key] or "")
     card.bar:SetShownCompat(learned)

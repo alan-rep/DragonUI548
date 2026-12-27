@@ -693,33 +693,35 @@ local function BuildSpellbookSubTab(scroll)
         end,
     })
 
-    C:AddToggle(sbSection, {
-        label = LO["Show Lower Rank Selector"],
-        desc = LO["Spell cards with lower ranks offer them through the selector chosen below."],
-        dbPath = "modules.spellbook.rankSelectorShown",
-        disabled = function() return not IsEnabled("spellbook") end,
-        callback = function()
-            addon.RefreshSpellbookRankSelector()
-            Panel:SelectTab("panels")
-        end,
-    })
+    if (select(4, GetBuildInfo()) or 0) < 50000 then
+        C:AddToggle(sbSection, {
+            label = LO["Show Lower Rank Selector"],
+            desc = LO["Spell cards with lower ranks offer them through the selector chosen below."],
+            dbPath = "modules.spellbook.rankSelectorShown",
+            disabled = function() return not IsEnabled("spellbook") end,
+            callback = function()
+                addon.RefreshSpellbookRankSelector()
+                Panel:SelectTab("panels")
+            end,
+        })
 
-    C:AddDropdown(sbSection, {
-        label = LO["Lower rank selector"],
-        desc = LO["How a spell card offers its lower ranks: a menu under the icon or a side flyout."],
-        dbPath = "modules.spellbook.rankSelector",
-        values = {
-            dropdown = LO["Menu under the icon"],
-            flyout = LO["Side flyout"],
-        },
-        width = 200,
-        disabled = function()
-            return not IsEnabled("spellbook") or GetModuleField("spellbook", "rankSelectorShown") == false
-        end,
-        callback = function(val)
-            addon.RefreshSpellbookRankSelector(val)
-        end,
-    })
+        C:AddDropdown(sbSection, {
+            label = LO["Lower rank selector"],
+            desc = LO["How a spell card offers its lower ranks: a menu under the icon or a side flyout."],
+            dbPath = "modules.spellbook.rankSelector",
+            values = {
+                dropdown = LO["Menu under the icon"],
+                flyout = LO["Side flyout"],
+            },
+            width = 200,
+            disabled = function()
+                return not IsEnabled("spellbook") or GetModuleField("spellbook", "rankSelectorShown") == false
+            end,
+            callback = function(val)
+                addon.RefreshSpellbookRankSelector(val)
+            end,
+        })
+    end
 end
 
 -- ============================================================================

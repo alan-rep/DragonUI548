@@ -103,9 +103,18 @@ end
 
 -- Blizzard's own book -----------------------------------------------------------------------------
 
+-- On MoP 5.4.8, let Blizzard's SpellBookFrame handle Professions when DragonUI's professions module is off.
+local function shouldReclaimBookType(bookType)
+    if not bookType or bookType == BOOKTYPE_SPELL or bookType == BOOKTYPE_PET or bookType == _G.BOOKTYPE_CORE_ABILITIES then
+        return true
+    end
+    return false
+end
+
 -- In combat Blizzard's book stays usable as is; the swap waits for the end of combat.
 function Book.ReclaimBlizzardBook()
     if not enabled() or Book.Locked() or not SpellBookFrame:IsShown() then return end
+    if not shouldReclaimBookType(SpellBookFrame.bookType) then return end
     local pet = SpellBookFrame.bookType == BOOKTYPE_PET
     HideUIPanel(SpellBookFrame)
     Book.OpenBook(pet)
@@ -113,7 +122,9 @@ end
 
 -- Hiding it inside its own ShowUIPanel would re-enter the panel manager, so wait a frame.
 local function blizzardBookShown()
-    if enabled() then addon:After(0, Book.ReclaimBlizzardBook) end
+    if enabled() and shouldReclaimBookType(SpellBookFrame.bookType) then
+        addon:After(0, Book.ReclaimBlizzardBook)
+    end
 end
 
 -- Empty action slots ------------------------------------------------------------------------------
@@ -180,6 +191,11 @@ function Book.InstallAccess()
     buildMicroCatcher()
 
     SpellBookFrame:HookScript("OnShow", blizzardBookShown)
+    if _G.SpellBookFrame_Update then
+        hooksecurefunc("SpellBookFrame_Update", function()
+            if SpellBookFrame:IsShown() then blizzardBookShown() end
+        end)
+    end
     hooksecurefunc("CloseAllWindows", function()
         if enabled() then Book.CloseBook() end
     end)

@@ -118,6 +118,28 @@ function Frame.Build()
         region:Hide()
     end
 
+    -- MoP 5.4.8 TradeSkillFrame uses ButtonFrameTemplate with child Inset/border frames that stretch to HOST_WIDTH (750).
+    for _, name in ipairs({
+        "TradeSkillFrameInset", "TradeSkillFrameBg", "TradeSkillFrameTitleBg", "TradeSkillFrameTopTileStreaks",
+        "TradeSkillFramePortrait", "TradeSkillFramePortraitFrame", "TradeSkillFrameTopBorder",
+        "TradeSkillFrameBottomBorder", "TradeSkillFrameLeftBorder", "TradeSkillFrameRightBorder",
+        "TradeSkillFrameTopLeftCorner", "TradeSkillFrameTopRightCorner", "TradeSkillFrameBotLeftCorner",
+        "TradeSkillFrameBotRightCorner", "TradeSkillFrameBtnCornerLeft", "TradeSkillFrameBtnCornerRight",
+        "TradeSkillFrameButtonBottomBorder", "TradeSkillFrameHorizontalBarLeft",
+    }) do
+        local obj = _G[name]
+        if obj then
+            obj:Hide()
+            if obj.GetRegions then
+                for _, r in ipairs({ obj:GetRegions() }) do r:Hide() end
+            end
+        end
+    end
+    if host.Inset then
+        host.Inset:Hide()
+        for _, r in ipairs({ host.Inset:GetRegions() }) do r:Hide() end
+    end
+
     Frame.holder = CreateFrame("Frame", nil, host)
     Frame.holder:Hide()
 

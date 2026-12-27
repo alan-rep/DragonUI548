@@ -145,8 +145,12 @@ function ns.SetPortraitClass(classToken)
     portrait:ClearAllPoints()
     portrait:SetSize(57, 57)
     portrait:SetPoint("TOPLEFT", ns.win, "TOPLEFT", -3, 6)
-    portrait:SetTexture(addon._dir .. "ClassIcons\\" .. classToken)
-    portrait:SetTexCoord(0, 1, 0, 1)
+    if not (addon.UF and addon.UF.ApplyClassPortraitIcon and addon.UF.ApplyClassPortraitIcon(portrait, classToken, true)) then
+        local coords = CLASS_ICON_TCOORDS[classToken]
+        local inset = 0.012
+        portrait:SetTexture("Interface\\TargetingFrame\\UI-Classes-Circles")
+        portrait:SetTexCoord(coords[1] + inset, coords[2] - inset, coords[3] + inset, coords[4] - inset)
+    end
 end
 
 function ns.SetPortraitUnit(unit)
