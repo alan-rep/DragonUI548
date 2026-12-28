@@ -1518,6 +1518,28 @@ local function BuildIconsSubTab(scroll)
         callback = RefreshNameplates,
     })
 
+    C:AddToggle(iconSection, {
+        label = LO["Show Class Resources"],
+        desc = LO["Show class resources (Chi, Holy Power, Shadow Orbs, Soul Shards, Burning Embers, Arcane Charges) on the current target nameplate in your class color."],
+        dbPath = DB .. ".showClassResources",
+        callback = RefreshAndRebuildNameplates,
+    })
+
+    C:AddDropdown(iconSection, {
+        label = LO["Class Resource Color"],
+        desc = LO["Choose whether class resources use your class color or the resource's own color (e.g. yellow for Holy Power, purple for Shadow Orbs)."],
+        dbPath = DB .. ".classResourceColorMode",
+        values = {
+            class = LO["Class Color"],
+            power = LO["Power Color"],
+        },
+        width = 220,
+        disabled = function()
+            return not C:GetDBValue(DB .. ".showClassResources")
+        end,
+        callback = RefreshNameplates,
+    })
+
     local function IsTotemIconsDisabled()
         return not C:GetDBValue(DB .. ".showTotemIcons")
     end

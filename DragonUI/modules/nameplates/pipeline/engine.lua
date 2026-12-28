@@ -467,13 +467,13 @@ local function EngineOnUpdate(_, elapsed)
     NP.module._budgetFrame = ((NP.module._budgetFrame or 0) + 1) % threatBuckets
     NP.gather.ProcessThreatTransitions()
     NP.widgets.UpdateComboTargetPlate()
-    -- Re-show combo if target plate returned without a pointer change.
+    -- Re-show combo/class resources if target plate returned without a pointer change.
     if UnitExists("target") and NP.module.comboTargetPlate then
         local host = NP.module.comboTargetPlate._comboHost
         local points = NP.widgets.GetPlayerComboPoints()
-        -- With the option off the host stays hidden, and re-syncing it would reflow the plate every frame.
-        if points > 0 and points <= 5 and host and host.IsShown and not host:IsShown()
-            and NP.config.GetCfg().showComboPoints ~= false then
+        -- With both options off the host stays hidden, and re-syncing it would reflow the plate every frame.
+        if points > 0 and host and host.IsShown and not host:IsShown()
+            and NP.widgets.ShouldShowComboWidget() then
             NP.widgets.SyncComboPoints(NP.module.comboTargetPlate)
         end
     end
@@ -616,7 +616,10 @@ local function EngineOnEvent(_, event, unit, ...)
         end
         return
     end
-    if event == "UNIT_COMBO_POINTS" then
+    if event == "UNIT_COMBO_POINTS"
+        or event == "PLAYER_SPECIALIZATION_CHANGED"
+        or event == "ACTIVE_TALENT_GROUP_CHANGED"
+        or event == "PLAYER_TALENT_UPDATE" then
         E.QueueMass(CB.OnUpdateCombo)
         return
     end
@@ -815,6 +818,12 @@ local function EngineOnEvent(_, event, unit, ...)
     if not unit then return end
 
     if event == "UNIT_AURA" then
+        if unit == "player" then
+            if NP.config.GetCfg().showClassResources == true then
+                E.QueueMass(CB.OnUpdateCombo)
+            end
+            return
+        end
         if unit == "target" or unit == "mouseover" or unit == "focus" then
             local refreshedGUID = NP.auras.DebuffRuntime.UpdateAuraCacheFromUnit(unit)
             local owner
@@ -868,8 +877,19 @@ local function EngineOnEvent(_, event, unit, ...)
         return
     end
 
+    if event == "UNIT_POWER_FREQUENT" then
+        if unit == "player" and NP.config.GetCfg().showClassResources == true then
+            E.QueueMass(CB.OnUpdateCombo)
+        end
+        return
+    end
+
     -- Health / power: prefer GUID map over full scan.
     if event == "UNIT_HEALTH" or event == "UNIT_POWER" or event == "UNIT_MAXPOWER" or event == "UNIT_MANA" or event == "UNIT_MAXMANA" then
+        if unit == "player" and (event == "UNIT_POWER" or event == "UNIT_MAXPOWER")
+            and NP.config.GetCfg().showClassResources == true then
+            E.QueueMass(CB.OnUpdateCombo)
+        end
         local unitGUID = UnitGUID(unit)
         local plateData = unitGUID and NP.state.GUIDToPlate[unitGUID]
         -- ResolvePlateUnit only covers target/focus/mouseover; skip O(n) scan for other units.
@@ -917,6 +937,10 @@ local function RegisterEngineEvents(f)
     f:RegisterEvent("COMBAT_LOG_EVENT_UNFILTERED")
     f:RegisterEvent("RAID_TARGET_UPDATE")
     f:RegisterEvent("UNIT_COMBO_POINTS")
+    pcall(f.RegisterEvent, f, "UNIT_POWER_FREQUENT")
+    pcall(f.RegisterEvent, f, "PLAYER_SPECIALIZATION_CHANGED")
+    pcall(f.RegisterEvent, f, "ACTIVE_TALENT_GROUP_CHANGED")
+    pcall(f.RegisterEvent, f, "PLAYER_TALENT_UPDATE")
     f:RegisterEvent("QUEST_LOG_UPDATE")
     f:RegisterEvent("UNIT_QUEST_LOG_CHANGED")
     f:RegisterEvent("LOOT_OPENED")

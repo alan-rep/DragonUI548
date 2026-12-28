@@ -82,6 +82,7 @@ NP.const = {
     DEBUFF_HOST_OFFSET_Y_OVERLAY = 1, -- name inside the bar: icons rest on the border, 1px above the bar
     DEBUFF_HOST_OFFSET_Y_WITH_COMBO = 12,
     COMBO_TEX = "Interface\\AddOns\\DragonUI\\Textures\\Nameplates\\combo-",
+    COMBO_CLASS_TEX = "Interface\\AddOns\\DragonUI\\Textures\\Nameplates\\combo-class-",
     COMBO_ICON_W = 64,
     COMBO_ICON_H = 32,
     TOTEM_ICON_W = 26,

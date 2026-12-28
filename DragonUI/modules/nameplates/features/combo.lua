@@ -4,11 +4,138 @@ local addon = select(2, ...)
 local NP = addon.Nameplates
 local C = NP.const
 
--- Nameplates combo points widget.
+-- Nameplates combo points and MoP secondary class resources widget.
+
+local POWER_SOUL_SHARDS = SPELL_POWER_SOUL_SHARDS or 7
+local POWER_HOLY_POWER = SPELL_POWER_HOLY_POWER or 9
+local POWER_CHI = SPELL_POWER_CHI or 12
+local POWER_SHADOW_ORBS = SPELL_POWER_SHADOW_ORBS or 13
+local POWER_BURNING_EMBERS = SPELL_POWER_BURNING_EMBERS or 14
+local ARCANE_CHARGE_SPELL_ID = 36032
+
+local FALLBACK_CLASS_COLORS = {
+    MONK    = { r = 0.00, g = 1.00, b = 0.59 },
+    PALADIN = { r = 0.96, g = 0.55, b = 0.73 },
+    PRIEST  = { r = 1.00, g = 1.00, b = 1.00 },
+    WARLOCK = { r = 0.58, g = 0.51, b = 0.79 },
+    MAGE    = { r = 0.41, g = 0.80, b = 0.94 },
+}
+
+local POWER_RESOURCE_COLORS = {
+    CHI            = { r = 0.00, g = 1.00, b = 0.59 },
+    HOLY_POWER     = { r = 1.00, g = 0.85, b = 0.20 },
+    SHADOW_ORBS    = { r = 0.68, g = 0.28, b = 0.95 },
+    SOUL_SHARDS    = { r = 0.68, g = 0.40, b = 0.95 },
+    BURNING_EMBERS = { r = 1.00, g = 0.42, b = 0.12 },
+    ARCANE_CHARGES = { r = 0.28, g = 0.72, b = 1.00 },
+}
+
+-- Widths matching the 5-socket combo-1..5.tga (64x32, 12px pitch) so 3- or 4-point
+-- resources stay cleanly centered without empty trailing sockets.
+local COMBO_MAX_WIDTHS = {
+    [3] = 39,
+    [4] = 51,
+    [5] = 64,
+}
+
+local function GetPlayerClassColor(classFile)
+    if not classFile then return 1, 1, 1 end
+    local tbl = CUSTOM_CLASS_COLORS or RAID_CLASS_COLORS
+    local color = (tbl and tbl[classFile]) or FALLBACK_CLASS_COLORS[classFile]
+    if color then
+        return color.r or 1, color.g or 1, color.b or 1
+    end
+    return 1, 1, 1
+end
+
+local function GetClassResourceColor(classFile, resourceKey, colorMode)
+    if colorMode == "power" and resourceKey then
+        local color = POWER_RESOURCE_COLORS[resourceKey]
+        if color then
+            return color.r, color.g, color.b
+        end
+    end
+    return GetPlayerClassColor(classFile)
+end
+
+local function GetArcaneCharges()
+    if not UnitDebuff then return 0, 4 end
+    for i = 1, 40 do
+        local name, _, _, count, _, _, _, _, _, _, spellId = UnitDebuff("player", i)
+        if not name then break end
+        if spellId == ARCANE_CHARGE_SPELL_ID then
+            return (count and count > 0) and count or 1, 4
+        end
+    end
+    return 0, 4
+end
+
+local function GetSecondaryClassResource()
+    if not UnitClass or not UnitPower or not UnitPowerMax then
+        return 0, 0, nil, nil
+    end
+    local _, classFile = UnitClass("player")
+    if classFile == "MONK" then
+        local maxP = UnitPowerMax("player", POWER_CHI) or 0
+        if maxP > 0 then
+            return UnitPower("player", POWER_CHI) or 0, maxP, classFile, "CHI"
+        end
+    elseif classFile == "PALADIN" then
+        local maxP = UnitPowerMax("player", POWER_HOLY_POWER) or 0
+        if maxP > 0 then
+            return UnitPower("player", POWER_HOLY_POWER) or 0, maxP, classFile, "HOLY_POWER"
+        end
+    elseif classFile == "PRIEST" then
+        local maxP = UnitPowerMax("player", POWER_SHADOW_ORBS) or 0
+        if maxP > 0 then
+            return UnitPower("player", POWER_SHADOW_ORBS) or 0, maxP, classFile, "SHADOW_ORBS"
+        end
+    elseif classFile == "WARLOCK" then
+        local maxShards = UnitPowerMax("player", POWER_SOUL_SHARDS) or 0
+        if maxShards > 0 then
+            return UnitPower("player", POWER_SOUL_SHARDS) or 0, maxShards, classFile, "SOUL_SHARDS"
+        end
+        local maxEmbers = UnitPowerMax("player", POWER_BURNING_EMBERS) or 0
+        if maxEmbers > 0 then
+            return UnitPower("player", POWER_BURNING_EMBERS) or 0, maxEmbers, classFile, "BURNING_EMBERS"
+        end
+    elseif classFile == "MAGE" then
+        local count, maxCharges = GetArcaneCharges()
+        if count > 0 then
+            return count, maxCharges, classFile, "ARCANE_CHARGES"
+        end
+    end
+    return 0, 0, nil, nil
+end
+
+function NP.widgets.ShouldShowComboWidget()
+    local cfg = NP.config.GetCfg()
+    return cfg.showComboPoints ~= false or cfg.showClassResources == true
+end
+
+function NP.widgets.GetPlayerComboResource()
+    if not UnitExists("target") then
+        return 0, 5, false, nil, nil
+    end
+    local cfg = NP.config.GetCfg()
+    if cfg.showComboPoints ~= false then
+        local cp = GetComboPoints("player") or 0
+        if cp > 0 then
+            return cp, 5, false, nil, nil
+        end
+    end
+    if cfg.showClassResources == true then
+        local points, maxPoints, classFile, resourceKey = GetSecondaryClassResource()
+        if points and points > 0 then
+            return points, maxPoints, true, classFile, resourceKey
+        end
+    end
+    return 0, 5, false, nil, nil
+end
 
 function NP.widgets.GetPlayerComboPoints()
-    if not UnitExists("target") then return 0 end
-    return GetComboPoints("player") or 0
+    local points = NP.widgets.GetPlayerComboResource()
+    return points or 0
 end
 
 function NP.widgets.UpdateComboTargetPlate()
@@ -70,16 +197,15 @@ function NP.widgets.LayoutComboWidget(plateData)
     local plate = plateData.plate
     if not host or not hp or not plate then return false end
     -- Frame level owned by layout depth sort.
-    host:SetSize(C.COMBO_ICON_W, C.COMBO_ICON_H)
+    host:SetSize(plateData._comboWidth or C.COMBO_ICON_W, C.COMBO_ICON_H)
     host:ClearAllPoints()
     host:SetPoint("BOTTOM", hp, "TOP", 0, 3)
     return true
 end
 
 function NP.widgets.SyncComboPoints(plateData)
-    local cfg = NP.config.GetCfg()
     local host = plateData._comboHost
-    if cfg.showComboPoints == false then
+    if not NP.widgets.ShouldShowComboWidget() then
         if host then host:Hide() end
         if NP.widgets and NP.widgets.ReflowTopOverlays then
             NP.widgets.ReflowTopOverlays(plateData)
@@ -93,20 +219,41 @@ function NP.widgets.SyncComboPoints(plateData)
         end
         return
     end
-    local points = NP.widgets.GetPlayerComboPoints()
-    if points <= 0 or points > 5 then
+    local points, maxPoints, isClassResource, classFile, resourceKey = NP.widgets.GetPlayerComboResource()
+    if points <= 0 then
         if host then host:Hide() end
         if NP.widgets and NP.widgets.ReflowTopOverlays then
             NP.widgets.ReflowTopOverlays(plateData)
         end
         return
     end
+    local displayPoints = math.min(points, 5)
+    local displayMax = isClassResource and math.min(math.max(maxPoints or 5, displayPoints), 5) or 5
+    local width = COMBO_MAX_WIDTHS[displayMax] or C.COMBO_ICON_W
+    plateData._comboWidth = width
+
     host = NP.widgets.EnsureComboWidget(plateData)
     if not host or not NP.widgets.LayoutComboWidget(plateData) then
         if host then host:Hide() end
         return
     end
-    host.icon:SetTexture(C.COMBO_TEX .. points)
+    if isClassResource then
+        local cfg = NP.config.GetCfg()
+        local r, g, b = GetClassResourceColor(classFile, resourceKey, cfg.classResourceColorMode)
+        host.icon:SetTexture((C.COMBO_CLASS_TEX or C.COMBO_TEX) .. displayPoints)
+        host.icon:SetTexCoord(0, width / C.COMBO_ICON_W, 0, 1)
+        if host.icon.SetDesaturated then
+            host.icon:SetDesaturated(false)
+        end
+        host.icon:SetVertexColor(r, g, b, 1)
+    else
+        host.icon:SetTexture(C.COMBO_TEX .. displayPoints)
+        host.icon:SetTexCoord(0, width / C.COMBO_ICON_W, 0, 1)
+        if host.icon.SetDesaturated then
+            host.icon:SetDesaturated(false)
+        end
+        host.icon:SetVertexColor(1, 1, 1, 1)
+    end
     host:Show()
     if NP.widgets and NP.widgets.ReflowTopOverlays then
         NP.widgets.ReflowTopOverlays(plateData)
