@@ -551,10 +551,14 @@ local defaults = {
             },
             cooldown = {
                 color = {1, 1, 1, 1},
-                min_duration = 3,
-                whole_seconds = false,
-                font = {_arialn, 16, "OUTLINE"},
-                font_size = 16,
+                min_duration = 2,
+                whole_seconds = true,
+                scale_text = true,
+                mm_ss_duration = 0,
+                finish_effect = "pulse",
+                min_effect_duration = 30,
+                font = {STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", 20, "OUTLINE"},
+                font_size = 20,
                 position = {'CENTER', 0, 0}
             },
             border_color = {1, 1, 1, 1}
@@ -686,7 +690,7 @@ local defaults = {
             precision_max = 1,
             sizeX = 256,
             sizeY = 16,
-            showIcon = false,
+            showIcon = true,
             sizeIcon = 27,
             modernIconBorder = true,
             holdTime = 0.3,
@@ -1082,12 +1086,13 @@ local defaults = {
                 barWidth = 148, -- Modern's baked art is cut for 148x16; Heritage seeds 150x9 when picked
                 barHeight = 16, -- height of the nameplate in pixels
                 fontSize = 2, -- Scale 1-10, maps to name/HP font px
-                nameFont = "primary", -- font for name/level text (primary, actionbar, narrow, arial, system)
+                nameFont = "roboto", -- font for name/level text (primary, actionbar, narrow, arial, roboto, teen_bold, system)
                 healthTextFormat = "percent", -- "none" | "percent" | "value" | "valuePercent" (value then percent)
                 healthTextPosition = "afterName", -- "afterName" (the name truncates first) | "barRight" | "barCenter" | "barSplit"; a name inside the bar forces "afterName"
                 healthNumberFontSize = 2, -- Scale 1-10, font px of health text drawn inside the bar
-                nameOverlayHealthBar = false, -- anchor name/level/percent/elite icon centered on the health bar instead of above it
-                nameOverlayOffsetY = 0, -- vertical (Y) offset applied when nameOverlayHealthBar is enabled
+                namePosition = "inside", -- "above" | "inside" | "below"
+                nameOverlayHealthBar = true, -- legacy mirror of namePosition == "inside"
+                nameOverlayOffsetY = 0, -- vertical (Y) offset applied to the name row
                 nameRowPaddingX = 0, -- horizontal inset (left & right) applied to name/level/percent row; does not affect the elite icon
                 eliteIconOffsetY = 0, -- additional vertical offset for the elite/rare icon, independent of the name row / overlay offset
                 healthBarBackground = "black", -- black | castbar. "black" uses the dedicated bar-bg-health texture (hand-editable copy); "castbar" reuses bar-bg.
@@ -1125,6 +1130,8 @@ local defaults = {
                 debuffCooldownSwipe = true, -- also show a radial cooldown swipe on debuff icons
                 debuffCooldownSwipeStyle = "squareSwirl", -- "vertical" | "pie" | "squareSwirl"
                 debuffCooldownFontSize = 13, -- font size for debuff remaining time text (retail: 0.55 of the icon)
+                debuffCooldownFont = "system", -- "system" | "primary" | "roboto" | "teen_bold" | "actionbar" | "narrow" | "arial"
+                debuffCooldownColorMode = "white", -- "white" | "nc_green" | "redToGreen"
                 debuffCooldownTextAnchor = "center", -- "center" | "topleft" | "topright" | "bottomleft" | "bottomright"
                 debuffOnlyTargetFocus = false, -- only show debuffs on target/focus plates
                 debuffOnlyMine = false, -- only show debuffs the player applied
@@ -1134,6 +1141,156 @@ local defaults = {
                 debuffFilterRules = {}, -- whitelist only: [spellId] = "any" | "mine"; unset follows debuffOnlyMine
                 debuffModernIconBorder = true, -- action-bar style frame around debuff icons
                 debuffHighlightCC = true, -- colored border by aura category (crowd control, defensive, dispel type)
+                auraMode = "advanced", -- "simple" (DragonUI 1-line) | "advanced" (Skoms multi-row engine)
+                debuffCroppedStyle = true, -- TidyPlates wide/cropped rectangular debuff icons (26.5x14.5 ratio)
+                debuffTidyPlatesTimer = false, -- TidyPlates original timer placement (above top-right edge) for cropped icons
+                debuffBorderStyle = "default", -- "default" | "thin" | "square" | "thinsquare" | "tidyplates" | "nameplatecooldowns" | "none"
+                debuffBorderColorMode = "type", -- "type" | "category" | "custom" | "off"
+                debuffBorderCustomColor = { r = 0.25, g = 0.25, b = 0.25 },
+                -- Advanced multi-row aura engine (SkomsPlateBuffs-style)
+                auraAdv = {
+                    iconWidth = 24,
+                    iconHeight = 24,
+                    iconZoom = 0.08,
+                    borderScale = 1.0,
+                    targetScale = 1.0,
+                    friendlyScale = 0.9,
+                    maxAuras = 20,
+                    topRowCount = 2, -- 1..6 top rows
+                    friendlySingleRow = true, -- collapse friendly plates to 1 clean top row
+                    rowSpacingX = 2,
+                    rowSpacingY = 3,
+                    rows = {
+                        left = { enabled = true, iconsPerRow = 3, iconScale = 1.1, offsetX = -4, offsetY = 0, grow = "LEFT", borderStyle = "default", onlyMyDebuffs = false },
+                        right = { enabled = true, iconsPerRow = 3, iconScale = 1.1, offsetX = 4, offsetY = 0, grow = "RIGHT", borderStyle = "default", onlyMyDebuffs = false },
+                        top1 = { enabled = true, iconsPerRow = 6, iconScale = 1.0, offsetX = 0, offsetY = 4, grow = "CENTER", borderStyle = "none", onlyMyDebuffs = true },
+                        top2 = { enabled = true, iconsPerRow = 6, iconScale = 0.95, offsetX = 0, offsetY = 2, grow = "CENTER", borderStyle = "default", onlyMyDebuffs = false },
+                        top3 = { enabled = false, iconsPerRow = 6, iconScale = 0.9, offsetX = 0, offsetY = 2, grow = "CENTER", borderStyle = "default", onlyMyDebuffs = false },
+                        top4 = { enabled = false, iconsPerRow = 6, iconScale = 0.9, offsetX = 0, offsetY = 2, grow = "CENTER", borderStyle = "default", onlyMyDebuffs = false },
+                        top5 = { enabled = false, iconsPerRow = 6, iconScale = 0.9, offsetX = 0, offsetY = 2, grow = "CENTER", borderStyle = "default", onlyMyDebuffs = false },
+                        top6 = { enabled = false, iconsPerRow = 6, iconScale = 0.9, offsetX = 0, offsetY = 2, grow = "CENTER", borderStyle = "default", onlyMyDebuffs = false },
+                    },
+                    croppedRows = {
+                        left = false,
+                        right = false,
+                        top1 = true,
+                        top2 = true,
+                        top3 = true,
+                        top4 = true,
+                        top5 = true,
+                        top6 = true,
+                    },
+                    croppedTimerTidyPlates = {
+                        left = false,
+                        right = false,
+                        top1 = true,
+                        top2 = false,
+                        top3 = false,
+                        top4 = false,
+                        top5 = false,
+                        top6 = false,
+                    },
+                    -- Timers
+                    showTimer = true,
+                    timerFont = "teen_bold",
+                    timerFontSize = 11,
+                    timerAnchor = "CENTER",
+                    timerOffsetX = 0,
+                    timerOffsetY = 0,
+                    timerDecimalThreshold = 3, -- show decimals under N seconds (0 = never)
+                    timerDecimalPrecision = 1, -- 0, 1, or 2
+                    timerMaxDuration = 600, -- hide timer text if remaining > N sec (0 = no cap)
+                    timerColorMode = "white", -- "white" | "redToGreen" | "nc_green"
+                    timerRedToGreen = false, -- legacy mirror of timerColorMode == "redToGreen"
+                    showAltTimer = false, -- second timer below icon with dark backdrop
+                    altTimerFontSize = 9,
+                    altTimerBgAlpha = 0.65,
+                    -- Stacks
+                    showStacks = true,
+                    stackFontSize = 10,
+                    stackAnchor = "BOTTOMRIGHT",
+                    stackOffsetX = 1,
+                    stackOffsetY = -1,
+                    -- Cooldown swipe
+                    showSwipe = true,
+                    swipeStyle = "radial", -- "vertical" | "radial" | "edge"
+                    swipeAlpha = 0.80,
+                    swipeTargetOnly = false,
+                    -- Expiration animations
+                    blinkEnabled = false,
+                    blinkThreshold = 1.5,
+                    blinkSpeed = 4.0,
+                    fadeEnabled = false,
+                    fadeThreshold = 3.0,
+                    fadeMinAlpha = 0.35,
+                    -- Glows
+                    glowStyle = "border", -- "none" | "border" | "pixel" | "shine" | "button" | "proc"
+                    glowPulse = true,
+                    glowColorMode = "category", -- "default" | "type" | "category"
+                    glowCustomColor = { r = 1.0, g = 0.82, b = 0.0 },
+                    dispelGlowEnabled = true,
+                    dispelGlowStyle = "button", -- "border" | "pixel" | "shine" | "button" | "proc"
+                    dispelGlowColor = { r = 0.2, g = 0.85, b = 1.0 },
+                    -- Interrupts (simulated debuffs via CLEU SPELL_INTERRUPT)
+                    interruptsEnabled = true,
+                    interruptDurationReduction = 0, -- 0..30% reduction
+                    interruptScale = 1.25,
+                    interruptColor = { r = 0.85, g = 0.1, b = 0.85 },
+                    -- Display filters
+                    showOnPlayers = true,
+                    showOnNPCs = true,
+                    showOnFriendly = false,
+                    showOnNeutral = true,
+                    showOnHostile = true,
+                    combatOnly = false,
+                    targetOnly = false,
+                    blacklistTotems = true,
+                    hideNoDurationBuffs = false,
+                    learnMyDebuffs = true,
+                    -- Per-category settings (12 PvP categories + mydebuffs)
+                    categories = {
+                        cc            = { enabled = true, priority = 100, scale = 1.25, row = "right", glow = true,  color = { r = 1.00, g = 0.15, b = 0.15 } },
+                        interrupt     = { enabled = true, priority = 98,  scale = 1.25, row = "right", glow = true,  color = { r = 0.85, g = 0.10, b = 0.85 } },
+                        immunity      = { enabled = true, priority = 95,  scale = 1.20, row = "left",  glow = true,  color = { r = 1.00, g = 0.85, b = 0.10 } },
+                        spellimmunity = { enabled = true, priority = 92,  scale = 1.15, row = "left",  glow = true,  color = { r = 0.30, g = 0.75, b = 1.00 } },
+                        defensive     = { enabled = true, priority = 85,  scale = 1.10, row = "left",  glow = false, color = { r = 0.25, g = 0.85, b = 0.45 } },
+                        offensive     = { enabled = true, priority = 82,  scale = 1.10, row = "right", glow = true,  color = { r = 1.00, g = 0.45, b = 0.10 } },
+                        disarm        = { enabled = true, priority = 78,  scale = 1.10, row = "right", glow = false, color = { r = 0.90, g = 0.45, b = 0.20 } },
+                        root          = { enabled = true, priority = 75,  scale = 1.05, row = "right", glow = false, color = { r = 0.65, g = 0.40, b = 0.15 } },
+                        shield        = { enabled = true, priority = 70,  scale = 1.00, row = "top2",  glow = false, color = { r = 0.85, g = 0.85, b = 0.95 } },
+                        healreduce    = { enabled = true, priority = 68,  scale = 1.00, row = "top1",  glow = false, color = { r = 0.70, g = 0.15, b = 0.30 } },
+                        speed         = { enabled = true, priority = 65,  scale = 1.00, row = "top2",  glow = false, color = { r = 0.35, g = 0.90, b = 0.90 } },
+                        snare         = { enabled = true, priority = 60,  scale = 0.95, row = "top1",  glow = false, color = { r = 0.45, g = 0.65, b = 0.95 } },
+                        mydebuffs     = { enabled = true, priority = 55,  scale = 1.00, row = "top1",  glow = false, color = { r = 0.90, g = 0.30, b = 0.30 } },
+                        otherbuff     = { enabled = false, priority = 40, scale = 0.90, row = "top2",  glow = false, color = { r = 0.40, g = 0.75, b = 1.00 } },
+                    },
+                    spellOverrides = {}, -- [spellId] = { mode = "show"|"hide", scale = 1.0, glow = "inherit"|"on"|"off", row = "inherit"|rowKey }
+                },
+                -- Bottom Row Enemy Cooldowns (NameplateCooldowns MoP 5.4.8 integration)
+                cooldowns = {
+                    enabled = false,
+                    followPlateAlpha = true, -- true = dim with non-target nameplate opacity; false = always full opacity
+                    anchorBelowCastbar = true, -- shift below castbar while unit is casting
+                    iconSize = 24,
+                    iconScale = 1.0,
+                    iconsPerRow = 6,
+                    grow = "CENTER", -- "CENTER" | "LEFT" | "RIGHT"
+                    spacingX = 2,
+                    spacingY = 2,
+                    offsetX = 0,
+                    offsetY = -4,
+                    cropped = false,
+                    borderStyle = "nameplatecooldowns", -- "nameplatecooldowns" | "default" | "thin" | "square" | "thinsquare" | "tidyplates" | "none"
+                    highlightInterrupts = true, -- orange-red border on interrupts
+                    highlightTrinkets = true, -- gold border on PvP trinkets
+                    showTimer = true,
+                    timerFont = "teen_bold",
+                    timerFontSize = 12,
+                    timerColorMode = "nc_green", -- "nc_green" | "white" | "redToGreen"
+                    showSwipe = false,
+                    swipeAlpha = 0.80,
+                    disabledSpells = {}, -- [spellId] = true to disable tracking that spell
+                },
                 showBuffs = false, -- show enemy buffs in the same row as debuffs, ordered by rank
                 buffFilterMode = "purgeable", -- "purgeable" | "all" | "whitelist" | "blacklist"
                 buffFilterList = "", -- comma-separated spell IDs for whitelist/blacklist
@@ -1172,6 +1329,9 @@ local defaults = {
                 showComboPoints = false, -- show combo points on target nameplate
                 showClassResources = false, -- show class resources (Chi, Holy Power, Shadow Orbs, Soul Shards, Burning Embers, Arcane Charges) on target nameplate
                 classResourceColorMode = "class", -- "class" | "power"
+                alwaysShowClassResources = false, -- keep combo points / class resource sockets visible at 0 on attackable targets
+                classResourcePosition = "top", -- "top" | "barTop" | "barBottom"
+                classResourceNoAuraGap = false, -- keep auras at their normal Y position (resource pips slightly overlap auras)
                 questIcons = { -- quest objective icons on nameplates (kill/loot); stock: target/mouseover/focus only, awesome_wotlk: all plates
                     enabled = true,
                     nameResolution = true, -- token-less: match plate name to active objectives (kill: addon-free, loot: quest-addon DB)
@@ -1237,7 +1397,8 @@ local defaults = {
                 clampBoss = true, -- keep boss nameplates clamped in party/raid instances
                 clampTopInset = 40, -- distance below the screen top where a clamped plate stops
                 depthSortingEnabled = true, -- depth/Z-order sorting for overlapping plates
-                plateStyle = "modern", -- "modern" (retail chrome) | "legacy" (the DragonUI art, labelled Heritage)
+                plateStyle = "modern", -- "modern" (retail chrome) | "legacy" (the DragonUI art, labelled Heritage) | "tidyplates" (TidyPlates Neon skeleton)
+                tidyPlatesThreatSpikes = false, -- TidyPlates Neon: jagged side threat/aggro spikes around the health bar
                 retailSelectionBorder = true, -- white glowing border around the target's health bar
                 retailDeselectedOverlay = true, -- dim overlay on every plate that is not the target
                 retailMouseoverHighlight = true, -- additive wash over the bar while the plate is hovered

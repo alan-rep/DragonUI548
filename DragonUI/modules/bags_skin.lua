@@ -709,7 +709,11 @@ local function InstallHooks()
         NewItems:UpdateContainer(frame)
     end)
 
-    hooksecurefunc("updateContainerFrameAnchors", ApplyContainerSpacing)
+    if type(_G.UpdateContainerFrameAnchors) == "function" then
+        hooksecurefunc("UpdateContainerFrameAnchors", ApplyContainerSpacing)
+    elseif type(_G.updateContainerFrameAnchors) == "function" then
+        hooksecurefunc("updateContainerFrameAnchors", ApplyContainerSpacing)
+    end
 end
 
 function BagSkinModule:Apply()

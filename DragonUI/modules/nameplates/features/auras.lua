@@ -138,7 +138,7 @@ function DebuffRuntime.WipeAuraCache(guid)
     end
 end
 
-function DebuffRuntime.AddCachedAura(guid, spellId, expiration, count, casterGUID, texture, debuffType, spellName, duration, isBuff)
+function DebuffRuntime.AddCachedAura(guid, spellId, expiration, count, casterGUID, texture, debuffType, spellName, duration, isBuff, isStealable)
     if not guid then return end
     spellId = tonumber(spellId)
     if not spellId then return end
@@ -155,6 +155,7 @@ function DebuffRuntime.AddCachedAura(guid, spellId, expiration, count, casterGUI
         debuffType = debuffType,
         duration = duration,
         isBuff = isBuff,
+        isStealable = isStealable and true or nil,
     }
 end
 
@@ -691,13 +692,25 @@ end
 -- GUID scanned by the caller still on the stack; the client's aura table cannot change inside one.
 local freshScanGUID
 
+local function ShouldScanEnemyBuffs(cfg)
+    return cfg and (cfg.showBuffs or cfg.auraMode == "advanced")
+end
+
+local function ShouldScanFriendlyAuras(cfg)
+    if not cfg then return false end
+    if cfg.auraMode == "advanced" then
+        return (cfg.auraAdv and cfg.auraAdv.showOnFriendly == true) or cfg.showFriendlyAuras == true
+    end
+    return cfg.showFriendlyAuras == true
+end
+
 function DebuffRuntime.UpdateAuraCacheFromUnit(unit)
     if not unit or not UnitExists(unit) then
         return nil
     end
     local cfg = NP.config.GetCfg()
     local isFriendly = UnitIsFriend("player", unit) and true or false
-    if isFriendly and not cfg.showFriendlyAuras then
+    if isFriendly and not ShouldScanFriendlyAuras(cfg) then
         return nil
     end
     local guid = UnitGUID(unit)
@@ -723,7 +736,7 @@ function DebuffRuntime.UpdateAuraCacheFromUnit(unit)
 
     DebuffRuntime.WipeAuraCache(guid)
     for i = 1, 40 do
-        -- 3.3.5a also returns shouldConsolidate and spellId as values 10/11.
+        -- 3.3.5a / 5.4.8 also returns shouldConsolidate and spellId as values 10/11.
         local name, _, iconTex, count, debuffType, duration, expirationTime, unitCaster,
             _, _, spellId = UnitDebuff(unit, i)
         if not name then
@@ -737,18 +750,22 @@ function DebuffRuntime.UpdateAuraCacheFromUnit(unit)
         end
     end
 
-    if cfg.showBuffs or isFriendly then
+    if ShouldScanEnemyBuffs(cfg) or isFriendly then
         for i = 1, 40 do
             local name, _, iconTex, count, debuffType, duration, expirationTime, unitCaster,
-                _, _, spellId = UnitBuff(unit, i)
+                isStealable, _, spellId = UnitBuff(unit, i)
             if not name then
                 break
+            end
+            -- MoP 5.4.8 API quirk: UnitBuff returns "" (empty string, not nil) for Enrage buffs.
+            if debuffType == "" then
+                debuffType = "Enrage"
             end
             spellId = tonumber(spellId) or DebuffRuntime.ResolveSpellIdByName(name)
             if spellId and IsAuraExpirationActive(expirationTime) then
                 local casterGUID = (unitCaster and UnitGUID(unitCaster)) or knownCasters[spellId]
                 DebuffRuntime.LearnAuraDuration(spellId, duration, casterGUID, guid, destIsPlayer)
-                DebuffRuntime.AddCachedAura(guid, spellId, expirationTime, count, casterGUID, iconTex, debuffType, name, duration, true)
+                DebuffRuntime.AddCachedAura(guid, spellId, expirationTime, count, casterGUID, iconTex, debuffType, name, duration, true, isStealable)
             end
         end
     end
@@ -848,16 +865,25 @@ local function ApplyCooldownTextAnchor(icon, anchor)
         return
     end
     icon.cooldownText:ClearAllPoints()
-    if anchor == "center" then
-        icon.cooldownText:SetPoint("CENTER", icon, "CENTER", 0, 0)
-    elseif anchor == "topleft" then
-        icon.cooldownText:SetPoint("TOPLEFT", icon, "TOPLEFT", 0, 0)
-    elseif anchor == "bottomleft" then
-        icon.cooldownText:SetPoint("BOTTOMLEFT", icon, "BOTTOMLEFT", 0, 0)
-    elseif anchor == "bottomright" then
-        icon.cooldownText:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", 0, 0)
+    if anchor == "tidyplates" then
+        icon.cooldownText:SetJustifyH("RIGHT")
+        icon.cooldownText:SetShadowOffset(1, -1)
+        icon.cooldownText:SetShadowColor(0, 0, 0, 1)
+        icon.cooldownText:SetPoint("RIGHT", icon, "TOPRIGHT", 0, 1)
     else
-        icon.cooldownText:SetPoint("TOPRIGHT", icon, "TOPRIGHT", 0, 0)
+        icon.cooldownText:SetJustifyH("CENTER")
+        icon.cooldownText:SetShadowOffset(0, 0)
+        if anchor == "center" then
+            icon.cooldownText:SetPoint("CENTER", icon, "CENTER", 0, 0)
+        elseif anchor == "topleft" then
+            icon.cooldownText:SetPoint("TOPLEFT", icon, "TOPLEFT", 0, 0)
+        elseif anchor == "bottomleft" then
+            icon.cooldownText:SetPoint("BOTTOMLEFT", icon, "BOTTOMLEFT", 0, 0)
+        elseif anchor == "bottomright" then
+            icon.cooldownText:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", 0, 0)
+        else
+            icon.cooldownText:SetPoint("TOPRIGHT", icon, "TOPRIGHT", 0, 0)
+        end
     end
 end
 
@@ -868,6 +894,34 @@ local GetSwipeStyle
 -- Per-icon poll; re-entrancy guard prevents RenderDebuffWidgets ↔ PollHostIcons loops.
 local pollHostIconsActive = setmetatable({}, { __mode = "k" })
 
+local function ResolveSimpleCooldownFont(fontKey)
+    if fontKey == "roboto" then
+        return C.TIDYPLATES_FONT
+    elseif fontKey == "teen_bold" then
+        return C.NC_FONT
+    elseif fontKey and fontKey ~= "system" then
+        local map = C.NAMEPLATE_FONT_MAP
+        local fonts = addon.Fonts
+        if map and fonts and map[fontKey] and fonts[map[fontKey]] then
+            return fonts[map[fontKey]]
+        end
+    end
+    return "Fonts\\FRIZQT__.TTF"
+end
+
+local function ResolveSimpleCooldownColor(colorMode, remaining, duration)
+    if colorMode == "nc_green" then
+        return 0.7, 1, 0
+    elseif colorMode == "redToGreen" and duration and duration > 0 then
+        local ratio = NP.min(1, NP.max(0, remaining / duration))
+        if ratio <= 0.5 then
+            return 1, ratio * 2, 0.1
+        end
+        return (1 - ratio) * 2, 1, 0.1
+    end
+    return 1, 1, 1
+end
+
 local function PollHostIcons(host, now, cfg)
     if not host or not host.icons or pollHostIconsActive[host] then
         return
@@ -876,6 +930,8 @@ local function PollHostIcons(host, now, cfg)
     now = now or GetTime()
     cfg = cfg or NP.config.GetCfg()
     local fontSize = host._debuffCooldownFontSize or 9
+    local cdFontPath = ResolveSimpleCooldownFont(cfg and cfg.debuffCooldownFont)
+    local cdColorMode = (cfg and cfg.debuffCooldownColorMode) or "white"
     local showCooldown = host._debuffShowCooldown
     local anyExpired = false
     for _, icon in ipairs(host.icons) do
@@ -895,12 +951,17 @@ local function PollHostIcons(host, now, cfg)
                     if icon.cooldownText then
                         if showCooldown then
                             -- Font rarely changes; SetFont recreates the font
-                            -- object, so only re-apply when the size differs.
+                            -- object, so only re-apply when the size or font differs.
                             local iconFontSize = icon._cdFontSize or fontSize
-                            if icon._appliedCdFontSize ~= iconFontSize then
-                                icon.cooldownText:SetFont("Fonts\\FRIZQT__.TTF", iconFontSize, "OUTLINE")
+                            if icon._appliedCdFontSize ~= iconFontSize or icon._appliedCdFontPath ~= cdFontPath then
+                                if not icon.cooldownText:SetFont(cdFontPath, iconFontSize, "OUTLINE") then
+                                    icon.cooldownText:SetFont("Fonts\\FRIZQT__.TTF", iconFontSize, "OUTLINE")
+                                end
                                 icon._appliedCdFontSize = iconFontSize
+                                icon._appliedCdFontPath = cdFontPath
                             end
+                            local cr, cg, cb = ResolveSimpleCooldownColor(cdColorMode, remaining, icon._duration or icon._swipeDuration)
+                            icon.cooldownText:SetTextColor(cr, cg, cb)
                             -- Countdown text only changes ~1/s; skip identical SetText.
                             local txt = FormatAuraTimeLeft(remaining)
                             if icon._lastCdText ~= txt then
@@ -991,7 +1052,22 @@ end
 
 -- Blizzard's rule: every debuff gets a colour, no dispel type means "none". Only the palette is ours.
 local function ResolveAuraBorderColor(aura, cfg)
-    if not (aura and cfg and cfg.debuffHighlightCC) then return nil end
+    if not (aura and cfg) then return nil end
+    local colorMode = cfg.debuffBorderColorMode
+    if colorMode == "off" or cfg.debuffHighlightCC == false then return nil end
+    if colorMode == "custom" then
+        return cfg.debuffBorderCustomColor
+    end
+    if colorMode == "category" and NP.aura_categories and NP.aura_categories.ClassifyAura then
+        local isMine = aura.casterGUID ~= nil and aura.casterGUID == UnitGUID("player")
+        local cat = NP.aura_categories.ClassifyAura(aura.spellId, aura.isBuff == true, isMine, aura.debuffType, cfg)
+        if cat then
+            local advCats = cfg.auraAdv and cfg.auraAdv.categories
+            local catColor = (advCats and advCats[cat] and advCats[cat].color)
+                or (NP.aura_categories.DEFAULT_COLORS and NP.aura_categories.DEFAULT_COLORS[cat])
+            if catColor then return catColor end
+        end
+    end
     local colors = cfg.auraColors
     if aura.isBuff then
         return colors and colors.Buff
@@ -1006,7 +1082,32 @@ local function ResolveAuraBorderColor(aura, cfg)
     return colors and colors[key]
 end
 
--- CC highlight border using Blizzard debuff-type colors.
+local function GetSimpleCustomBorderSpec(borderStyle, isCropped, hasColor)
+    if borderStyle == "nameplatecooldowns" then
+        return C.NC_BORDER_TEX, 0, 1, 0, 1, 1
+    elseif borderStyle == "thin" then
+        return C.AURA_BORDER_TEX .. "ThinBorder", 4/64, 60/64, 4/64, 60/64, 1
+    elseif borderStyle == "square" then
+        return C.AURA_BORDER_TEX .. "SquareBorder", 4/64, 60/64, 4/64, 60/64, 1
+    elseif borderStyle == "thinsquare" then
+        return C.AURA_BORDER_TEX .. "ThinSquareBorder", 5/64, 59/64, 5/64, 59/64, 1
+    elseif borderStyle == "tidyplates" then
+        if hasColor then
+            if isCropped then
+                return C.TIDYPLATES_TEX .. "AuraFrameHighlightWide", 0/32, 30/32, 5/32, 23/32, 2
+            end
+            return C.TIDYPLATES_TEX .. "AuraFrameHighlightSquare", 6/32, 26/32, 5/32, 23/32, 2
+        else
+            if isCropped then
+                return C.TIDYPLATES_TEX .. "AuraFrameWide", 1/32, 29/32, 6/32, 22/32, 1
+            end
+            return C.TIDYPLATES_TEX .. "AuraFrameSquare", 7/32, 25/32, 6/32, 22/32, 1
+        end
+    end
+    return nil
+end
+
+-- CC highlight border using Blizzard debuff-type colors or custom border styles.
 local function ApplyPriorityHighlight(icon, aura, cfg)
     if not icon then return end
     if not icon.priorityBorder then
@@ -1016,10 +1117,42 @@ local function ApplyPriorityHighlight(icon, aura, cfg)
         icon.priorityBorder:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", 1, -1)
     end
 
+    local borderStyle = (cfg and cfg.debuffBorderStyle) or "default"
+    local isCropped = (cfg and cfg.debuffCroppedStyle == true)
     local color = ResolveAuraBorderColor(aura, cfg)
 
+    if borderStyle == "none" then
+        if icon.customBorderTex then icon.customBorderTex:Hide() end
+        if icon.duiIconFrame then icon.duiIconFrame:Hide() end
+        icon.priorityBorder:Hide()
+        return
+    end
+
+    local customTex, tcL, tcR, tcT, tcB, overhang = GetSimpleCustomBorderSpec(borderStyle, isCropped, color ~= nil)
+    if customTex then
+        if not icon.customBorderTex then
+            icon.customBorderTex = (icon.frameLayer or icon):CreateTexture(nil, "OVERLAY")
+        end
+        icon.customBorderTex:SetTexture(customTex)
+        icon.customBorderTex:SetTexCoord(tcL, tcR, tcT, tcB)
+        icon.customBorderTex:ClearAllPoints()
+        icon.customBorderTex:SetPoint("TOPLEFT", icon, "TOPLEFT", -overhang, overhang)
+        icon.customBorderTex:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", overhang, -overhang)
+        if color then
+            icon.customBorderTex:SetVertexColor(color.r, color.g, color.b, 1)
+        else
+            icon.customBorderTex:SetVertexColor(1, 1, 1, 1)
+        end
+        icon.customBorderTex:Show()
+        if icon.duiIconFrame then icon.duiIconFrame:Hide() end
+        icon.priorityBorder:Hide()
+        return
+    elseif icon.customBorderTex then
+        icon.customBorderTex:Hide()
+    end
+
     -- The frame buries priorityBorder's 1px overhang, so it carries the CC colour instead.
-    if icon.duiIconFrame and IsDebuffIconBorderEnabled(cfg) then
+    if icon.duiIconFrame and IsDebuffIconBorderEnabled(cfg) and not isCropped then
         if addon.SetIconFrameTextureTinted then
             addon.SetIconFrameTextureTinted(icon.duiIconFrame, color ~= nil)
         end
@@ -1057,7 +1190,7 @@ SwipeStyle.vertical = {
         if icon._swipeFill then return end
         local fill = icon:CreateTexture(nil, "OVERLAY", nil, 1)
         fill:SetTexture("Interface\\Buttons\\WHITE8X8")
-        fill:SetVertexColor(0, 0, 0, 0.65)
+        fill:SetVertexColor(0, 0, 0, 0.80)
         fill:SetPoint("TOPLEFT", icon, "TOPLEFT", 0, 0)
         fill:SetPoint("TOPRIGHT", icon, "TOPRIGHT", 0, 0)
         fill:SetHeight(SWIPE_MIN)
@@ -1088,7 +1221,7 @@ SwipeStyle.pie = {
         for i = 1, 4 do
             local tex = icon:CreateTexture(nil, "OVERLAY", nil, 1)
             tex:SetTexture("Interface\\Buttons\\WHITE8X8")
-            tex:SetVertexColor(0, 0, 0, 0.65)
+            tex:SetVertexColor(0, 0, 0, 0.80)
             tex:Hide()
             quadrants[i] = tex
         end
@@ -1136,12 +1269,12 @@ SwipeStyle.pie = {
 -- squareSwirl: pre-rendered square radial flipbook. 3.3.5a cannot mask a
 -- diagonal/radial region at runtime, so each atlas cell is one ready state.
 local SQUARE_SWIRL_TEXTURE = "Interface\\AddOns\\DragonUI\\Textures\\Nameplates\\cooldown-square-swirl-edge"
-local SQUARE_SWIRL_GRID = 30
+local SQUARE_SWIRL_GRID = 15
 local SQUARE_SWIRL_FRAMES = SQUARE_SWIRL_GRID * SQUARE_SWIRL_GRID
--- 32px frames in 34px cells: the 1px copied border keeps filtering off the next frame's needle.
-local SQUARE_SWIRL_CELL = 34 / 1024
-local SQUARE_SWIRL_BORDER = 1 / 1024
-local SQUARE_SWIRL_SPAN = 32 / 1024
+-- 32px frames in 34px cells inside a 512x512 TGA (WoW's 512px TGA limit): 1px copied border prevents bleed.
+local SQUARE_SWIRL_CELL = 34 / 512
+local SQUARE_SWIRL_BORDER = 1 / 512
+local SQUARE_SWIRL_SPAN = 32 / 512
 
 local function SetSquareSwirlFrame(tex, frame)
     local left = (frame % SQUARE_SWIRL_GRID) * SQUARE_SWIRL_CELL + SQUARE_SWIRL_BORDER
@@ -1155,6 +1288,7 @@ SwipeStyle.squareSwirl = {
         local tex = icon:CreateTexture(nil, "OVERLAY", nil, 1)
         tex:SetAllPoints(icon)
         tex:SetTexture(SQUARE_SWIRL_TEXTURE)
+        tex:SetAlpha(0.85)
         tex:Hide()
         icon._swipeSquareSwirl = tex
         icon._swipeSquareSwirlFrame = nil
@@ -1255,24 +1389,32 @@ local function HideSwipeCooldown(icon)
 end
 
 -- Re-level debuff icon children with minaDebuffHost after depth sort.
-function NP.auras.ApplyDebuffIconFrameLevels(host)
+function NP.auras.ApplyDebuffIconFrameLevels(host, flat)
     if not host or not host.icons then return end
+    if flat == nil then
+        flat = host._depthFlat == true
+    else
+        host._depthFlat = flat and true or false
+    end
     local base = (host.GetFrameLevel and host:GetFrameLevel()) or 0
+    local iconLvl = flat and base or (base + 1)
+    local frameLvl = flat and base or (base + 2)
+    local textLvl = flat and base or (base + 3)
     -- Guard SetFrameLevel when icon already at target level (runs every depth tick).
     for _, icon in ipairs(host.icons) do
         if icon.SetFrameLevel then
-            if not icon.GetFrameLevel or icon:GetFrameLevel() ~= base + 1 then
-                icon:SetFrameLevel(base + 1)
+            if not icon.GetFrameLevel or icon:GetFrameLevel() ~= iconLvl then
+                icon:SetFrameLevel(iconLvl)
             end
         end
         if icon.frameLayer and icon.frameLayer.SetFrameLevel then
-            if not icon.frameLayer.GetFrameLevel or icon.frameLayer:GetFrameLevel() ~= base + 2 then
-                icon.frameLayer:SetFrameLevel(base + 2)
+            if not icon.frameLayer.GetFrameLevel or icon.frameLayer:GetFrameLevel() ~= frameLvl then
+                icon.frameLayer:SetFrameLevel(frameLvl)
             end
         end
         if icon.textLayer and icon.textLayer.SetFrameLevel then
-            if not icon.textLayer.GetFrameLevel or icon.textLayer:GetFrameLevel() ~= base + 3 then
-                icon.textLayer:SetFrameLevel(base + 3)
+            if not icon.textLayer.GetFrameLevel or icon.textLayer:GetFrameLevel() ~= textLvl then
+                icon.textLayer:SetFrameLevel(textLvl)
             end
         end
     end
@@ -1336,39 +1478,50 @@ function NP.auras.RenderDebuffWidgets(host, cachedAuras, maxIcons, cfg)
             host.icons[shown] = icon
         end
         local size = iconSize * DebuffRuntime.GetAuraSizeScale(aura, cfg)
-        icon:SetSize(size, size)
+        local isCropped = (cfg and cfg.debuffCroppedStyle == true)
+        local borderStyle = (cfg and cfg.debuffBorderStyle) or "default"
+        local useFramed = framed and (borderStyle == "default") and (not isCropped)
+        local iconH = isCropped and max(10, floor(size * 0.65 + 0.5)) or size
+        local iconW = isCropped and floor(iconH * (26.5 / 14.5) + 0.5) or size
+        icon:SetSize(iconW, iconH)
         if icon.duiIconFrame then
-            if framed then
+            if useFramed then
                 addon.LayoutIconFrameTexture(icon.duiIconFrame, icon, size)
                 icon.duiIconFrame:Show()
             else
                 icon.duiIconFrame:Hide()
             end
         end
-        if icon._duiFramedArt ~= framed then
-            icon._duiFramedArt = framed
-            if framed then
+        local artKey = (isCropped and "cropped") or (useFramed and "framed") or "plain"
+        if icon._duiFramedArt ~= artKey then
+            icon._duiFramedArt = artKey
+            if isCropped then
+                icon.texture:SetTexCoord(0.07, 0.93, 0.23, 0.77)
+            elseif useFramed then
                 icon.texture:SetTexCoord(0.05, 0.95, 0.05, 0.95)
             else
-                icon.texture:SetTexCoord(0, 1, 0, 1)
+                icon.texture:SetTexCoord(0.06, 0.94, 0.06, 0.94)
             end
         end
         icon:ClearAllPoints()
         -- Bottom-aligned so a bigger rank grows upward instead of shifting the row.
         if shown == 1 then
             icon:SetPoint("BOTTOMLEFT", host, "BOTTOMLEFT", 0, 0)
-            rowWidth = size
+            rowWidth = iconW
         else
-            local gap = 2 + (framed and addon.GetIconFrameGap(size, 2) or 0)
+            local gap = 2 + (useFramed and addon.GetIconFrameGap(size, 2) or 0)
             icon:SetPoint("BOTTOMLEFT", host.icons[shown - 1], "BOTTOMRIGHT", gap, 0)
-            rowWidth = rowWidth + gap + size
+            rowWidth = rowWidth + gap + iconW
         end
-        if size > tallest then tallest = size end
+        if iconH > tallest then tallest = iconH end
         icon.texture:SetTexture(aura.texture)
         icon.text:SetText(aura.count and aura.count > 1 and aura.count or "")
         icon.expiration = aura.expiration
+        icon._duration = aura.duration
         ApplyPriorityHighlight(icon, aura, cfg)
         ApplySwipeCooldown(icon, aura, cfg)
+        local cdFontPath = ResolveSimpleCooldownFont(cfg and cfg.debuffCooldownFont)
+        local cdColorMode = (cfg and cfg.debuffCooldownColorMode) or "white"
         local cdFontSize, countFontSize = cooldownFontSize, 9
         if modernText then
             -- As on retail, timer and stack count scale with the icon: enlarged auras grow theirs.
@@ -1376,18 +1529,26 @@ function NP.auras.RenderDebuffWidgets(host, cachedAuras, maxIcons, cfg)
             countFontSize = max(7, floor(size * 0.5 + 0.5))
         end
         icon._cdFontSize = cdFontSize
-        -- Re-apply SetFont only on size change.
-        if icon._appliedCdFontSize ~= cdFontSize then
-            icon.cooldownText:SetFont("Fonts\\FRIZQT__.TTF", cdFontSize, "OUTLINE")
+        -- Re-apply SetFont only on size or font change.
+        if icon._appliedCdFontSize ~= cdFontSize or icon._appliedCdFontPath ~= cdFontPath then
+            if not icon.cooldownText:SetFont(cdFontPath, cdFontSize, "OUTLINE") then
+                icon.cooldownText:SetFont("Fonts\\FRIZQT__.TTF", cdFontSize, "OUTLINE")
+            end
             icon._appliedCdFontSize = cdFontSize
+            icon._appliedCdFontPath = cdFontPath
         end
         if icon._appliedCountFontSize ~= countFontSize then
             icon.text:SetFont("Fonts\\FRIZQT__.TTF", countFontSize, "OUTLINE")
             icon._appliedCountFontSize = countFontSize
         end
-        ApplyCooldownTextAnchor(icon, cooldownTextAnchor)
+        local effectiveAnchor = (cfg and cfg.debuffTidyPlatesTimer == true)
+            and "tidyplates" or cooldownTextAnchor
+        ApplyCooldownTextAnchor(icon, effectiveAnchor)
         if showCooldown then
-            local txt = FormatAuraTimeLeft((aura.expiration or 0) - GetTime())
+            local rem = (aura.expiration or 0) - GetTime()
+            local cr, cg, cb = ResolveSimpleCooldownColor(cdColorMode, rem, aura.duration or icon._swipeDuration)
+            icon.cooldownText:SetTextColor(cr, cg, cb)
+            local txt = FormatAuraTimeLeft(rem)
             icon.cooldownText:SetText(txt)
             icon.cooldownText:Show()
             icon._lastCdText = txt
@@ -1432,7 +1593,7 @@ function NP.auras.ResolvePlateDebuffGUID(plateData)
     local reaction, ptype = NP.native_style.GetPlateReaction(plateData)
     if reaction == "FRIENDLY" then
         -- Player names are unique per realm, so a name match is proof enough for an ally.
-        if not (NP.config.GetCfg().showFriendlyAuras and ptype == "PLAYER" and plateData.plateName) then
+        if not (ShouldScanFriendlyAuras(NP.config.GetCfg()) and ptype == "PLAYER" and plateData.plateName) then
             return nil
         end
         return NP.identity.GetGroupGUIDByName(plateData.plateName)
@@ -1476,6 +1637,9 @@ function NP.auras.SyncDebuffs(plateData, hintedUnit)
     local cfg = NP.config.GetCfg()
     if cfg.showDebuffs == false then
         NP.state.HidePlateDebuffs(plateData)
+        if NP.cooldowns and NP.cooldowns.SyncPlate then
+            NP.cooldowns.SyncPlate(plateData, hintedUnit, NP.state.GetPlateGUID(plateData))
+        end
         if NP.widgets and NP.widgets.ReflowTopOverlays then
             NP.widgets.ReflowTopOverlays(plateData)
         end
@@ -1486,6 +1650,9 @@ function NP.auras.SyncDebuffs(plateData, hintedUnit)
     if cfg.debuffOnlyTargetFocus
         and not (NP.identity.IsTargetPlate(plateData) or NP.identity.IsFocusPlate(plateData)) then
         NP.state.HidePlateDebuffs(plateData)
+        if NP.cooldowns and NP.cooldowns.SyncPlate then
+            NP.cooldowns.SyncPlate(plateData, hintedUnit, NP.state.GetPlateGUID(plateData))
+        end
         if NP.widgets and NP.widgets.ReflowTopOverlays then
             NP.widgets.ReflowTopOverlays(plateData)
         end
@@ -1506,7 +1673,7 @@ function NP.auras.SyncDebuffs(plateData, hintedUnit)
         local token = plateData.namePlateUnitToken
         if token and UnitExists(token) and NP.identity.UnitNameMatchesPlate(token, plateData) then
             unit = token
-        elseif cfg.showFriendlyAuras
+        elseif ShouldScanFriendlyAuras(cfg)
             and NP.native_style.GetPlateReaction(plateData) == "FRIENDLY" then
             unit = NP.identity.GetGroupUnitByName(plateData.plateName)
         end
@@ -1536,7 +1703,16 @@ function NP.auras.SyncDebuffs(plateData, hintedUnit)
         guid = nil
     end
 
-    if guid then
+    if cfg.auraMode == "advanced" and NP.aura_advanced and NP.aura_advanced.SyncPlate then
+        -- Hide simple host without hiding advanced host.
+        SetAuraPoller(host, false)
+        host._renderGUID = nil
+        host:Hide()
+        NP.aura_advanced.SyncPlate(plateData, unit, guid)
+    elseif guid then
+        if NP.aura_advanced and NP.aura_advanced.HidePlate then
+            NP.aura_advanced.HidePlate(plateData)
+        end
         -- Plate colour, not the token: a friendly plate without one must still filter as friendly.
         local isFriendlyPlate = NP.native_style.GetPlateReaction(plateData) == "FRIENDLY"
         local cached = DebuffRuntime.GetCachedAuras(guid, maxIcons, cfg, isFriendlyPlate)
@@ -1546,6 +1722,9 @@ function NP.auras.SyncDebuffs(plateData, hintedUnit)
     else
         -- Without a resolvable GUID, hide this widget without invalidating caches.
         NP.state.HidePlateDebuffs(plateData)
+    end
+    if NP.cooldowns and NP.cooldowns.SyncPlate then
+        NP.cooldowns.SyncPlate(plateData, unit, guid)
     end
     if NP.widgets and NP.widgets.ReflowTopOverlays then
         NP.widgets.ReflowTopOverlays(plateData)
@@ -1666,7 +1845,7 @@ function NP.auras.HandleCombatLog(timestamp, event, sourceGUID, sourceName, sour
     local auraType = select(1, ...)
     local cfg = NP.config.GetCfg()
     local isBuff = auraType == "BUFF"
-    if isBuff and not (cfg.showBuffs or cfg.showFriendlyAuras) then
+    if isBuff and not (ShouldScanEnemyBuffs(cfg) or ShouldScanFriendlyAuras(cfg)) then
         return
     end
     if type(auraType) == "string" and auraType ~= "DEBUFF" and not isBuff then
@@ -1677,14 +1856,14 @@ function NP.auras.HandleCombatLog(timestamp, event, sourceGUID, sourceName, sour
     end
     local destIsFriendly = destFlags and COMBATLOG_OBJECT_REACTION_FRIENDLY
         and bit.band(destFlags, COMBATLOG_OBJECT_REACTION_FRIENDLY) ~= 0
-    if destIsFriendly and not cfg.showFriendlyAuras then
+    if destIsFriendly and not ShouldScanFriendlyAuras(cfg) then
         return
     end
     spellId = tonumber(spellId)
     if not destGUID or not spellId then
         return
     end
-    if destIsFriendly and not DebuffRuntime.IsAllyAuraWanted(spellId, cfg, isBuff) then
+    if destIsFriendly and cfg.auraMode ~= "advanced" and not DebuffRuntime.IsAllyAuraWanted(spellId, cfg, isBuff) then
         return
     end
     -- Player name -> GUID for the name-based lookup fallback (allies included once enabled).

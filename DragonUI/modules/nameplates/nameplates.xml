@@ -12,7 +12,10 @@
     <Script file="features\threat.lua"/>
     <Script file="features\tap.lua"/>
     <Script file="features\castbar.lua"/>
+    <Script file="features\aura_categories.lua"/>
     <Script file="features\auras.lua"/>
+    <Script file="features\aura_advanced.lua"/>
+    <Script file="features\cooldowns.lua"/>
     <Script file="pipeline\layout.lua"/>
     <Script file="pipeline\gather.lua"/>
     <Script file="features\clickbox.lua"/>
@@ -20,6 +23,7 @@
     <Script file="features\combo.lua"/>
     <Script file="features\elite.lua"/>
     <Script file="features\retail_chrome.lua"/>
+    <Script file="features\tidyplates_chrome.lua"/>
     <Script file="features\quest.lua"/>
     <Script file="features\quest_providers.lua"/>
     <Script file="features\quest_coexist.lua"/>

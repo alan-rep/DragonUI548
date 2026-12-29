@@ -194,6 +194,12 @@ function NP.state.ClearPlateGUID(plateData)
 end
 
 function NP.state.HidePlateDebuffs(plateData)
+    if NP.aura_advanced and NP.aura_advanced.HidePlate then
+        NP.aura_advanced.HidePlate(plateData)
+    end
+    if NP.cooldowns and NP.cooldowns.HidePlate then
+        NP.cooldowns.HidePlate(plateData)
+    end
     local host = plateData and plateData.minaDebuffHost
     if not host then
         return

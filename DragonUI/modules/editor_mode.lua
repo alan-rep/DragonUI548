@@ -227,12 +227,28 @@ local function ApplyExtraActionButtonPosition()
         return
     end
 
+    -- In MoP 5.4.8, ExtraActionBarFrame is parented to MainMenuBar, which noop.lua fades to alpha 0.
+    if bar:GetParent() ~= UIParent then
+        bar:SetParent(UIParent)
+    end
+
+    bar.ignoreFramePositionManager = true
     bar:SetScale(scale)
+    bar:ClearAllPoints()
     if cfg.custom_position then
-        bar.ignoreFramePositionManager = true
-        bar:ClearAllPoints()
         bar:SetPoint(cfg.anchor or "CENTER", UIParent, cfg.anchor or "CENTER",
             (cfg.posX or 0) / scale, (cfg.posY or 0) / scale)
+    else
+        bar:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, EXTRA_ACTION_DEFAULT_Y / scale)
+    end
+
+    -- Ensure the bar isn't stuck at alpha 0 when active and not mid-animation.
+    if HasExtraActionBar and HasExtraActionBar() and bar:IsShown() then
+        local introPlaying = bar.intro and bar.intro:IsPlaying()
+        local outroPlaying = bar.outro and bar.outro:IsPlaying()
+        if not introPlaying and not outroPlaying and bar:GetAlpha() == 0 then
+            bar:SetAlpha(1)
+        end
     end
 end
 
@@ -241,13 +257,13 @@ addon.ApplyExtraActionButtonPosition = ApplyExtraActionButtonPosition
 local function RestoreExtraActionButtonDefaultPosition()
     local bar = _G.ExtraActionBarFrame
     if not bar or InCombatLockdown() then return end
-    bar.ignoreFramePositionManager = false
+    if bar:GetParent() ~= UIParent then
+        bar:SetParent(UIParent)
+    end
+    bar.ignoreFramePositionManager = true
     bar:SetScale(1.0)
     bar:ClearAllPoints()
     bar:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, EXTRA_ACTION_DEFAULT_Y)
-    if UIParent_ManageFramePositions then
-        UIParent_ManageFramePositions()
-    end
 end
 
 local function PersistExtraActionMoverPosition()
@@ -341,6 +357,7 @@ local function SetupExtraActionButtonMover()
             else
                 extraActionMover:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, EXTRA_ACTION_DEFAULT_Y)
             end
+            ApplyExtraActionButtonPosition()
             extraActionMover:Show()
             if not (_G.ExtraActionBarFrame and _G.ExtraActionBarFrame:IsShown()) then
                 extraActionMover.preview:Show()
@@ -368,6 +385,10 @@ local function SetupExtraActionButtonMover()
             if not x then return true end
             return math.abs(x) <= 1 and math.abs(y - EXTRA_ACTION_DEFAULT_Y) <= 1
         end,
+        onNudge = function()
+            PersistExtraActionMoverPosition()
+            ApplyExtraActionButtonPosition()
+        end,
         onHide = function()
             if extraActionMover.DragonUI_WasDragged or extraActionMover.DragonUI_WasAdjustedByEditor then
                 PersistExtraActionMoverPosition()
@@ -383,6 +404,16 @@ local function SetupExtraActionButtonMover()
         extraActionPositionHooked = true
         if UIParent_ManageFramePositions then
             hooksecurefunc("UIParent_ManageFramePositions", function()
+                ApplyExtraActionButtonPosition()
+            end)
+        end
+        if ExtraActionBar_Update then
+            hooksecurefunc("ExtraActionBar_Update", function()
+                ApplyExtraActionButtonPosition()
+            end)
+        end
+        if _G.ExtraActionBarFrame then
+            _G.ExtraActionBarFrame:HookScript("OnShow", function()
                 ApplyExtraActionButtonPosition()
             end)
         end

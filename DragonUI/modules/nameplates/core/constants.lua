@@ -7,6 +7,11 @@ local NP = addon.Nameplates
 
 NP.const = {
     MINA_TEX = "Interface\\AddOns\\DragonUI\\Textures\\Nameplates\\",
+    TIDYPLATES_TEX = "Interface\\AddOns\\DragonUI\\Textures\\Nameplates\\TidyPlates\\",
+    AURA_BORDER_TEX = "Interface\\AddOns\\DragonUI\\Textures\\Nameplates\\AuraBorders\\",
+    TIDYPLATES_FONT = "Interface\\AddOns\\DragonUI\\Fonts\\RobotoCondensed-Bold.ttf",
+    NC_FONT = "Interface\\AddOns\\DragonUI\\Fonts\\teen_bold.ttf",
+    NC_BORDER_TEX = "Interface\\AddOns\\DragonUI\\Textures\\Nameplates\\AuraBorders\\NCBorder",
     CAST_TEX_ATLAS = "Interface\\AddOns\\DragonUI\\Textures\\Castbar\\uicastingbar2x",
     CAST_SHIELD_UV = { 0.000976562, 0.0742188, 0.796875, 0.970703 },
     CAST_SHIELD_SIZE_W = 1.6,

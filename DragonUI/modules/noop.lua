@@ -18,7 +18,7 @@ local RETIRED_BAR_PARTS = {
 
 local UNMANAGED_POSITION_KEYS = {
     "MultiBarLeft", "MultiBarRight", "MultiBarBottomLeft", "MultiBarBottomRight", "ShapeshiftBarFrame", "StanceBarFrame",
-    "PossessBarFrame", "PETACTIONBAR_YPOS", "MultiCastActionBarFrame", "MULTICASTACTIONBAR_YPOS",
+    "PossessBarFrame", "PETACTIONBAR_YPOS", "MultiCastActionBarFrame", "MULTICASTACTIONBAR_YPOS", "ExtraActionBarFrame",
 }
 
 -- PossessBarFrame is a child of the faded MainMenuBar; Blizzard still shows and hides it, we only move it.
@@ -106,6 +106,11 @@ local function ApplyNoopChangesImpl()
         if IsLoggedIn() then
             SkinPossessButtons()
         end
+    end
+
+    -- ExtraActionBarFrame is a child of the faded MainMenuBar in MoP 5.4.8; reparent it so it stays visible.
+    if ExtraActionBarFrame and ExtraActionBarFrame:GetParent() ~= UIParent then
+        ExtraActionBarFrame:SetParent(UIParent)
     end
     
     -- Kill ExhaustionTick OnUpdate to prevent Blizzard nil crashes

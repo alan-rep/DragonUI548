@@ -32,7 +32,10 @@ local LEVEL_OFFSETS = {
     -- Reserved above every other sibling: ApplyDebuffIconFrameLevels stacks
     -- icon (+1) and text (+3) off this value, which must clear minaTarget.
     minaDebuffHost = 9,
-    _comboHost = 5,
+    minaAdvAuraHost = 9,
+    minaCooldownHost = 9,
+    -- Above minaTarget (6) so pips on barTop/barBottom draw over the target border, still below auras (9).
+    _comboHost = 7,
     -- Target highlight above bar chrome and overlays.
     minaTarget = 6,
 }
@@ -43,7 +46,14 @@ local BGH_FRAME_OFFSET = 4
 local depthOrdered = {}
 local depthDepths = {}
 local function DepthSortComparator(a, b)
-    return (depthDepths[a] or 0) > (depthDepths[b] or 0)
+    local da = depthDepths[a] or 0
+    local db = depthDepths[b] or 0
+    if da ~= db then
+        return da > db
+    end
+    local na = (a.plate and a.plate.GetName and a.plate:GetName()) or ""
+    local nb = (b.plate and b.plate.GetName and b.plate:GetName()) or ""
+    return na < nb
 end
 
 -- This client caps a raise at +128 levels per SetFrameLevel call (lowering is uncapped).
@@ -79,28 +89,47 @@ local function SetDepthFrameLevel(plateData, frame, level)
 end
 
 -- Lays the plate's own frames out above visualRoot's level; shared by the depth pass and its restore.
-local function ApplyStackLevels(plateData, base)
+-- When flat is true (MoP 5.4.8 non-target plates), every child frame shares `base` (0) so
+-- Blizzard's C++ 3D Z-sort orders whole plates cleanly without interleaving text/borders over bars.
+local function ApplyStackLevels(plateData, base, flat)
+    local cfg = NP.config and NP.config.GetCfg and NP.config.GetCfg()
+    local comboOverAuras = cfg and cfg.classResourceNoAuraGap == true
     for key, offset in pairs(LEVEL_OFFSETS) do
         local frame = plateData[key]
         if frame and frame.SetFrameLevel then
-            SetFrameLevelFully(frame, base + offset)
+            local effOffset = (key == "_comboHost" and comboOverAuras) and 14 or offset
+            SetFrameLevelFully(frame, flat and base or (base + effOffset))
         end
+    end
+    local hp = plateData.minaHp
+    if hp and hp.minaBr and hp.minaBr.SetFrameLevel then
+        SetFrameLevelFully(hp.minaBr, flat and base or (hp:GetFrameLevel() + 2))
+    end
+    local po = plateData.minaPo
+    if po and po.minaBr and po.minaBr.SetFrameLevel then
+        SetFrameLevelFully(po.minaBr, flat and base or (po:GetFrameLevel() + 2))
     end
     -- Debuff icons can postdate the host's last level; re-level them so the swipe stays in the band.
     if plateData.minaDebuffHost and NP.auras and NP.auras.ApplyDebuffIconFrameLevels then
-        NP.auras.ApplyDebuffIconFrameLevels(plateData.minaDebuffHost)
+        NP.auras.ApplyDebuffIconFrameLevels(plateData.minaDebuffHost, flat)
+    end
+    if plateData.minaAdvAuraHost and NP.aura_advanced and NP.aura_advanced.ApplyFrameLevels then
+        NP.aura_advanced.ApplyFrameLevels(plateData, flat and base or (base + 9), flat)
+    end
+    if plateData.minaCooldownHost and NP.cooldowns and NP.cooldowns.ApplyFrameLevels then
+        NP.cooldowns.ApplyFrameLevels(plateData, flat and base or (base + 9), flat)
     end
     local plate = plateData.plate
     if plate and plate.BGHframe and plate.BGHframe.SetFrameLevel then
-        SetFrameLevelFully(plate.BGHframe, base + BGH_FRAME_OFFSET)
+        SetFrameLevelFully(plate.BGHframe, flat and base or (base + BGH_FRAME_OFFSET))
     end
     local cast = plateData.minaCast
     if cast then
         if plateData.minaCastSpark and plateData.minaCastSpark.SetFrameLevel then
-            SetFrameLevelFully(plateData.minaCastSpark, cast:GetFrameLevel() + 3)
+            SetFrameLevelFully(plateData.minaCastSpark, flat and base or (cast:GetFrameLevel() + 3))
         end
         if cast.minaCastShield and cast.minaCastShield.SetFrameLevel then
-            SetFrameLevelFully(cast.minaCastShield, cast:GetFrameLevel() - 1)
+            SetFrameLevelFully(cast.minaCastShield, flat and base or math.max(0, cast:GetFrameLevel() - 1))
         end
     end
 end
@@ -116,12 +145,17 @@ function NP.layout.RestorePlateDepthOrdering(plateData)
     -- Rebuilt from the plate: replayed saved levels were read post-drag and got dragged again.
     local visualRoot = plateData.visualRoot
     if plateData._depthOrderingApplied and plate and visualRoot then
+        if plateData._depthAppliedStrata and visualRoot.SetFrameStrata then
+            visualRoot:SetFrameStrata((plate.GetFrameStrata and plate:GetFrameStrata()) or "BACKGROUND")
+        end
         SetFrameLevelFully(visualRoot, plate:GetFrameLevel() + 1)
-        ApplyStackLevels(plateData, visualRoot:GetFrameLevel())
+        ApplyStackLevels(plateData, visualRoot:GetFrameLevel(), false)
     end
     plateData._depthOrderingApplied = nil
-    plateData._depthAppliedIndex = nil
+    plateData._depthAppliedBase = nil
     plateData._depthAppliedCfgRev = nil
+    plateData._depthAppliedStrata = nil
+    plateData._depthFlat = nil
 end
 
 local function RestoreDepthFrameLevels()
@@ -307,16 +341,39 @@ function NP.layout.UpdateDepthOrdering(elapsed)
     for _, plateData in pairs(NP.module.plates) do
         local plate = plateData and plateData.plate
         local visual = plateData and (plateData.visualRoot or plate)
-        if plate and visual and plate.IsShown and plate:IsShown() and visual.GetEffectiveDepth then
-            local depth = visual:GetEffectiveDepth()
-            if depth and depth > 0 then
-                -- Target sorts on top.
-                if NP.identity.IsTargetPlateVisual(plateData) then
-                    depth = -1
+        if plate and visual and plate.IsShown and plate:IsShown() then
+            local isTarget = NP.identity.IsTargetPlateVisual(plateData)
+            local isMouseover = (not isTarget) and NP.identity.IsMouseoverPlate
+                and NP.identity.IsMouseoverPlate(plateData) or false
+            local depth
+            if isTarget then
+                -- Target always sorts strictly on top (and in LOW strata).
+                depth = -2
+            elseif isMouseover then
+                -- Mouseover sorts above normal background plates (TidyPlates-style).
+                depth = -1
+            else
+                if visual.GetEffectiveDepth then
+                    depth = visual:GetEffectiveDepth()
                 end
-                ordered[#ordered + 1] = plateData
-                depths[plateData] = depth
+                if (not depth or depth <= 0) and plate.GetEffectiveDepth then
+                    depth = plate:GetEffectiveDepth()
+                end
+                if not depth or depth <= 0 then
+                    -- MoP 5.4.8 removed GetEffectiveDepth() and exposes no 3D distance or camera pitch API.
+                    -- Assign each plate a stable creation-order rank (TidyPlates 3.3.5a style) with distinct
+                    -- FrameLevel bands so plates stay 100% opaque and never flip when tilting the camera.
+                    local fixedOrder = plateData._depthFixedOrder
+                    if not fixedOrder then
+                        fixedOrder = (NP.module._nextFixedDepthOrder or 0) + 1
+                        NP.module._nextFixedDepthOrder = fixedOrder
+                        plateData._depthFixedOrder = fixedOrder
+                    end
+                    depth = fixedOrder
+                end
             end
+            ordered[#ordered + 1] = plateData
+            depths[plateData] = depth
         end
     end
 
@@ -326,22 +383,32 @@ function NP.layout.UpdateDepthOrdering(elapsed)
     for index = 1, #ordered do
         local plateData = ordered[index]
         local plate = plateData.plate
-        local base = index * DEPTH_LEVEL_STEP
+        local d = depths[plateData]
+        local isTarget = (d == -2)
+        local flat = false
+        local base = isTarget and 0 or (index * DEPTH_LEVEL_STEP)
         local visualRoot = plateData.visualRoot
+        local wantStrata = isTarget and "LOW" or "BACKGROUND"
+        local strataChanged = visualRoot and visualRoot.SetFrameStrata
+            and (plateData._depthAppliedStrata ~= wantStrata
+                or (visualRoot.GetFrameStrata and visualRoot:GetFrameStrata() ~= wantStrata))
         -- The client lifts a hovered or targeted plate 10 levels, dragging the stack out of its band.
         local drifted = visualRoot and visualRoot:GetFrameLevel() ~= base
-        -- Skip SetFrameLevel when depth band unchanged; _depthDirty/cfgRev force reapply.
-        if plateData._depthAppliedIndex == index
+        -- Skip SetFrameLevel when depth band unchanged; _depthDirty/cfgRev/strataChanged/flat force reapply.
+        if plateData._depthAppliedBase == base
+            and plateData._depthFlat == flat
             and plateData._depthAppliedCfgRev == cfgRev
             and not plateData._depthDirty
             and not drifted
+            and not strataChanged
             and not (plateData._depthPlatePending and not InCombatLockdown()) then
             -- Sync BGHframe when attached mid-life.
             if plate and plate.BGHframe and plate.BGHframe.SetFrameLevel then
-                SetDepthFrameLevel(plateData, plate.BGHframe, base + BGH_FRAME_OFFSET)
+                SetDepthFrameLevel(plateData, plate.BGHframe, flat and base or (base + BGH_FRAME_OFFSET))
             end
         else
-            plateData._depthAppliedIndex = index
+            plateData._depthAppliedBase = base
+            plateData._depthFlat = flat
             plateData._depthAppliedCfgRev = cfgRev
             plateData._depthDirty = nil
             plateData._depthPlatePending = nil
@@ -356,10 +423,14 @@ function NP.layout.UpdateDepthOrdering(elapsed)
                 SetFrameLevelFully(plate, originalLevel)
                 plateData._depthOriginalLevels[plate] = nil
             end
+            if visualRoot and visualRoot.SetFrameStrata and strataChanged then
+                visualRoot:SetFrameStrata(wantStrata)
+                plateData._depthAppliedStrata = wantStrata
+            end
             if visualRoot and visualRoot.SetFrameLevel then
                 SetDepthFrameLevel(plateData, visualRoot, base)
             end
-            ApplyStackLevels(plateData, base)
+            ApplyStackLevels(plateData, base, flat)
         end
         NP.module._depthOrderingApplied = true
     end
@@ -380,6 +451,7 @@ local VISUAL_ALPHA_FIELDS = {
     "minaPoPct",
     "minaPoTextRow",
     "minaDebuffHost",
+    "minaAdvAuraHost",
     "_comboHost",
     "_eliteIcon",
     "_totemIcon",
@@ -433,6 +505,23 @@ function NP.layout.SetPlateVisualAlpha(plateData, alpha)
             partyCast:SetAlpha(compensatedAlpha)
         end
     end
+    local cdHost = plateData.minaCooldownHost
+    if cdHost and cdHost.SetAlpha then
+        local cfg = NP.config and NP.config.GetCfg and NP.config.GetCfg()
+        local cdCfg = cfg and cfg.cooldowns
+        local targetCdAlpha
+        if alpha <= 0.001 then
+            targetCdAlpha = 0
+        elseif not cdCfg or cdCfg.followPlateAlpha ~= false then
+            targetCdAlpha = compensatedAlpha
+        else
+            targetCdAlpha = math.min(1.0, 1.0 / nativeAlpha)
+        end
+        local curCdAlpha = cdHost:GetAlpha() or 1
+        if math.abs(curCdAlpha - targetCdAlpha) >= 0.005 then
+            cdHost:SetAlpha(targetCdAlpha)
+        end
+    end
 end
 
 -- Size and hit rect are locked in combat, so a hidden plate only shrinks (unclickable, no stacking room) outside it.
@@ -473,6 +562,8 @@ function NP.layout.HideMinaStack(plateData)
         plateData.minaPoPct,
         plateData.minaPoTextRow,
         plateData.minaDebuffHost,
+        plateData.minaAdvAuraHost,
+        plateData.minaCooldownHost,
         plateData._comboHost,
         plateData._eliteIcon,
         plateData._totemIcon,
@@ -834,6 +925,8 @@ NP.layout.SafeSetFont = SafeSetFont
 function NP.layout.ApplyNameplateFonts(plateData)
     local nameSize, powerSize = NP.config.GetNameplateFontSizes()
     local fontPath = NP.config.GetNameplateFont()
+    -- TidyPlates Neon uses a finer 0.5px drop shadow (TidyPlatesCore: SetShadowOffset(0.5, -0.5)).
+    local shadowOff = NP.config.IsTidyPlatesSkin() and 0.5 or 1
 
     local function applyFont(fs, px, flags)
         if not fs then return end
@@ -841,8 +934,8 @@ function NP.layout.ApplyNameplateFonts(plateData)
         if flags then
             -- An outline plus the drop shadow doubles every edge.
             fs:SetShadowColor(0, 0, 0, flags == "" and 1 or 0)
-            fs:SetShadowOffset(1, -1)
         end
+        fs:SetShadowOffset(shadowOff, -shadowOff)
     end
 
     local cfg = NP.config.GetCfg()
@@ -901,6 +994,10 @@ function NP.layout.ApplyNameplateFonts(plateData)
             fs:SetJustifyH("LEFT")
             fs:SetPoint("LEFT", icon, "RIGHT", 2 + offX, offY)
             fs:SetPoint("RIGHT", cast, "RIGHT", -4 + offX, offY)
+        elseif NP.config.IsTidyPlatesSkin() then
+            -- TidyPlates Neon places the spell name centered below the cast bar.
+            fs:SetJustifyH("CENTER")
+            fs:SetPoint("TOP", cast, "BOTTOM", offX, -2 + offY)
         else
             fs:SetJustifyH("CENTER")
             fs:SetPoint("LEFT", cast, "LEFT", 4 + offX, offY)
@@ -928,10 +1025,13 @@ local function ApplyCreationFrameLevels(plateData)
     local visualRoot = plateData.visualRoot
     if not visualRoot then return end
     local base = visualRoot:GetFrameLevel() or 0
+    local cfg = NP.config and NP.config.GetCfg and NP.config.GetCfg()
+    local comboOverAuras = cfg and cfg.classResourceNoAuraGap == true
     for key, offset in pairs(LEVEL_OFFSETS) do
         local frame = plateData[key]
         if frame and frame.SetFrameLevel then
-            frame:SetFrameLevel(base + offset)
+            local effOffset = (key == "_comboHost" and comboOverAuras) and 14 or offset
+            frame:SetFrameLevel(base + effOffset)
         end
     end
     plateData._levelsApplied = true
@@ -982,6 +1082,34 @@ function NP.layout.EnsureMinaStack(plateData)
     end
     local visualRoot = plateData.visualRoot
 
+    if plateData.minaHp then
+        if not plateData.minaNameRow then
+            plateData.minaNameRow = CreateFrame("Frame", nil, visualRoot)
+            plateData.minaNameRow:SetHeight(12)
+        end
+        EnsureBossSkullTexture(plateData)
+        if not plateData.minaCast then
+            plateData.minaCast = NP.castbar.CreateCastMinaBar(visualRoot, plateData)
+            plateData.minaCast:Hide()
+            plateData._depthDirty = true
+        end
+        if not plateData.minaPartyCast then
+            plateData.minaPartyCast = NP.castbar.CreatePartyCastBar(visualRoot, plateData)
+            plateData._depthDirty = true
+        end
+        ApplyCreationFrameLevels(plateData)
+        if not StyledChromeUnchanged(plateData) then
+            NP.widgets.LayoutRaidMarker(plateData)
+            NP.layout.ApplyNameplateFonts(plateData)
+        end
+        return
+    end
+
+    -- Create bars before minaNameRow so even at flat FrameLevel 0 (MoP 5.4.8) the name draws over bars.
+    plateData.minaHp = NP.discovery.CreateMinaBar(visualRoot, C.MINA_TEX .. "bar-fill", 1, 0.1, 0.1)
+    plateData.minaPo = NP.discovery.CreateMinaBar(visualRoot, C.MINA_TEX .. "bar-fill", 0, 0.5, 1)
+    plateData.minaPo:Hide()
+
     if not plateData.minaNameRow then
         plateData.minaNameRow = CreateFrame("Frame", nil, visualRoot)
         plateData.minaNameRow:SetHeight(12)
@@ -991,7 +1119,6 @@ function NP.layout.EnsureMinaStack(plateData)
     if not plateData.minaCast then
         plateData.minaCast = NP.castbar.CreateCastMinaBar(visualRoot, plateData)
         plateData.minaCast:Hide()
-        -- New frame; mark depth dirty for next pass.
         plateData._depthDirty = true
     end
 
@@ -999,19 +1126,6 @@ function NP.layout.EnsureMinaStack(plateData)
         plateData.minaPartyCast = NP.castbar.CreatePartyCastBar(visualRoot, plateData)
         plateData._depthDirty = true
     end
-
-    if plateData.minaHp then
-        ApplyCreationFrameLevels(plateData)
-        if not StyledChromeUnchanged(plateData) then
-            NP.widgets.LayoutRaidMarker(plateData)
-            NP.layout.ApplyNameplateFonts(plateData)
-        end
-        return
-    end
-
-    plateData.minaHp = NP.discovery.CreateMinaBar(visualRoot, C.MINA_TEX .. "bar-fill", 1, 0.1, 0.1)
-    plateData.minaPo = NP.discovery.CreateMinaBar(visualRoot, C.MINA_TEX .. "bar-fill", 0, 0.5, 1)
-    plateData.minaPo:Hide()
 
     plateData.minaTarget = CreateFrame("Frame", nil, visualRoot)
     -- Visual only; no mouse capture.
@@ -1034,10 +1148,11 @@ function NP.layout.EnsureMinaStack(plateData)
 
     local fontPath = NP.config.GetNameplateFont()
     local nameSize = select(1, NP.config.GetNameplateFontSizes())
+    local shadowOff = NP.config.IsTidyPlatesSkin() and 0.5 or 1
 
     plateData.minaName = plateData.minaNameRow:CreateFontString(nil, "OVERLAY")
     SafeSetFont(plateData.minaName, fontPath, nameSize, "")
-    plateData.minaName:SetShadowOffset(1, -1)
+    plateData.minaName:SetShadowOffset(shadowOff, -shadowOff)
     plateData.minaName:SetShadowColor(0, 0, 0, 1)
     plateData.minaName:SetJustifyH("LEFT")
     plateData.minaName:SetNonSpaceWrap(false)
@@ -1048,7 +1163,7 @@ function NP.layout.EnsureMinaStack(plateData)
     -- minaNameRow so it inherits the row's visual alpha.
     plateData.minaSubTitle = plateData.minaNameRow:CreateFontString(nil, "OVERLAY")
     SafeSetFont(plateData.minaSubTitle, fontPath, math.max(8, nameSize - 2), "")
-    plateData.minaSubTitle:SetShadowOffset(1, -1)
+    plateData.minaSubTitle:SetShadowOffset(shadowOff, -shadowOff)
     plateData.minaSubTitle:SetShadowColor(0, 0, 0, 1)
     plateData.minaSubTitle:SetJustifyH("CENTER")
     plateData.minaSubTitle:SetNonSpaceWrap(false)
@@ -1060,7 +1175,7 @@ function NP.layout.EnsureMinaStack(plateData)
 
     plateData.minaHpPct = plateData.minaNameRow:CreateFontString(nil, "OVERLAY")
     SafeSetFont(plateData.minaHpPct, fontPath, nameSize, "")
-    plateData.minaHpPct:SetShadowOffset(1, -1)
+    plateData.minaHpPct:SetShadowOffset(shadowOff, -shadowOff)
     plateData.minaHpPct:SetShadowColor(0, 0, 0, 1)
     plateData.minaHpPct:SetJustifyH("RIGHT")
     plateData.minaHpPct:SetNonSpaceWrap(false)
@@ -1069,7 +1184,7 @@ function NP.layout.EnsureMinaStack(plateData)
 
     plateData.minaHpNum = visualRoot:CreateFontString(nil, "OVERLAY")
     SafeSetFont(plateData.minaHpNum, fontPath, 9, "")
-    plateData.minaHpNum:SetShadowOffset(1, -1)
+    plateData.minaHpNum:SetShadowOffset(shadowOff, -shadowOff)
     plateData.minaHpNum:SetShadowColor(0, 0, 0, 1)
     plateData.minaHpNum:SetJustifyH("LEFT")
     plateData.minaHpNum:SetNonSpaceWrap(false)
@@ -1078,7 +1193,7 @@ function NP.layout.EnsureMinaStack(plateData)
 
     plateData.minaHpBarPct = visualRoot:CreateFontString(nil, "OVERLAY")
     SafeSetFont(plateData.minaHpBarPct, fontPath, 9, "")
-    plateData.minaHpBarPct:SetShadowOffset(1, -1)
+    plateData.minaHpBarPct:SetShadowOffset(shadowOff, -shadowOff)
     plateData.minaHpBarPct:SetShadowColor(0, 0, 0, 1)
     plateData.minaHpBarPct:SetJustifyH("RIGHT")
     plateData.minaHpBarPct:SetNonSpaceWrap(false)
@@ -1092,13 +1207,13 @@ function NP.layout.EnsureMinaStack(plateData)
 
     plateData.minaPoCur = visualRoot:CreateFontString(nil, "OVERLAY")
     SafeSetFont(plateData.minaPoCur, fontPath, 9, "")
-    plateData.minaPoCur:SetShadowOffset(1, -1)
+    plateData.minaPoCur:SetShadowOffset(shadowOff, -shadowOff)
     plateData.minaPoCur:SetShadowColor(0, 0, 0, 1)
     plateData.minaPoCur:SetJustifyH("LEFT")
 
     plateData.minaPoPct = visualRoot:CreateFontString(nil, "OVERLAY")
     SafeSetFont(plateData.minaPoPct, fontPath, 9, "")
-    plateData.minaPoPct:SetShadowOffset(1, -1)
+    plateData.minaPoPct:SetShadowOffset(shadowOff, -shadowOff)
     plateData.minaPoPct:SetShadowColor(0, 0, 0, 1)
     plateData.minaPoPct:SetJustifyH("RIGHT")
 
@@ -1144,10 +1259,11 @@ function NP.layout.AnchorPlateName(plateData, centered, leftInset)
     end
 end
 
--- Elite icon Y: name row above bar, or overlay offset when name sits on bar.
+-- Elite icon Y: name row above bar, or bar level when name sits inside or below the bar.
 function NP.layout.GetNameOverlayIconY()
     local cfg = NP.config.GetCfg()
-    local base = NP.config.IsNameOverlayBar() and (cfg.nameOverlayOffsetY or 0) or 14
+    local pos = NP.config.GetNamePosition()
+    local base = (pos == "inside") and (cfg.nameOverlayOffsetY or 0) or (pos == "below" and 0 or 14)
     return base + (cfg.eliteIconOffsetY or 0)
 end
 
@@ -1201,19 +1317,24 @@ function NP.layout.LayoutMinaStack(plateData)
         plateData.minaThreatTex:SetDrawLayer("BACKGROUND", 1)
     end
 
-    local nameOverlay = NP.config.IsNameOverlayBar()
+    local namePos = NP.config.GetNamePosition()
+    local nameOverlay = (namePos == "inside")
     local nameOverlayY = cfg.nameOverlayOffsetY or 0
     local padX = (cfg.nameRowPaddingX or 0) + (nameOverlay and C.BAR_TEXT_INSET or 0)
 
     if plateData.minaNameRow then
         plateData.minaNameRow:ClearAllPoints()
         plateData.minaNameRow:SetHeight(math.max(10, barH + 2))
-        if nameOverlay then
+        if namePos == "inside" then
             plateData.minaNameRow:SetPoint("LEFT", hp, "LEFT", padX, nameOverlayY)
             plateData.minaNameRow:SetPoint("RIGHT", hp, "RIGHT", -padX, nameOverlayY)
+        elseif namePos == "below" then
+            local belowAnchor = (po and NP.config.IsPowerShown(plateData)) and po or hp
+            plateData.minaNameRow:SetPoint("TOPLEFT", belowAnchor, "BOTTOMLEFT", padX, nameOverlayY)
+            plateData.minaNameRow:SetPoint("TOPRIGHT", belowAnchor, "BOTTOMRIGHT", -padX, nameOverlayY)
         else
-            plateData.minaNameRow:SetPoint("BOTTOMLEFT", hp, "TOPLEFT", padX, 3)
-            plateData.minaNameRow:SetPoint("BOTTOMRIGHT", hp, "TOPRIGHT", -padX, 3)
+            plateData.minaNameRow:SetPoint("BOTTOMLEFT", hp, "TOPLEFT", padX, 3 + nameOverlayY)
+            plateData.minaNameRow:SetPoint("BOTTOMRIGHT", hp, "TOPRIGHT", -padX, 3 + nameOverlayY)
         end
     end
     -- Child widths use row width minus padding.
@@ -1307,10 +1428,13 @@ end
 
 -- Cast bar stack layout
 
--- Power bar occupies a stack slot only while shown.
+-- Power bar and below-bar name row occupy stack slots when shown.
 function NP.layout.GetCastStackAnchor(plateData)
     local hp = plateData and plateData.minaHp
     local po = plateData and plateData.minaPo
+    if NP.config.IsNameBelowBar() and plateData and plateData.minaNameRow and plateData.minaNameRow:IsShown() then
+        return plateData.minaNameRow
+    end
     if hp and po and NP.config.IsPowerShown(plateData) then
         return po
     end

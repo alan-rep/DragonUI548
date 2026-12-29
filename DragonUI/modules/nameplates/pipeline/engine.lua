@@ -281,7 +281,23 @@ function E.SyncRetailStackingCVars()
         end
     end
 
-    if NP.config.IsRetailBehavior() and cfg.retailStackingEnabled == true then
+    local currentMotion = GetCVar("nameplateMotion")
+    if currentMotion ~= nil then
+        -- MoP 5.4.8+: nameplateMotion (0 = Overlapping, 1 = Stacking, 2 = Spreading) replaced nameplateAllowOverlap.
+        -- Force Overlapping (0) while DragonUI's custom Retail-like Stacking runs so Blizzard's native motion
+        -- engine does not fight DragonUI's clamp-based stacking.
+        if NP.config.IsRetailBehavior() and cfg.retailStackingEnabled == true then
+            if NP.module.savedNameplateMotion == nil then
+                NP.module.savedNameplateMotion = currentMotion
+            end
+            if currentMotion ~= "0" then
+                pcall(SetCVar, "nameplateMotion", "0")
+            end
+        elseif NP.module.savedNameplateMotion ~= nil then
+            pcall(SetCVar, "nameplateMotion", NP.module.savedNameplateMotion)
+            NP.module.savedNameplateMotion = nil
+        end
+    elseif NP.config.IsRetailBehavior() and cfg.retailStackingEnabled == true then
         if NP.module.savedNameplateAllowOverlap == nil then
             NP.module.savedNameplateAllowOverlap = GetCVar("nameplateAllowOverlap")
         end
@@ -373,6 +389,9 @@ local function SyncTargetVisual(pd, isTarget)
         targetVisualState.showTargetHighlight = isTarget
         NP.widgets.Sync("TargetHighlight", pd, nil, targetVisualState)
         NP.widgets.Sync("RetailChrome", pd, nil, targetVisualState)
+        NP.widgets.Sync("TidyPlatesChrome", pd, nil, targetVisualState)
+        -- Trigger immediate depth/strata pass on target switch (no 50ms lag).
+        NP.module._depthSortElapsed = 1
     end
 end
 
@@ -470,10 +489,9 @@ local function EngineOnUpdate(_, elapsed)
     -- Re-show combo/class resources if target plate returned without a pointer change.
     if UnitExists("target") and NP.module.comboTargetPlate then
         local host = NP.module.comboTargetPlate._comboHost
-        local points = NP.widgets.GetPlayerComboPoints()
         -- With both options off the host stays hidden, and re-syncing it would reflow the plate every frame.
-        if points > 0 and host and host.IsShown and not host:IsShown()
-            and NP.widgets.ShouldShowComboWidget() then
+        if NP.widgets.ShouldShowComboWidget() and NP.widgets.ShouldDisplayComboOnTarget()
+            and (not host or (host.IsShown and not host:IsShown())) then
             NP.widgets.SyncComboPoints(NP.module.comboTargetPlate)
         end
     end
@@ -617,6 +635,7 @@ local function EngineOnEvent(_, event, unit, ...)
         return
     end
     if event == "UNIT_COMBO_POINTS"
+        or event == "UPDATE_SHAPESHIFT_FORM"
         or event == "PLAYER_SPECIALIZATION_CHANGED"
         or event == "ACTIVE_TALENT_GROUP_CHANGED"
         or event == "PLAYER_TALENT_UPDATE" then
@@ -650,6 +669,9 @@ local function EngineOnEvent(_, event, unit, ...)
         end
         NP.identity.RefreshGroupTargetMatches()
         NP.auras.PruneCaches()
+        if NP.cooldowns and NP.cooldowns.ResetAll then
+            NP.cooldowns.ResetAll()
+        end
         if NP.tap then
             NP.tap.PruneCache()
         end
@@ -783,6 +805,14 @@ local function EngineOnEvent(_, event, unit, ...)
             if NP.auras.AURA_COMBATLOG_EVENTS[subevent] then
                 NP.auras.HandleCombatLog(timestamp, subevent, srcGUID, srcName, srcFlags, dstGUID, dstName, dstFlags, select(11, ...))
             end
+            if subevent == "SPELL_INTERRUPT" and NP.aura_advanced and NP.aura_advanced.HandleInterrupt then
+                local spellId, _, _, extraSpellId, extraSpellName = select(11, ...)
+                NP.aura_advanced.HandleInterrupt(dstGUID, spellId, extraSpellId, extraSpellName)
+            end
+            if NP.cooldowns and NP.cooldowns.TRACKED_SUBEVENTS and NP.cooldowns.TRACKED_SUBEVENTS[subevent] then
+                local spellId = select(11, ...)
+                NP.cooldowns.HandleCombatLog(subevent, srcGUID, srcName, srcFlags, spellId)
+            end
             if NP.module._cleuCastbarEnabled then
                 if NP.castbar.CAST_BREAK_EVENTS[subevent] then
                     NP.castbar.HandleCombatLogCastBreak(timestamp, subevent, srcGUID, srcName, srcFlags, dstGUID, dstName, dstFlags, select(11, ...))
@@ -800,6 +830,16 @@ local function EngineOnEvent(_, event, unit, ...)
             end
             if NP.auras.AURA_COMBATLOG_EVENTS[subevent] then
                 NP.auras.HandleCombatLog(timestamp, ...)
+            end
+            if subevent == "SPELL_INTERRUPT" and NP.aura_advanced and NP.aura_advanced.HandleInterrupt then
+                local dstGUID = select(5, ...)
+                local spellId, _, _, extraSpellId, extraSpellName = select(8, ...)
+                NP.aura_advanced.HandleInterrupt(dstGUID, spellId, extraSpellId, extraSpellName)
+            end
+            if NP.cooldowns and NP.cooldowns.TRACKED_SUBEVENTS and NP.cooldowns.TRACKED_SUBEVENTS[subevent] then
+                local _, srcGUID, srcName, srcFlags = ...
+                local spellId = select(8, ...)
+                NP.cooldowns.HandleCombatLog(subevent, srcGUID, srcName, srcFlags, spellId)
             end
             if NP.module._cleuCastbarEnabled then
                 if NP.castbar.CAST_BREAK_EVENTS[subevent] then
@@ -937,6 +977,7 @@ local function RegisterEngineEvents(f)
     f:RegisterEvent("COMBAT_LOG_EVENT_UNFILTERED")
     f:RegisterEvent("RAID_TARGET_UPDATE")
     f:RegisterEvent("UNIT_COMBO_POINTS")
+    f:RegisterEvent("UPDATE_SHAPESHIFT_FORM")
     pcall(f.RegisterEvent, f, "UNIT_POWER_FREQUENT")
     pcall(f.RegisterEvent, f, "PLAYER_SPECIALIZATION_CHANGED")
     pcall(f.RegisterEvent, f, "ACTIVE_TALENT_GROUP_CHANGED")
@@ -1055,6 +1096,9 @@ local function RunNameplatesRestore()
     if NP.module.showVKeyCVarManaged and NP.module.savedShowVKeyCastbar ~= nil and SetCVar then
         SetCVar("showVKeyCastbar", NP.module.savedShowVKeyCastbar)
     end
+    if NP.module.savedNameplateMotion ~= nil and SetCVar then
+        pcall(SetCVar, "nameplateMotion", NP.module.savedNameplateMotion)
+    end
     if NP.module.savedNameplateAllowOverlap ~= nil and SetCVar then
         pcall(SetCVar, "nameplateAllowOverlap", NP.module.savedNameplateAllowOverlap)
     end
@@ -1067,6 +1111,7 @@ local function RunNameplatesRestore()
     NP.module.savedShowClassColorInNameplate = nil
     NP.module.showVKeyCVarManaged = nil
     NP.module.savedShowVKeyCastbar = nil
+    NP.module.savedNameplateMotion = nil
     NP.module.savedNameplateAllowOverlap = nil
     NP.module.savedNameplateSmoothStacking = nil
 
@@ -1099,6 +1144,9 @@ local function RunNameplatesRestore()
     end
     for guid in pairs(NP.auras.DRState or {}) do
         NP.auras.DRState[guid] = nil
+    end
+    if NP.cooldowns and NP.cooldowns.ResetAll then
+        NP.cooldowns.ResetAll()
     end
     for name in pairs(NP.state.AuraGUIDByName) do
         NP.state.AuraGUIDByName[name] = nil

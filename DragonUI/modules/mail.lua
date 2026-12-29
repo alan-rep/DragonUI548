@@ -1182,7 +1182,11 @@ local function buildMailFrame()
         place(_G.OpenMailSenderLabel, "TOPRIGHT", openFrame, "TOPLEFT", 105, -33)
         place(_G.OpenMailSubjectLabel, "TOPRIGHT", openFrame, "TOPLEFT", 105, -55)
         if _G.OpenMailSender then
-            _G.OpenMailSender:SetJustifyH("LEFT")
+            if _G.OpenMailSender.SetJustifyH then
+                _G.OpenMailSender:SetJustifyH("LEFT")
+            elseif _G.OpenMailSender.Name and _G.OpenMailSender.Name.SetJustifyH then
+                _G.OpenMailSender.Name:SetJustifyH("LEFT")
+            end
         end
         if _G.OpenMailReportSpamButton then
             place(_G.OpenMailReportSpamButton, "TOPRIGHT", openFrame, "TOPRIGHT", -12, -32)

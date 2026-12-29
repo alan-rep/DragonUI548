@@ -198,15 +198,16 @@ end
 local activeSubTab = "general"
 
 local subTabs = {
-    { key = "general",  label = LO["General"] },
-    { key = "layout",   label = LO["Layout"] },
-    { key = "behavior", label = LO["Behavior"] },
-    { key = "health",   label = LO["Name & Health"] },
-    { key = "target",   label = LO["Target & Threat"] },
-    { key = "bars",     label = LO["Bars"] },
-    { key = "icons",    label = LO["Icons"] },
-    { key = "quest",    label = LO["Quest"] },
-    { key = "debuffs",  label = LO["Auras"] },
+    { key = "general",   label = LO["General"] },
+    { key = "layout",    label = LO["Layout"] },
+    { key = "behavior",  label = LO["Behavior"] },
+    { key = "health",    label = LO["Name & Health"] },
+    { key = "target",    label = LO["Target & Threat"] },
+    { key = "bars",      label = LO["Bars"] },
+    { key = "icons",     label = LO["Icons"] },
+    { key = "quest",     label = LO["Quest"] },
+    { key = "debuffs",   label = LO["Auras"] },
+    { key = "cooldowns", label = LO["Cooldowns"] },
 }
 
 function addon.SetNameplateSubTab(key)
@@ -233,8 +234,7 @@ local ModernOwnsText = RetailChromeOwnsBackground
 -- Tank and DPS mode return before the retail branch in ResolveAggroColor, so only
 -- the default palette changes: orange for tanking, yellow for gaining or losing.
 local function UsesRetailThreatColors()
-    local style = C:GetDBValue(DB .. ".plateStyle")
-    if style == "legacy" or style == "classic" then
+    if not RetailChromeOwnsBackground() then
         return false
     end
     if C:GetDBValue(DB .. ".retailThreatColors") == false then
@@ -254,37 +254,62 @@ local function BuildGeneralSubTab(scroll)
         moduleName = "nameplates",
     })
 
-    C:AddToggle(general, {
-        label = LO["Allow Nameplate Overlap"],
-        desc = LO["Allow native nameplates to overlap. Retail-like Stacking enables this automatically because its custom stacking algorithm requires overlap."],
-        getFunc = function()
-            return GetCVar("nameplateAllowOverlap") == "1"
-        end,
-        setFunc = function(val)
-            pcall(SetCVar, "nameplateAllowOverlap", val and "1" or "0")
-        end,
-    })
+    if GetCVar and GetCVar("nameplateMotion") ~= nil then
+        -- MoP 5.4.8 native CVar (Interface -> Names -> Nameplate Motion Type).
+        C:AddDropdown(general, {
+            label = ClientStr("UNIT_NAMEPLATES_TYPES", "Allow Nameplate Overlap"),
+            values = {
+                ["0"] = ClientStr("UNIT_NAMEPLATES_TYPE_1", "Overlapping Nameplates") or "Overlapping Nameplates",
+                ["1"] = ClientStr("UNIT_NAMEPLATES_TYPE_2", "Stacking Nameplates") or "Stacking Nameplates",
+                ["2"] = ClientStr("UNIT_NAMEPLATES_TYPE_3", "Spreading Nameplates") or "Spreading Nameplates",
+            },
+            width = 240,
+            getFunc = function()
+                return tostring(GetCVar("nameplateMotion") or "0")
+            end,
+            setFunc = function(val)
+                pcall(SetCVar, "nameplateMotion", tostring(val or "0"))
+            end,
+        })
+    else
+        C:AddToggle(general, {
+            label = LO["Allow Nameplate Overlap"],
+            desc = LO["Allow native nameplates to overlap. Retail-like Stacking enables this automatically because its custom stacking algorithm requires overlap."],
+            getFunc = function()
+                return GetCVar("nameplateAllowOverlap") == "1"
+            end,
+            setFunc = function(val)
+                pcall(SetCVar, "nameplateAllowOverlap", val and "1" or "0")
+            end,
+        })
+    end
 
     local styleSection = C:AddSection(scroll, LO["Plate Style"])
-    local seededStyle = C:GetDBValue(DB .. ".plateStyle")
-    local function IsLegacyStyle()
+    local function NormalizedPlateStyle()
         local style = C:GetDBValue(DB .. ".plateStyle")
-        return style == "legacy" or style == "classic"
+        return (style == "legacy" or style == "classic") and "legacy" or "modern"
+    end
+    local seededStyle = NormalizedPlateStyle()
+    local function IsLegacyStyle()
+        return NormalizedPlateStyle() == "legacy"
     end
 
     C:AddDropdown(styleSection, {
         label = LO["Nameplate Art"],
-        desc = LO["Heritage is the DragonUI art. Modern draws the current World of Warcraft nameplate chrome."],
-        dbPath = DB .. ".plateStyle",
+        desc = LO["PlateStyleDesc"],
         values = {
             modern = LO["Modern"],
             legacy = LO["Heritage"],
         },
-        width = 200,
+        width = 220,
+        getFunc = NormalizedPlateStyle,
+        setFunc = function(val)
+            C:SetDBValue(DB .. ".plateStyle", val)
+        end,
         -- Each style is authored against its own bar size, so seed it on the switch;
-        -- the Layout sliders stay editable afterwards.
+        -- all settings stay modularly editable afterwards.
         callback = function()
-            local style = C:GetDBValue(DB .. ".plateStyle")
+            local style = NormalizedPlateStyle()
             -- Re-picking the value already selected fires this too, and would wipe tuned sliders.
             if style ~= seededStyle then
                 seededStyle = style
@@ -292,20 +317,20 @@ local function BuildGeneralSubTab(scroll)
                 C:SetDBValue(DB .. ".barWidth", modern and 148 or 150)
                 C:SetDBValue(DB .. ".barHeight", modern and 16 or 9)
                 C:SetDBValue(DB .. ".castBarHeight", modern and 8 or 9)
-                -- Modern starts from the retail font and text sizes; all stay editable afterwards.
                 C:SetDBValue(DB .. ".fontSize", 2)
+                C:SetDBValue(DB .. ".namePosition", "above")
+                C:SetDBValue(DB .. ".nameOverlayHealthBar", false)
                 C:SetDBValue(DB .. ".castBarSpellNameFontSize", modern and 8 or 9)
-                -- The retail timer is 0.55 of the icon; Modern scales it up again on enlarged icons.
                 local iconSize = C:GetDBValue(DB .. ".debuffIconSize") or 24
                 C:SetDBValue(DB .. ".debuffCooldownFontSize",
                     modern and math.min(16, math.max(8, math.floor(iconSize * 0.55 + 0.5))) or 10)
                 if modern then
                     C:SetDBValue(DB .. ".nameFont", "primary")
-                    -- The modern cast bar is drawn around its spell name, so the skin needs it on.
                     C:SetDBValue(DB .. ".showCastBarSpellName", true)
                 end
-                -- Retail plates show no aggro flare, while the legacy glow is part of that art.
                 C:SetDBValue(DB .. ".threatGlow", not modern)
+                C:SetDBValue(DB .. ".debuffCroppedStyle", false)
+                C:SetDBValue(DB .. ".debuffBorderStyle", "default")
             end
             RefreshNameplates()
             if Panel and Panel.SelectTab then
@@ -465,79 +490,12 @@ local function BuildBehaviorSubTab(scroll)
     C:AddSpacer(scroll)
 
     local behavior = C:AddSection(scroll, LO["Behavior"])
-    local function IsRetailStackingDisabled()
-        local m = addon.db.profile.modules and addon.db.profile.modules.nameplates
-        if not m then
-            return true
-        end
-        return m.retailStackingEnabled ~= true
-    end
 
     C:AddToggle(behavior, {
         label = LO["Depth Ordering"],
         desc = LO["Order overlapping nameplates by depth."]
             .. " " .. (LO["(Requires Allow Nameplate Overlap.)"] or ""),
         dbPath = DB .. ".depthSortingEnabled",
-        callback = RefreshNameplates,
-    })
-
-    C:AddToggle(behavior, {
-        label = LO["Retail-like Stacking"],
-        desc = (LO["Simulates Retail's nameplate stacking for enemies."] or "")
-            .. " "
-            .. (LO["May increase CPU use with many visible nameplates."] or ""),
-        dbPath = DB .. ".retailStackingEnabled",
-        callback = function(val)
-            RefreshNameplates()
-            if Panel and Panel.SelectTab then
-                Panel:SelectTab("nameplates")
-            end
-        end,
-    })
-
-    C:AddSlider(behavior, {
-        label = LO["Collider Width"],
-        desc = LO["Sets the width of the virtual collider centered on each nameplate used to detect overlaps."],
-        dbPath = DB .. ".retailStackingXSpace",
-        min = 0, max = 200, step = 1,
-        width = 200,
-        disabled = IsRetailStackingDisabled,
-        callback = RefreshNameplates,
-    })
-
-    C:AddSlider(behavior, {
-        label = LO["Collider Height"],
-        desc = LO["Sets the height of the virtual collider centered on each nameplate used to detect overlaps."],
-        dbPath = DB .. ".retailStackingYSpace",
-        min = 5, max = 50, step = 1,
-        width = 200,
-        disabled = IsRetailStackingDisabled,
-        callback = RefreshNameplates,
-    })
-
-    C:AddSlider(behavior, {
-        label = LO["Vertical Offset"],
-        desc = LO["Vertical offset baseline for Retail-like stacking."],
-        dbPath = DB .. ".retailStackingOriginY",
-        min = 0, max = 100, step = 1,
-        width = 200,
-        disabled = IsRetailStackingDisabled,
-        callback = RefreshNameplates,
-    })
-
-    C:AddToggle(behavior, {
-        label = LO["Freeze Mouseover"],
-        desc = LO["Keeps the hovered nameplate fixed while stacking updates around it."],
-        dbPath = DB .. ".retailStackingFreezeMouseover",
-        disabled = IsRetailStackingDisabled,
-        callback = RefreshNameplates,
-    })
-
-    C:AddToggle(behavior, {
-        label = LO["Disable in Open World"],
-        desc = LO["Only apply Retail-like stacking inside party and raid instances. It remains disabled in the open world, battlegrounds, and arenas."],
-        dbPath = DB .. ".retailStackingInInstance",
-        disabled = IsRetailStackingDisabled,
         callback = RefreshNameplates,
     })
 end
@@ -742,11 +700,15 @@ local function BuildHealthSubTab(scroll)
         end
     end
 
-    local function IsNameInsideBar()
-        return GetNP().nameOverlayHealthBar == true
+    local function GetNamePosition()
+        local np = GetNP()
+        if np.namePosition == "above" or np.namePosition == "inside" or np.namePosition == "below" then
+            return np.namePosition
+        end
+        return np.nameOverlayHealthBar == true and "inside" or "above"
     end
-    local function IsNameAboveBar()
-        return not IsNameInsideBar()
+    local function IsNameInsideBar()
+        return GetNamePosition() == "inside"
     end
     local function IsLevelAlwaysShown()
         return GetNP().showLevelAlways == true
@@ -778,12 +740,14 @@ local function BuildHealthSubTab(scroll)
         values = {
             above = LO["Above the Health Bar"],
             inside = LO["Inside the Health Bar"],
+            below = LO["Below the Health Bar"],
         },
         width = 220,
         getFunc = function()
-            return IsNameInsideBar() and "inside" or "above"
+            return GetNamePosition()
         end,
         setFunc = function(value)
+            C:SetDBValue(DB .. ".namePosition", value)
             C:SetDBValue(DB .. ".nameOverlayHealthBar", value == "inside")
         end,
         -- The health text section explains a different layout for each position.
@@ -791,11 +755,10 @@ local function BuildHealthSubTab(scroll)
     })
     C:AddSlider(placeRow, {
         label = LO["Vertical Offset"],
-        desc = LO["Moves the name up or down while it sits inside the health bar."],
+        desc = LO["Moves the name up or down relative to its anchor position."],
         dbPath = DB .. ".nameOverlayOffsetY",
         min = -20, max = 20, step = 1,
         width = 200,
-        disabled = IsNameAboveBar,
         callback = RefreshNameplates,
     })
 
@@ -824,6 +787,8 @@ local function BuildHealthSubTab(scroll)
             actionbar = LO["Actionbar Font"],
             narrow = LO["Narrow Font"],
             arial = LO["Arial Font"],
+            roboto = LO["Roboto Condensed"],
+            teen_bold = LO["Teen Bold (NC)"],
         },
         width = 220,
         callback = RefreshNameplates,
@@ -832,7 +797,7 @@ local function BuildHealthSubTab(scroll)
         label = LO["Font Size"],
         desc = LO["Font size of the name, and of the health text when it follows the name (1-10, default 2)."],
         dbPath = DB .. ".fontSize",
-        min = 1, max = 10, step = 1,
+        min = -2, max = 10, step = 1,
         width = 200,
         callback = RefreshNameplates,
     })
@@ -1321,7 +1286,7 @@ local function BuildBarsSubTab(scroll)
         dbPath = DB .. ".castBarModernIconLeft",
         disabled = function()
             local style = C:GetDBValue(DB .. ".plateStyle")
-            return IsCastBarDisabled() or style == "legacy" or style == "classic"
+            return IsCastBarDisabled() or (style ~= "modern" and style ~= nil)
         end,
         callback = RefreshNameplates,
     })
@@ -1515,7 +1480,7 @@ local function BuildIconsSubTab(scroll)
         label = LO["Show Combo Points"],
         desc = LO["Show combo points on the current target nameplate."],
         dbPath = DB .. ".showComboPoints",
-        callback = RefreshNameplates,
+        callback = RefreshAndRebuildNameplates,
     })
 
     C:AddToggle(iconSection, {
@@ -1536,6 +1501,45 @@ local function BuildIconsSubTab(scroll)
         width = 220,
         disabled = function()
             return not C:GetDBValue(DB .. ".showClassResources")
+        end,
+        callback = RefreshNameplates,
+    })
+
+    C:AddToggle(iconSection, {
+        label = LO["Always Show Resources (at 0)"],
+        desc = LO["AlwaysShowResourcesDesc"],
+        dbPath = DB .. ".alwaysShowClassResources",
+        disabled = function()
+            return C:GetDBValue(DB .. ".showComboPoints") == false
+                and not C:GetDBValue(DB .. ".showClassResources")
+        end,
+        callback = RefreshNameplates,
+    })
+
+    C:AddDropdown(iconSection, {
+        label = LO["Resource Points Position"],
+        desc = LO["ResourcePointsPositionDesc"],
+        dbPath = DB .. ".classResourcePosition",
+        values = {
+            top = LO["Above Nameplate"],
+            barTop = LO["Health Bar Top Edge"],
+            barBottom = LO["Health Bar Bottom Edge"],
+        },
+        width = 240,
+        disabled = function()
+            return C:GetDBValue(DB .. ".showComboPoints") == false
+                and not C:GetDBValue(DB .. ".showClassResources")
+        end,
+        callback = RefreshNameplates,
+    })
+
+    C:AddToggle(iconSection, {
+        label = LO["No Gap Above Resources"],
+        desc = LO["NoGapAboveResourcesDesc"],
+        dbPath = DB .. ".classResourceNoAuraGap",
+        disabled = function()
+            return C:GetDBValue(DB .. ".showComboPoints") == false
+                and not C:GetDBValue(DB .. ".showClassResources")
         end,
         callback = RefreshNameplates,
     })
@@ -1895,8 +1899,13 @@ local function BuildQuestSubTab(scroll)
     AddIconRow(ptrS, function() return "pointer" end)
 end
 
+local activeAuraAdvTab = "general"
+local pendingOverrideSpellId = ""
+
 local function BuildDebuffsSubTab(scroll)
     C:AddSpacer(scroll)
+
+    local ADV_DB = DB .. ".auraAdv"
 
     local function IsDebuffsDisabled()
         return not C:GetDBValue(DB .. ".showDebuffs")
@@ -1922,7 +1931,6 @@ local function BuildDebuffsSubTab(scroll)
         table.insert(dynamicWidgets, { widget = widget, disabledFunc = disabledFunc })
         return widget
     end
-    -- Rebuilding is only needed when a control appears or disappears, not when it greys out.
     local function RefreshDisabledStates()
         for _, entry in ipairs(dynamicWidgets) do
             if entry.widget and entry.widget.SetDisabled and entry.disabledFunc then
@@ -1943,20 +1951,960 @@ local function BuildDebuffsSubTab(scroll)
             addon.Nameplates.auras.EnablePreview(10)
         end
     end
-    -- Registers a control so RefreshDisabledStates can grey it out without a rebuild.
     local function Track(widget, disabledFunc)
         if widget and disabledFunc then RegisterDynamicWidget(widget, disabledFunc) end
         return widget
     end
 
-    local rowSection = C:AddSection(scroll, LO["Aura Row"])
+    -- Top master controls: Enable + Simple/Advanced mode switch
+    local modeSection = C:AddSection(scroll, LO["Auras"])
 
-    C:AddToggle(rowSection, {
+    local modeRow = C:AddRow(modeSection)
+    C:AddToggle(modeRow, {
         label = LO["Show Auras"],
         desc = LO["Show buffs and debuffs above nameplates."],
         dbPath = DB .. ".showDebuffs",
         callback = RebuildAuraUI,
     })
+
+    C:AddDropdown(modeRow, {
+        label = LO["Aura Engine Mode"],
+        desc = LO["AuraEngineModeDesc"],
+        dbPath = DB .. ".auraMode",
+        values = {
+            simple = LO["Simple Mode (1 Line)"],
+            advanced = LO["Advanced Mode (Multi-Row)"],
+        },
+        width = 240,
+        disabled = IsDebuffsDisabled,
+        callback = RebuildAuraUI,
+    })
+
+    local auraMode = C:GetDBValue(DB .. ".auraMode") or "simple"
+
+    -- ========================================================================
+    -- ADVANCED MODE (SkomsPlateBuffs-style multi-row engine)
+    -- ========================================================================
+    if auraMode == "advanced" or (Panel and Panel.indexing) then
+        local advSubTabs = {
+            { key = "general",    label = LO["General"] },
+            { key = "rows",       label = LO["Rows"] },
+            { key = "timers",     label = LO["Timers"] },
+            { key = "categories", label = LO["Categories & Glows"] },
+            { key = "filters",    label = LO["Filters"] },
+        }
+
+        local rowDropdownValues = {
+            left = LO["Row Left"],
+            right = LO["Row Right"],
+            top1 = LO["Top Row 1"],
+            top2 = LO["Top Row 2"],
+            top3 = LO["Top Row 3"],
+            top4 = LO["Top Row 4"],
+            top5 = LO["Top Row 5"],
+            top6 = LO["Top Row 6"],
+        }
+
+        local glowStyleValues = {
+            none = LO["None"],
+            border = LO["Glow Border"],
+            pixel = LO["Glow Pixel"],
+            shine = LO["Glow Shine"],
+            button = LO["Glow Button"],
+            proc = LO["Glow Proc"],
+        }
+
+        local anchorValues = {
+            CENTER = LO["Center"],
+            TOP = LO["Top"],
+            BOTTOM = LO["Bottom"],
+            LEFT = LO["Left"],
+            RIGHT = LO["Right"],
+            TOPLEFT = LO["Top Left"],
+            TOPRIGHT = LO["Top Right"],
+            BOTTOMLEFT = LO["Bottom Left"],
+            BOTTOMRIGHT = LO["Bottom Right"],
+        }
+
+        local fontValues = {
+            primary = LO["Primary Font"],
+            actionbar = LO["Actionbar Font"],
+            narrow = LO["Narrow Font"],
+            arial = LO["Arial Font"],
+            roboto = LO["Roboto Condensed"],
+            teen_bold = LO["Teen Bold (NC)"],
+        }
+
+        local borderStyleValues = {
+            default = LO["Default"],
+            thin = LO["Border Thin"],
+            square = LO["Border Square"],
+            thinsquare = LO["Border Thin Square"],
+            tidyplates = LO["TidyPlates Neon"],
+            nameplatecooldowns = LO["NameplateCooldowns"],
+            none = LO["None"],
+        }
+
+        local borderColorModeValues = {
+            type = LO["Dispel Type"],
+            category = LO["PvP Category"],
+            custom = LO["Custom Color"],
+            off = LO["Off"],
+        }
+
+        local function BuildAdvGeneral(parent)
+            local sec = C:AddSection(parent, LO["General"])
+            local topRow = C:AddRow(sec)
+            C:AddToggle(topRow, {
+                label = LO["Aura Test Mode"],
+                desc = LO["AuraTestModeDesc"],
+                getFunc = function()
+                    return addon.Nameplates and addon.Nameplates.aura_advanced
+                        and addon.Nameplates.aura_advanced.IsTestMode() or false
+                end,
+                setFunc = function(val)
+                    if addon.Nameplates and addon.Nameplates.aura_advanced then
+                        addon.Nameplates.aura_advanced.SetTestMode(val)
+                    end
+                end,
+                disabled = IsDebuffsDisabled,
+            })
+            C:AddButton(topRow, {
+                label = LO["Glow Showcase"],
+                desc = LO["GlowShowcaseDesc"],
+                disabled = IsDebuffsDisabled,
+                callback = function()
+                    if addon.Nameplates and addon.Nameplates.aura_advanced then
+                        addon.Nameplates.aura_advanced.ToggleGlowShowcase()
+                    end
+                end,
+            })
+
+            local r1 = C:AddRow(sec)
+            C:AddSlider(r1, {
+                label = LO["Max Aura Icons"],
+                dbPath = ADV_DB .. ".maxAuras",
+                min = 4, max = 40, step = 1, width = 180,
+                disabled = IsDebuffsDisabled,
+                callback = RefreshNameplates,
+            })
+            C:AddSlider(r1, {
+                label = LO["Top Row Count"],
+                dbPath = ADV_DB .. ".topRowCount",
+                min = 1, max = 6, step = 1, width = 180,
+                disabled = IsDebuffsDisabled,
+                callback = RebuildAuraUI,
+            })
+
+            local r2 = C:AddRow(sec)
+            C:AddSlider(r2, {
+                label = LO["Target Aura Scale"],
+                dbPath = ADV_DB .. ".targetScale",
+                min = 0.5, max = 2.0, step = 0.05, width = 180,
+                disabled = IsDebuffsDisabled,
+                callback = RefreshNameplates,
+            })
+            C:AddSlider(r2, {
+                label = LO["Friendly Aura Scale"],
+                dbPath = ADV_DB .. ".friendlyScale",
+                min = 0.5, max = 2.0, step = 0.05, width = 180,
+                disabled = IsDebuffsDisabled,
+                callback = RefreshNameplates,
+            })
+
+            local r3 = C:AddRow(sec)
+            C:AddSlider(r3, {
+                label = LO["Horizontal Spacing"],
+                dbPath = ADV_DB .. ".rowSpacingX",
+                min = 0, max = 16, step = 1, width = 180,
+                disabled = IsDebuffsDisabled,
+                callback = RefreshNameplates,
+            })
+            C:AddSlider(r3, {
+                label = LO["Vertical Spacing"],
+                dbPath = ADV_DB .. ".rowSpacingY",
+                min = 0, max = 20, step = 1, width = 180,
+                disabled = IsDebuffsDisabled,
+                callback = RefreshNameplates,
+            })
+
+            local r4 = C:AddRow(sec)
+            C:AddSlider(r4, {
+                label = LO["Aura Horizontal Offset"],
+                dbPath = DB .. ".debuffOffsetX",
+                min = -240, max = 240, step = 1, width = 180,
+                disabled = IsDebuffsDisabled,
+                callback = RefreshNameplates,
+            })
+            C:AddSlider(r4, {
+                label = LO["Aura Vertical Offset"],
+                dbPath = DB .. ".debuffOffsetY",
+                min = -240, max = 240, step = 1, width = 180,
+                disabled = IsDebuffsDisabled,
+                callback = RefreshNameplates,
+            })
+
+            C:AddToggle(sec, {
+                label = LO["Friendly Single Row"],
+                desc = LO["FriendlySingleRowDesc"],
+                dbPath = ADV_DB .. ".friendlySingleRow",
+                disabled = IsDebuffsDisabled,
+                callback = RefreshNameplates,
+            })
+        end
+
+        local function BuildAdvRows(parent)
+            local function IsCroppedRowsDisabled()
+                return IsDebuffsDisabled() or not C:GetDBValue(DB .. ".debuffCroppedStyle")
+            end
+
+            local appSec = C:AddSection(parent, LO["Icon Appearance"])
+            C:AddToggle(appSec, {
+                label = LO["TidyPlates Cropped Icons"],
+                desc = LO["TidyPlatesCroppedDesc"],
+                dbPath = DB .. ".debuffCroppedStyle",
+                disabled = IsDebuffsDisabled,
+                callback = RefreshDisabledStates,
+            })
+            local a1 = C:AddRow(appSec)
+            C:AddSlider(a1, {
+                label = LO["Icon Width"],
+                dbPath = ADV_DB .. ".iconWidth",
+                min = 12, max = 48, step = 1, width = 160,
+                disabled = IsDebuffsDisabled,
+                callback = RefreshNameplates,
+            })
+            C:AddSlider(a1, {
+                label = LO["Icon Height"],
+                dbPath = ADV_DB .. ".iconHeight",
+                min = 12, max = 48, step = 1, width = 160,
+                disabled = IsDebuffsDisabled,
+                callback = RefreshNameplates,
+            })
+            C:AddSlider(a1, {
+                label = LO["Icon Zoom"],
+                dbPath = ADV_DB .. ".iconZoom",
+                min = 0.0, max = 0.25, step = 0.01, width = 160,
+                disabled = IsDebuffsDisabled,
+                callback = RefreshNameplates,
+            })
+
+            local bSec = C:AddSection(parent, LO["Border Colors"])
+            local b1 = C:AddRow(bSec)
+            C:AddDropdown(b1, {
+                label = LO["Border Color Mode"],
+                desc = LO["BorderColorModeDesc"],
+                dbPath = DB .. ".debuffBorderColorMode",
+                values = borderColorModeValues,
+                width = 180,
+                disabled = IsDebuffsDisabled,
+                callback = RefreshNameplates,
+            })
+            C:AddColorPicker(b1, {
+                label = LO["Custom Border Color"],
+                dbPath = DB .. ".debuffBorderCustomColor",
+                disabled = IsDebuffsDisabled,
+                callback = RefreshNameplates,
+            })
+            C:AddSlider(b1, {
+                label = LO["Border Scale"],
+                dbPath = ADV_DB .. ".borderScale",
+                min = 0.8, max = 1.4, step = 0.02, width = 150,
+                disabled = IsDebuffsDisabled,
+                callback = RefreshNameplates,
+            })
+
+            local dispelRow = C:AddRow(bSec, { layout = "Flow" })
+            local dispelColors = {
+                { key = "Magic", label = LO["Magic"] },
+                { key = "Curse", label = LO["Curse"] },
+                { key = "Disease", label = LO["Disease"] },
+                { key = "Poison", label = LO["Poison"] },
+                { key = "Enrage", label = LO["Enrage"] },
+                { key = "none", label = LO["No Dispel Type"] },
+                { key = "Buff", label = LO["Buffs"] },
+            }
+            for _, entry in ipairs(dispelColors) do
+                C:AddColorPicker(dispelRow, {
+                    label = entry.label,
+                    dbPath = DB .. ".auraColors." .. entry.key,
+                    disabled = IsDebuffsDisabled,
+                    callback = RefreshNameplates,
+                })
+            end
+
+            local topCount = math.max(1, math.min(6, C:GetDBValue(ADV_DB .. ".topRowCount") or 2))
+            local rowDefs = {
+                { key = "left",  label = LO["Row Left"] },
+                { key = "right", label = LO["Row Right"] },
+            }
+            for i = 1, topCount do
+                rowDefs[#rowDefs + 1] = { key = "top" .. i, label = LO["Top Row " .. i] }
+            end
+
+            for _, rd in ipairs(rowDefs) do
+                local rowKey = rd.key
+                local rp = ADV_DB .. ".rows." .. rowKey
+                local sec = C:AddSection(parent, rd.label)
+                local r1 = C:AddRow(sec)
+                C:AddToggle(r1, {
+                    label = LO["Enabled"],
+                    dbPath = rp .. ".enabled",
+                    disabled = IsDebuffsDisabled,
+                    callback = RefreshNameplates,
+                })
+                C:AddDropdown(r1, {
+                    label = LO["Aura Border Style"],
+                    dbPath = rp .. ".borderStyle",
+                    values = borderStyleValues,
+                    width = 160,
+                    disabled = IsDebuffsDisabled,
+                    callback = RefreshNameplates,
+                })
+                C:AddDropdown(r1, {
+                    label = LO["Grow Direction"],
+                    dbPath = rp .. ".grow",
+                    values = {
+                        LEFT = LO["Left"],
+                        CENTER = LO["Center"],
+                        RIGHT = LO["Right"],
+                    },
+                    width = 140,
+                    disabled = IsDebuffsDisabled,
+                    callback = RefreshNameplates,
+                })
+                local r2 = C:AddRow(sec)
+                Track(C:AddToggle(r2, {
+                    label = LO["TidyPlates Cropped Icons"],
+                    desc = LO["TidyPlatesCroppedDesc"],
+                    disabled = IsCroppedRowsDisabled,
+                    getFunc = function()
+                        local v = C:GetDBValue(ADV_DB .. ".croppedRows." .. rowKey)
+                        return v ~= false
+                    end,
+                    setFunc = function(val)
+                        C:SetDBValue(ADV_DB .. ".croppedRows." .. rowKey, val and true or false)
+                    end,
+                    callback = RefreshNameplates,
+                }), IsCroppedRowsDisabled)
+                Track(C:AddToggle(r2, {
+                    label = LO["TidyPlates Timer Position"],
+                    desc = LO["TidyPlatesTimerPosDesc"],
+                    disabled = IsDebuffsDisabled,
+                    getFunc = function()
+                        return C:GetDBValue(ADV_DB .. ".croppedTimerTidyPlates." .. rowKey) == true
+                    end,
+                    setFunc = function(val)
+                        C:SetDBValue(ADV_DB .. ".croppedTimerTidyPlates." .. rowKey, val and true or false)
+                    end,
+                    callback = RefreshNameplates,
+                }), IsDebuffsDisabled)
+                Track(C:AddToggle(r2, {
+                    label = LO["Only My Debuffs"],
+                    desc = LO["OnlyMyDebuffsRowDesc"],
+                    dbPath = rp .. ".onlyMyDebuffs",
+                    disabled = IsDebuffsDisabled,
+                    callback = RefreshNameplates,
+                }), IsDebuffsDisabled)
+                local r3 = C:AddRow(sec)
+                C:AddSlider(r3, {
+                    label = LO["Icons Per Row"],
+                    dbPath = rp .. ".iconsPerRow",
+                    min = 1, max = 12, step = 1, width = 150,
+                    disabled = IsDebuffsDisabled,
+                    callback = RefreshNameplates,
+                })
+                C:AddSlider(r3, {
+                    label = LO["Scale"],
+                    dbPath = rp .. ".iconScale",
+                    min = 0.5, max = 2.0, step = 0.05, width = 150,
+                    disabled = IsDebuffsDisabled,
+                    callback = RefreshNameplates,
+                })
+                local r4 = C:AddRow(sec)
+                C:AddSlider(r4, {
+                    label = LO["Offset X"],
+                    dbPath = rp .. ".offsetX",
+                    min = -100, max = 100, step = 1, width = 150,
+                    disabled = IsDebuffsDisabled,
+                    callback = RefreshNameplates,
+                })
+                C:AddSlider(r4, {
+                    label = LO["Offset Y"],
+                    dbPath = rp .. ".offsetY",
+                    min = -100, max = 100, step = 1, width = 150,
+                    disabled = IsDebuffsDisabled,
+                    callback = RefreshNameplates,
+                })
+            end
+        end
+
+        local function BuildAdvTimers(parent)
+            local tSec = C:AddSection(parent, LO["Primary Timer"])
+            local t1 = C:AddRow(tSec)
+            C:AddToggle(t1, {
+                label = LO["Show Cooldown Text"],
+                dbPath = ADV_DB .. ".showTimer",
+                disabled = IsDebuffsDisabled,
+                callback = RefreshNameplates,
+            })
+            C:AddDropdown(t1, {
+                label = LO["Timer Color"],
+                getFunc = function()
+                    local m = C:GetDBValue(ADV_DB .. ".timerColorMode")
+                    if m == "nc_green" or m == "redToGreen" or m == "white" then return m end
+                    return C:GetDBValue(ADV_DB .. ".timerRedToGreen") == true and "redToGreen" or "white"
+                end,
+                setFunc = function(val)
+                    C:SetDBValue(ADV_DB .. ".timerColorMode", val)
+                    C:SetDBValue(ADV_DB .. ".timerRedToGreen", val == "redToGreen")
+                end,
+                values = {
+                    white = LO["White"],
+                    redToGreen = LO["Timer Red-to-Green"],
+                    nc_green = LO["NameplateCooldowns Green"],
+                },
+                width = 200,
+                disabled = IsDebuffsDisabled,
+                callback = RefreshNameplates,
+            })
+            local t2 = C:AddRow(tSec)
+            C:AddDropdown(t2, {
+                label = LO["Font"],
+                dbPath = ADV_DB .. ".timerFont",
+                values = fontValues,
+                width = 180,
+                disabled = IsDebuffsDisabled,
+                callback = RefreshNameplates,
+            })
+            C:AddSlider(t2, {
+                label = LO["Font Size"],
+                dbPath = ADV_DB .. ".timerFontSize",
+                min = 6, max = 22, step = 1, width = 160,
+                disabled = IsDebuffsDisabled,
+                callback = RefreshNameplates,
+            })
+            local t3 = C:AddRow(tSec)
+            C:AddDropdown(t3, {
+                label = LO["Anchor"],
+                dbPath = ADV_DB .. ".timerAnchor",
+                values = anchorValues,
+                width = 160,
+                disabled = IsDebuffsDisabled,
+                callback = RefreshNameplates,
+            })
+            C:AddSlider(t3, {
+                label = LO["Offset X"],
+                dbPath = ADV_DB .. ".timerOffsetX",
+                min = -20, max = 20, step = 1, width = 140,
+                disabled = IsDebuffsDisabled,
+                callback = RefreshNameplates,
+            })
+            C:AddSlider(t3, {
+                label = LO["Offset Y"],
+                dbPath = ADV_DB .. ".timerOffsetY",
+                min = -20, max = 20, step = 1, width = 140,
+                disabled = IsDebuffsDisabled,
+                callback = RefreshNameplates,
+            })
+            local t4 = C:AddRow(tSec)
+            C:AddSlider(t4, {
+                label = LO["Decimal Threshold (s)"],
+                dbPath = ADV_DB .. ".timerDecimalThreshold",
+                min = 0, max = 10, step = 1, width = 160,
+                disabled = IsDebuffsDisabled,
+                callback = RefreshNameplates,
+            })
+            C:AddSlider(t4, {
+                label = LO["Decimal Precision"],
+                dbPath = ADV_DB .. ".timerDecimalPrecision",
+                min = 0, max = 2, step = 1, width = 150,
+                disabled = IsDebuffsDisabled,
+                callback = RefreshNameplates,
+            })
+            C:AddSlider(t4, {
+                label = LO["Max Timer Cap (s)"],
+                dbPath = ADV_DB .. ".timerMaxDuration",
+                min = 0, max = 3600, step = 30, width = 160,
+                disabled = IsDebuffsDisabled,
+                callback = RefreshNameplates,
+            })
+
+            local altSec = C:AddSection(parent, LO["Alt Timer Below Icon"])
+            local a1 = C:AddRow(altSec)
+            C:AddToggle(a1, {
+                label = LO["Show Alt Timer"],
+                dbPath = ADV_DB .. ".showAltTimer",
+                disabled = IsDebuffsDisabled,
+                callback = RefreshNameplates,
+            })
+            C:AddSlider(a1, {
+                label = LO["Font Size"],
+                dbPath = ADV_DB .. ".altTimerFontSize",
+                min = 6, max = 16, step = 1, width = 150,
+                disabled = IsDebuffsDisabled,
+                callback = RefreshNameplates,
+            })
+            C:AddSlider(a1, {
+                label = LO["Backdrop Opacity"],
+                dbPath = ADV_DB .. ".altTimerBgAlpha",
+                min = 0.0, max = 1.0, step = 0.05, width = 150,
+                disabled = IsDebuffsDisabled,
+                callback = RefreshNameplates,
+            })
+
+            local stSec = C:AddSection(parent, LO["Stacks & Swipe"])
+            local s1 = C:AddRow(stSec)
+            C:AddToggle(s1, {
+                label = LO["Show Stacks"],
+                dbPath = ADV_DB .. ".showStacks",
+                disabled = IsDebuffsDisabled,
+                callback = RefreshNameplates,
+            })
+            C:AddSlider(s1, {
+                label = LO["Stack Font Size"],
+                dbPath = ADV_DB .. ".stackFontSize",
+                min = 6, max = 18, step = 1, width = 150,
+                disabled = IsDebuffsDisabled,
+                callback = RefreshNameplates,
+            })
+            C:AddDropdown(s1, {
+                label = LO["Anchor"],
+                dbPath = ADV_DB .. ".stackAnchor",
+                values = anchorValues,
+                width = 160,
+                disabled = IsDebuffsDisabled,
+                callback = RefreshNameplates,
+            })
+
+            local sw1 = C:AddRow(stSec)
+            C:AddToggle(sw1, {
+                label = LO["Show Cooldown Swipe"],
+                dbPath = ADV_DB .. ".showSwipe",
+                disabled = IsDebuffsDisabled,
+                callback = RefreshNameplates,
+            })
+            C:AddDropdown(sw1, {
+                label = LO["Cooldown Swipe Style"],
+                dbPath = ADV_DB .. ".swipeStyle",
+                values = {
+                    vertical = LO["Swipe Vertical"],
+                    radial = LO["Swipe Radial"],
+                    edge = LO["Swipe Edge"],
+                },
+                width = 160,
+                disabled = IsDebuffsDisabled,
+                callback = RefreshNameplates,
+            })
+            C:AddSlider(sw1, {
+                label = LO["Swipe Opacity"],
+                dbPath = ADV_DB .. ".swipeAlpha",
+                min = 0.1, max = 1.0, step = 0.05, width = 150,
+                disabled = IsDebuffsDisabled,
+                callback = RefreshNameplates,
+            })
+            C:AddToggle(stSec, {
+                label = LO["Swipe Target Only"],
+                dbPath = ADV_DB .. ".swipeTargetOnly",
+                disabled = IsDebuffsDisabled,
+                callback = RefreshNameplates,
+            })
+
+            local animSec = C:AddSection(parent, LO["Expiration Animations"])
+            local an1 = C:AddRow(animSec)
+            C:AddToggle(an1, {
+                label = LO["Enable Blink"],
+                dbPath = ADV_DB .. ".blinkEnabled",
+                disabled = IsDebuffsDisabled,
+                callback = RefreshNameplates,
+            })
+            C:AddSlider(an1, {
+                label = LO["Blink Threshold (s)"],
+                dbPath = ADV_DB .. ".blinkThreshold",
+                min = 0.5, max = 10.0, step = 0.5, width = 150,
+                disabled = IsDebuffsDisabled,
+                callback = RefreshNameplates,
+            })
+            C:AddSlider(an1, {
+                label = LO["Blink Speed"],
+                dbPath = ADV_DB .. ".blinkSpeed",
+                min = 1.0, max = 10.0, step = 0.5, width = 150,
+                disabled = IsDebuffsDisabled,
+                callback = RefreshNameplates,
+            })
+
+            local an2 = C:AddRow(animSec)
+            C:AddToggle(an2, {
+                label = LO["Enable Fade"],
+                dbPath = ADV_DB .. ".fadeEnabled",
+                disabled = IsDebuffsDisabled,
+                callback = RefreshNameplates,
+            })
+            C:AddSlider(an2, {
+                label = LO["Fade Threshold (s)"],
+                dbPath = ADV_DB .. ".fadeThreshold",
+                min = 0.5, max = 10.0, step = 0.5, width = 150,
+                disabled = IsDebuffsDisabled,
+                callback = RefreshNameplates,
+            })
+            C:AddSlider(an2, {
+                label = LO["Fade Min Opacity"],
+                dbPath = ADV_DB .. ".fadeMinAlpha",
+                min = 0.1, max = 0.9, step = 0.05, width = 150,
+                disabled = IsDebuffsDisabled,
+                callback = RefreshNameplates,
+            })
+        end
+
+        local function BuildAdvCategories(parent)
+            local gSec = C:AddSection(parent, LO["Category Glows"])
+            local g1 = C:AddRow(gSec)
+            C:AddDropdown(g1, {
+                label = LO["Glow Style"],
+                dbPath = ADV_DB .. ".glowStyle",
+                values = glowStyleValues,
+                width = 180,
+                disabled = IsDebuffsDisabled,
+                callback = RefreshNameplates,
+            })
+            C:AddToggle(g1, {
+                label = LO["Pulse Glow"],
+                dbPath = ADV_DB .. ".glowPulse",
+                disabled = IsDebuffsDisabled,
+                callback = RefreshNameplates,
+            })
+            C:AddButton(g1, {
+                label = LO["Glow Showcase"],
+                disabled = IsDebuffsDisabled,
+                callback = function()
+                    if addon.Nameplates and addon.Nameplates.aura_advanced then
+                        addon.Nameplates.aura_advanced.ToggleGlowShowcase()
+                    end
+                end,
+            })
+
+            local g2 = C:AddRow(gSec)
+            C:AddDropdown(g2, {
+                label = LO["Glow Color Mode"],
+                dbPath = ADV_DB .. ".glowColorMode",
+                values = {
+                    default = LO["Custom Color"],
+                    type = LO["Dispel Type"],
+                    category = LO["PvP Category"],
+                },
+                width = 180,
+                disabled = IsDebuffsDisabled,
+                callback = RefreshNameplates,
+            })
+            C:AddColorPicker(g2, {
+                label = LO["Custom Glow Color"],
+                dbPath = ADV_DB .. ".glowCustomColor",
+                disabled = IsDebuffsDisabled,
+                callback = RefreshNameplates,
+            })
+
+            local dSec = C:AddSection(parent, LO["Dispel & Purge Glow"])
+            local d1 = C:AddRow(dSec)
+            C:AddToggle(d1, {
+                label = LO["Highlight Dispellable Auras"],
+                desc = LO["DispelGlowDesc"],
+                dbPath = ADV_DB .. ".dispelGlowEnabled",
+                disabled = IsDebuffsDisabled,
+                callback = RefreshNameplates,
+            })
+            C:AddDropdown(d1, {
+                label = LO["Glow Style"],
+                dbPath = ADV_DB .. ".dispelGlowStyle",
+                values = {
+                    border = LO["Glow Border"],
+                    pixel = LO["Glow Pixel"],
+                    shine = LO["Glow Shine"],
+                    button = LO["Glow Button"],
+                    proc = LO["Glow Proc"],
+                },
+                width = 160,
+                disabled = IsDebuffsDisabled,
+                callback = RefreshNameplates,
+            })
+            C:AddColorPicker(d1, {
+                label = LO["Dispel Glow Color"],
+                dbPath = ADV_DB .. ".dispelGlowColor",
+                disabled = IsDebuffsDisabled,
+                callback = RefreshNameplates,
+            })
+
+            local iSec = C:AddSection(parent, LO["Interrupts as Debuffs"])
+            local i1 = C:AddRow(iSec)
+            C:AddToggle(i1, {
+                label = LO["Show Interrupts"],
+                desc = LO["ShowInterruptsDesc"],
+                dbPath = ADV_DB .. ".interruptsEnabled",
+                disabled = IsDebuffsDisabled,
+                callback = RefreshNameplates,
+            })
+            C:AddColorPicker(i1, {
+                label = LO["Interrupt Color"],
+                dbPath = ADV_DB .. ".interruptColor",
+                disabled = IsDebuffsDisabled,
+                callback = RefreshNameplates,
+            })
+            local i2 = C:AddRow(iSec)
+            C:AddSlider(i2, {
+                label = LO["Interrupt Duration Reduction (%)"],
+                dbPath = ADV_DB .. ".interruptDurationReduction",
+                min = 0, max = 30, step = 1, width = 180,
+                disabled = IsDebuffsDisabled,
+                callback = RefreshNameplates,
+            })
+            C:AddSlider(i2, {
+                label = LO["Interrupt Scale"],
+                dbPath = ADV_DB .. ".interruptScale",
+                min = 0.8, max = 2.0, step = 0.05, width = 180,
+                disabled = IsDebuffsDisabled,
+                callback = RefreshNameplates,
+            })
+
+            local catDefs = {
+                { key = "cc",            label = LO["Cat_cc"] },
+                { key = "interrupt",     label = LO["Cat_interrupt"] },
+                { key = "immunity",      label = LO["Cat_immunity"] },
+                { key = "spellimmunity", label = LO["Cat_spellimmunity"] },
+                { key = "defensive",     label = LO["Cat_defensive"] },
+                { key = "offensive",     label = LO["Cat_offensive"] },
+                { key = "disarm",        label = LO["Cat_disarm"] },
+                { key = "root",          label = LO["Cat_root"] },
+                { key = "shield",        label = LO["Cat_shield"] },
+                { key = "healreduce",    label = LO["Cat_healreduce"] },
+                { key = "speed",         label = LO["Cat_speed"] },
+                { key = "snare",         label = LO["Cat_snare"] },
+                { key = "mydebuffs",     label = LO["Cat_mydebuffs"] },
+                { key = "otherbuff",     label = LO["Cat_otherbuff"] },
+            }
+
+            for _, cd in ipairs(catDefs) do
+                local cp = ADV_DB .. ".categories." .. cd.key
+                local sec = C:AddSection(parent, cd.label)
+                local r1 = C:AddRow(sec)
+                C:AddToggle(r1, {
+                    label = LO["Enabled"],
+                    dbPath = cp .. ".enabled",
+                    disabled = IsDebuffsDisabled,
+                    callback = RefreshNameplates,
+                })
+                C:AddToggle(r1, {
+                    label = LO["Glow"],
+                    dbPath = cp .. ".glow",
+                    disabled = IsDebuffsDisabled,
+                    callback = RefreshNameplates,
+                })
+                C:AddColorPicker(r1, {
+                    label = LO["Color"],
+                    dbPath = cp .. ".color",
+                    disabled = IsDebuffsDisabled,
+                    callback = RefreshNameplates,
+                })
+                local r2 = C:AddRow(sec)
+                C:AddDropdown(r2, {
+                    label = LO["Row"],
+                    dbPath = cp .. ".row",
+                    values = rowDropdownValues,
+                    width = 160,
+                    disabled = IsDebuffsDisabled,
+                    callback = RefreshNameplates,
+                })
+                C:AddSlider(r2, {
+                    label = LO["Priority"],
+                    dbPath = cp .. ".priority",
+                    min = 1, max = 100, step = 1, width = 140,
+                    disabled = IsDebuffsDisabled,
+                    callback = RefreshNameplates,
+                })
+                C:AddSlider(r2, {
+                    label = LO["Scale"],
+                    dbPath = cp .. ".scale",
+                    min = 0.5, max = 2.0, step = 0.05, width = 140,
+                    disabled = IsDebuffsDisabled,
+                    callback = RefreshNameplates,
+                })
+            end
+        end
+
+        local function BuildAdvFilters(parent)
+            local uSec = C:AddSection(parent, LO["Unit & Reaction Filters"])
+            local u1 = C:AddRow(uSec)
+            C:AddToggle(u1, { label = LO["Show on Players"], dbPath = ADV_DB .. ".showOnPlayers", disabled = IsDebuffsDisabled, callback = RefreshNameplates })
+            C:AddToggle(u1, { label = LO["Show on NPCs"], dbPath = ADV_DB .. ".showOnNPCs", disabled = IsDebuffsDisabled, callback = RefreshNameplates })
+            local u2 = C:AddRow(uSec)
+            C:AddToggle(u2, { label = LO["Show on Hostile"], dbPath = ADV_DB .. ".showOnHostile", disabled = IsDebuffsDisabled, callback = RefreshNameplates })
+            C:AddToggle(u2, { label = LO["Show on Neutral"], dbPath = ADV_DB .. ".showOnNeutral", disabled = IsDebuffsDisabled, callback = RefreshNameplates })
+            C:AddToggle(u2, { label = LO["Show on Friendly"], dbPath = ADV_DB .. ".showOnFriendly", disabled = IsDebuffsDisabled, callback = RefreshNameplates })
+
+            local cSec = C:AddSection(parent, LO["Condition Filters"])
+            local c1 = C:AddRow(cSec)
+            C:AddToggle(c1, { label = LO["Combat Only"], dbPath = ADV_DB .. ".combatOnly", disabled = IsDebuffsDisabled, callback = RefreshNameplates })
+            C:AddToggle(c1, { label = LO["Target Only"], dbPath = ADV_DB .. ".targetOnly", disabled = IsDebuffsDisabled, callback = RefreshNameplates })
+            local c2 = C:AddRow(cSec)
+            C:AddToggle(c2, { label = LO["Blacklist Totems"], dbPath = ADV_DB .. ".blacklistTotems", disabled = IsDebuffsDisabled, callback = RefreshNameplates })
+            C:AddToggle(c2, { label = LO["Hide Buffs Without Duration"], dbPath = ADV_DB .. ".hideNoDurationBuffs", disabled = IsDebuffsDisabled, callback = RefreshNameplates })
+            C:AddToggle(cSec, { label = LO["Auto-Learn My Debuffs"], dbPath = ADV_DB .. ".learnMyDebuffs", disabled = IsDebuffsDisabled, callback = RefreshNameplates })
+
+            -- Per-spell overrides
+            local ovSec = C:AddSection(parent, LO["Per-Spell Overrides"])
+            C:AddDescription(ovSec, LO["PerSpellOverridesDesc"])
+            local addRow = C:AddRow(ovSec)
+            local overrideSpellBox
+            local function CommitSpellOverride(rawText)
+                local text = rawText
+                if (not text or text == "") and overrideSpellBox and overrideSpellBox.GetText then
+                    text = overrideSpellBox:GetText()
+                end
+                if not text or text == "" then
+                    text = pendingOverrideSpellId
+                end
+                local digits = type(text) == "string" and text:match("%d+") or tostring(text or "")
+                local id = tonumber(digits)
+                if not id or id <= 0 then return end
+                local key = tostring(id)
+                local overrides = C:GetDBValue(ADV_DB .. ".spellOverrides")
+                if type(overrides) ~= "table" then
+                    overrides = {}
+                    C:SetDBValue(ADV_DB .. ".spellOverrides", overrides)
+                end
+                -- Normalize any legacy numeric key into string key so dbPath lookups match
+                if overrides[id] ~= nil and overrides[key] == nil then
+                    overrides[key] = overrides[id]
+                    overrides[id] = nil
+                end
+                if not overrides[key] then
+                    overrides[key] = { mode = "show", scale = 1.0, glow = "inherit", row = "inherit", priority = 0 }
+                end
+                pendingOverrideSpellId = ""
+                RefreshNameplates()
+                RebuildAuraUI()
+            end
+            overrideSpellBox = C:AddEditBox(addRow, {
+                label = LO["Spell ID"],
+                getFunc = function() return pendingOverrideSpellId end,
+                setFunc = function(v) pendingOverrideSpellId = v or "" end,
+                callback = function(v) CommitSpellOverride(v) end,
+                disabled = IsDebuffsDisabled,
+            })
+            C:AddButton(addRow, {
+                label = LO["Add Override"],
+                disabled = IsDebuffsDisabled,
+                callback = function() CommitSpellOverride() end,
+            })
+
+            local overrides = C:GetDBValue(ADV_DB .. ".spellOverrides")
+            if type(overrides) == "table" then
+                -- Migrate any legacy numeric keys to string keys so GetDBValue/SetDBValue stay in sync
+                local toMigrate = {}
+                for k, v in pairs(overrides) do
+                    if type(k) == "number" then
+                        toMigrate[#toMigrate + 1] = { k, v }
+                    end
+                end
+                for i = 1, #toMigrate do
+                    local nk, nv = toMigrate[i][1], toMigrate[i][2]
+                    local sk = tostring(nk)
+                    if overrides[sk] == nil then
+                        overrides[sk] = nv
+                    end
+                    overrides[nk] = nil
+                end
+
+                local sortedIds = {}
+                local seen = {}
+                for sid in pairs(overrides) do
+                    local n = tonumber(sid)
+                    if n and not seen[n] then
+                        seen[n] = true
+                        sortedIds[#sortedIds + 1] = n
+                    end
+                end
+                table.sort(sortedIds)
+
+                local rowWithInherit = { inherit = LO["Inherit"] }
+                for k, v in pairs(rowDropdownValues) do rowWithInherit[k] = v end
+
+                for _, sid in ipairs(sortedIds) do
+                    local key = tostring(sid)
+                    local sName = GetSpellInfo and GetSpellInfo(sid) or ("Spell " .. sid)
+                    local op = ADV_DB .. ".spellOverrides." .. key
+                    local rowBox = C:AddRow(ovSec)
+                    C:AddLabel(rowBox, sName .. " (" .. sid .. ")")
+                    C:AddDropdown(rowBox, {
+                        label = LO["Mode"],
+                        dbPath = op .. ".mode",
+                        values = { show = LO["Always Show"], hide = LO["Always Hide"] },
+                        width = 130,
+                        callback = RefreshNameplates,
+                    })
+                    C:AddDropdown(rowBox, {
+                        label = LO["Row"],
+                        dbPath = op .. ".row",
+                        values = rowWithInherit,
+                        width = 130,
+                        callback = RefreshNameplates,
+                    })
+                    C:AddDropdown(rowBox, {
+                        label = LO["Glow"],
+                        dbPath = op .. ".glow",
+                        values = { inherit = LO["Inherit"], on = LO["On"], off = LO["Off"] },
+                        width = 110,
+                        callback = RefreshNameplates,
+                    })
+                    C:AddSlider(rowBox, {
+                        label = LO["Priority"],
+                        dbPath = op .. ".priority",
+                        min = 0, max = 200, step = 1, width = 110,
+                        default = 0,
+                        callback = RefreshNameplates,
+                    })
+                    C:AddSlider(rowBox, {
+                        label = LO["Scale"],
+                        dbPath = op .. ".scale",
+                        min = 0.5, max = 2.0, step = 0.05, width = 120,
+                        callback = RefreshNameplates,
+                    })
+                    C:AddButton(rowBox, {
+                        label = LO["Remove"],
+                        callback = function()
+                            overrides[key] = nil
+                            overrides[sid] = nil
+                            RefreshNameplates()
+                            RebuildAuraUI()
+                        end,
+                    })
+                end
+            end
+        end
+
+        local advBuilders = {
+            general    = BuildAdvGeneral,
+            rows       = BuildAdvRows,
+            timers     = BuildAdvTimers,
+            categories = BuildAdvCategories,
+            filters    = BuildAdvFilters,
+        }
+
+        C:AddSubTabs(scroll, advSubTabs, activeAuraAdvTab, function(key)
+            activeAuraAdvTab = key
+            Panel:SelectTab("nameplates")
+        end, advBuilders)
+
+        if not Panel.indexing then
+            local b = advBuilders[activeAuraAdvTab] or BuildAdvGeneral
+            b(scroll)
+            return
+        end
+    end
+
+    -- ========================================================================
+    -- SIMPLE MODE (DragonUI 1-line engine + modular border & cropped options)
+    -- ========================================================================
+
+    local rowSection = C:AddSection(scroll, LO["Aura Row"])
 
     Track(C:AddSlider(rowSection, {
         label = LO["Max Aura Icons"],
@@ -1973,6 +2921,39 @@ local function BuildDebuffsSubTab(scroll)
         dbPath = DB .. ".debuffIconSize",
         min = 10, max = 42, step = 1,
         width = 200,
+        disabled = IsDebuffsDisabled,
+        callback = RefreshNameplates,
+    }), IsDebuffsDisabled)
+
+    local simpleCropRow = C:AddRow(rowSection)
+    Track(C:AddToggle(simpleCropRow, {
+        label = LO["TidyPlates Cropped Icons"],
+        desc = LO["TidyPlatesCroppedDesc"],
+        dbPath = DB .. ".debuffCroppedStyle",
+        disabled = IsDebuffsDisabled,
+        callback = RefreshNameplates,
+    }), IsDebuffsDisabled)
+    Track(C:AddToggle(simpleCropRow, {
+        label = LO["TidyPlates Timer Position"],
+        desc = LO["TidyPlatesTimerPosDesc"],
+        dbPath = DB .. ".debuffTidyPlatesTimer",
+        disabled = IsDebuffsDisabled,
+        callback = RefreshNameplates,
+    }), IsDebuffsDisabled)
+
+    Track(C:AddDropdown(rowSection, {
+        label = LO["Aura Border Style"],
+        dbPath = DB .. ".debuffBorderStyle",
+        values = {
+            default = LO["Default"],
+            thin = LO["Border Thin"],
+            square = LO["Border Square"],
+            thinsquare = LO["Border Thin Square"],
+            tidyplates = LO["TidyPlates Neon"],
+            nameplatecooldowns = LO["NameplateCooldowns"],
+            none = LO["None"],
+        },
+        width = 220,
         disabled = IsDebuffsDisabled,
         callback = RefreshNameplates,
     }), IsDebuffsDisabled)
@@ -2027,6 +3008,36 @@ local function BuildDebuffsSubTab(scroll)
         disabled = IsDebuffsDisabled,
         callback = RefreshDisabledStates,
     }), IsDebuffsDisabled)
+
+    local simpleTimerFontRow = C:AddRow(timerSection)
+    Track(C:AddDropdown(simpleTimerFontRow, {
+        label = LO["Font"],
+        dbPath = DB .. ".debuffCooldownFont",
+        values = {
+            system = LO["Default"],
+            primary = LO["Primary Font"],
+            actionbar = LO["Actionbar Font"],
+            narrow = LO["Narrow Font"],
+            arial = LO["Arial Font"],
+            roboto = LO["Roboto Condensed"],
+            teen_bold = LO["Teen Bold (NC)"],
+        },
+        width = 180,
+        disabled = IsCooldownTextDisabled,
+        callback = RefreshNameplates,
+    }), IsCooldownTextDisabled)
+    Track(C:AddDropdown(simpleTimerFontRow, {
+        label = LO["Timer Color"],
+        dbPath = DB .. ".debuffCooldownColorMode",
+        values = {
+            white = LO["White"],
+            redToGreen = LO["Timer Red-to-Green"],
+            nc_green = LO["NameplateCooldowns Green"],
+        },
+        width = 180,
+        disabled = IsCooldownTextDisabled,
+        callback = RefreshNameplates,
+    }), IsCooldownTextDisabled)
 
     Track(C:AddSlider(timerSection, {
         label = LO["Cooldown Font Size"],
@@ -2152,6 +3163,28 @@ local function BuildDebuffsSubTab(scroll)
         callback = RefreshDisabledStates,
     })
 
+    local bcRow = C:AddRow(colorSection)
+    Track(C:AddDropdown(bcRow, {
+        label = LO["Border Color Mode"],
+        desc = LO["BorderColorModeDesc"],
+        dbPath = DB .. ".debuffBorderColorMode",
+        values = {
+            type = LO["Dispel Type"],
+            category = LO["PvP Category"],
+            custom = LO["Custom Color"],
+            off = LO["Off"],
+        },
+        width = 200,
+        disabled = IsColorDisabled,
+        callback = RefreshNameplates,
+    }), IsColorDisabled)
+    Track(C:AddColorPicker(bcRow, {
+        label = LO["Custom Border Color"],
+        dbPath = DB .. ".debuffBorderCustomColor",
+        disabled = IsColorDisabled,
+        callback = RefreshNameplates,
+    }), IsColorDisabled)
+
     local dispelRow = C:AddRow(colorSection, { layout = "Flow" })
     local dispelColors = {
         { key = "Magic", label = LO["Magic"] },
@@ -2242,7 +3275,6 @@ local function BuildDebuffsSubTab(scroll)
     local debuffListMode = C:GetDBValue(DB .. ".debuffFilterMode")
     if debuffListMode ~= "all" then
         C:AddHeading(debuffSection, LO["Debuff List"])
-        -- Shared debuffs such as Sunder Armor carry one caster, so "Only My Debuffs" can hide yours.
         local rules = {
             dbPath = DB .. ".debuffFilterRules",
             editable = debuffListMode == "whitelist",
@@ -2292,7 +3324,6 @@ local function BuildDebuffsSubTab(scroll)
         callback = RebuildAuraUI,
     }), IsBuffsDisabled)
 
-    -- Only one buff list is ever relevant, so only one is ever shown.
     local buffMode = C:GetDBValue(DB .. ".buffFilterMode") or "purgeable"
     if buffMode == "purgeable" then
         C:AddLabel(buffSection, LO["Shows buffs you can dispel or steal, plus the defensive cooldowns listed here."])
@@ -2379,20 +3410,408 @@ local function BuildDebuffsSubTab(scroll)
         registerDynamic = RegisterDynamicWidget,
     })
 end
+local activeCooldownClass = "WARRIOR"
+
+local function BuildCooldownsSubTab(scroll)
+    C:AddSpacer(scroll)
+
+    local CD_DB = DB .. ".cooldowns"
+
+    local function IsCooldownsDisabled()
+        return not C:GetDBValue(CD_DB .. ".enabled")
+    end
+    local function IsTimerDisabled()
+        return IsCooldownsDisabled() or C:GetDBValue(CD_DB .. ".showTimer") == false
+    end
+    local function IsSwipeDisabled()
+        return IsCooldownsDisabled() or not C:GetDBValue(CD_DB .. ".showSwipe")
+    end
+    local function RefreshCooldowns()
+        if addon.Nameplates and addon.Nameplates.cooldowns and addon.Nameplates.cooldowns.RefreshAllPlates then
+            addon.Nameplates.cooldowns.RefreshAllPlates()
+        end
+        RefreshNameplates()
+    end
+    local function RebuildCooldownsUI()
+        RefreshCooldowns()
+        if Panel and Panel.SelectTab then
+            Panel:SelectTab("nameplates")
+        end
+    end
+
+    local borderValues = {
+        nameplatecooldowns = LO["NameplateCooldowns"],
+        default = LO["Default"],
+        thin = LO["Border Thin"],
+        square = LO["Border Square"],
+        thinsquare = LO["Border Thin Square"],
+        tidyplates = LO["TidyPlates Neon"],
+        none = LO["None"],
+    }
+    local fontValues = {
+        teen_bold = LO["Teen Bold (NC)"],
+        primary = LO["Primary Font"],
+        actionbar = LO["Actionbar Font"],
+        narrow = LO["Narrow Font"],
+        arial = LO["Arial Font"],
+        roboto = LO["Roboto Condensed"],
+    }
+    local colorModeValues = {
+        nc_green = LO["NameplateCooldowns Green"],
+        white = LO["White"],
+        redToGreen = LO["Timer Red-to-Green"],
+    }
+
+    -- General
+    local genSec = C:AddSection(scroll, LO["Bottom Cooldowns Row"])
+    local genRow1 = C:AddRow(genSec)
+    C:AddToggle(genRow1, {
+        label = LO["Enable Bottom Cooldowns"],
+        desc = LO["EnableBottomCooldownsDesc"],
+        dbPath = CD_DB .. ".enabled",
+        callback = RebuildCooldownsUI,
+    })
+    C:AddToggle(genRow1, {
+        label = LO["Cooldowns Test Mode"],
+        desc = LO["CooldownsTestModeDesc"],
+        getFunc = function()
+            return addon.Nameplates and addon.Nameplates.cooldowns
+                and addon.Nameplates.cooldowns.IsTestMode() or false
+        end,
+        setFunc = function(val)
+            if addon.Nameplates and addon.Nameplates.cooldowns then
+                addon.Nameplates.cooldowns.SetTestMode(val)
+            end
+        end,
+        disabled = IsCooldownsDisabled,
+    })
+
+    C:AddToggle(genSec, {
+        label = LO["Follow Target/Focus Dimming"],
+        desc = LO["CooldownsFollowAlphaDesc"],
+        dbPath = CD_DB .. ".followPlateAlpha",
+        disabled = IsCooldownsDisabled,
+        callback = RefreshCooldowns,
+    })
+
+    C:AddToggle(genSec, {
+        label = LO["Anchor Below Castbar"],
+        desc = LO["CooldownsAnchorBelowCastbarDesc"],
+        dbPath = CD_DB .. ".anchorBelowCastbar",
+        disabled = IsCooldownsDisabled,
+        callback = RefreshCooldowns,
+    })
+
+    -- Style
+    local styleSec = C:AddSection(scroll, LO["Icon Appearance"])
+    local sRow1 = C:AddRow(styleSec)
+    C:AddDropdown(sRow1, {
+        label = LO["Aura Border Style"],
+        dbPath = CD_DB .. ".borderStyle",
+        values = borderValues,
+        width = 200,
+        disabled = IsCooldownsDisabled,
+        callback = RefreshCooldowns,
+    })
+    C:AddToggle(sRow1, {
+        label = LO["TidyPlates Cropped Icons"],
+        desc = LO["TidyPlatesCroppedDesc"],
+        dbPath = CD_DB .. ".cropped",
+        disabled = IsCooldownsDisabled,
+        callback = RefreshCooldowns,
+    })
+
+    local sRow2 = C:AddRow(styleSec)
+    C:AddToggle(sRow2, {
+        label = LO["Highlight Interrupts"],
+        desc = LO["HighlightInterruptsDesc"],
+        dbPath = CD_DB .. ".highlightInterrupts",
+        disabled = IsCooldownsDisabled,
+        callback = RefreshCooldowns,
+    })
+    C:AddToggle(sRow2, {
+        label = LO["Highlight PvP Trinkets"],
+        desc = LO["HighlightTrinketsDesc"],
+        dbPath = CD_DB .. ".highlightTrinkets",
+        disabled = IsCooldownsDisabled,
+        callback = RefreshCooldowns,
+    })
+
+    local tRow1 = C:AddRow(styleSec)
+    C:AddToggle(tRow1, {
+        label = LO["Show Cooldown Text"],
+        dbPath = CD_DB .. ".showTimer",
+        disabled = IsCooldownsDisabled,
+        callback = RebuildCooldownsUI,
+    })
+    C:AddDropdown(tRow1, {
+        label = LO["Font"],
+        dbPath = CD_DB .. ".timerFont",
+        values = fontValues,
+        width = 180,
+        disabled = IsTimerDisabled,
+        callback = RefreshCooldowns,
+    })
+    local tRow2 = C:AddRow(styleSec)
+    C:AddDropdown(tRow2, {
+        label = LO["Timer Color"],
+        dbPath = CD_DB .. ".timerColorMode",
+        values = colorModeValues,
+        width = 200,
+        disabled = IsTimerDisabled,
+        callback = RefreshCooldowns,
+    })
+    C:AddSlider(tRow2, {
+        label = LO["Font Size"],
+        dbPath = CD_DB .. ".timerFontSize",
+        min = 6, max = 22, step = 1, width = 160,
+        disabled = IsTimerDisabled,
+        callback = RefreshCooldowns,
+    })
+
+    local swRow = C:AddRow(styleSec)
+    C:AddToggle(swRow, {
+        label = LO["Show Cooldown Swipe"],
+        dbPath = CD_DB .. ".showSwipe",
+        disabled = IsCooldownsDisabled,
+        callback = RebuildCooldownsUI,
+    })
+    C:AddSlider(swRow, {
+        label = LO["Swipe Opacity"],
+        dbPath = CD_DB .. ".swipeAlpha",
+        min = 0.1, max = 1.0, step = 0.05, width = 160,
+        disabled = IsSwipeDisabled,
+        callback = RefreshCooldowns,
+    })
+
+    -- Layout
+    local laySec = C:AddSection(scroll, LO["Layout"])
+    local lRow1 = C:AddRow(laySec)
+    C:AddSlider(lRow1, {
+        label = LO["Icon Size"],
+        dbPath = CD_DB .. ".iconSize",
+        min = 12, max = 48, step = 1, width = 160,
+        disabled = IsCooldownsDisabled,
+        callback = RefreshCooldowns,
+    })
+    C:AddSlider(lRow1, {
+        label = LO["Scale"],
+        dbPath = CD_DB .. ".iconScale",
+        min = 0.5, max = 2.0, step = 0.05, width = 160,
+        disabled = IsCooldownsDisabled,
+        callback = RefreshCooldowns,
+    })
+    local lRow2 = C:AddRow(laySec)
+    C:AddSlider(lRow2, {
+        label = LO["Icons Per Row"],
+        dbPath = CD_DB .. ".iconsPerRow",
+        min = 1, max = 12, step = 1, width = 160,
+        disabled = IsCooldownsDisabled,
+        callback = RefreshCooldowns,
+    })
+    C:AddDropdown(lRow2, {
+        label = LO["Grow Direction"],
+        dbPath = CD_DB .. ".grow",
+        values = {
+            LEFT = LO["Left"],
+            CENTER = LO["Center"],
+            RIGHT = LO["Right"],
+        },
+        width = 160,
+        disabled = IsCooldownsDisabled,
+        callback = RefreshCooldowns,
+    })
+    local lRow3 = C:AddRow(laySec)
+    C:AddSlider(lRow3, {
+        label = LO["Horizontal Spacing"],
+        dbPath = CD_DB .. ".spacingX",
+        min = 0, max = 16, step = 1, width = 160,
+        disabled = IsCooldownsDisabled,
+        callback = RefreshCooldowns,
+    })
+    C:AddSlider(lRow3, {
+        label = LO["Vertical Spacing"],
+        dbPath = CD_DB .. ".spacingY",
+        min = 0, max = 16, step = 1, width = 160,
+        disabled = IsCooldownsDisabled,
+        callback = RefreshCooldowns,
+    })
+    local lRow4 = C:AddRow(laySec)
+    C:AddSlider(lRow4, {
+        label = LO["Offset X"],
+        dbPath = CD_DB .. ".offsetX",
+        min = -150, max = 150, step = 1, width = 160,
+        disabled = IsCooldownsDisabled,
+        callback = RefreshCooldowns,
+    })
+    C:AddSlider(lRow4, {
+        label = LO["Offset Y"],
+        dbPath = CD_DB .. ".offsetY",
+        min = -150, max = 150, step = 1, width = 160,
+        disabled = IsCooldownsDisabled,
+        callback = RefreshCooldowns,
+    })
+
+    -- Tracked Spells (Per Class)
+    local spSec = C:AddSection(scroll, LO["Tracked Spells"])
+    local CD = addon.Nameplates and addon.Nameplates.cooldowns
+    if CD and CD.CLASS_ORDER and CD.CD_GROUPS then
+        local classValues = {}
+        for _, cls in ipairs(CD.CLASS_ORDER) do
+            if cls == "MISC" then
+                classValues[cls] = LO["Misc / Trinkets"]
+            else
+                local locName = LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[cls]
+                classValues[cls] = locName or cls
+            end
+        end
+        local clsRow = C:AddRow(spSec)
+        C:AddDropdown(clsRow, {
+            label = LO["Class"],
+            getFunc = function() return activeCooldownClass end,
+            setFunc = function(val) activeCooldownClass = val or "WARRIOR" end,
+            values = classValues,
+            width = 180,
+            disabled = IsCooldownsDisabled,
+            callback = RebuildCooldownsUI,
+        })
+        C:AddButton(clsRow, {
+            label = LO["Enable All"],
+            disabled = IsCooldownsDisabled,
+            callback = function()
+                local disabled = C:GetDBValue(CD_DB .. ".disabledSpells")
+                if type(disabled) == "table" then
+                    local grp = CD.CD_GROUPS[activeCooldownClass]
+                    if grp then
+                        for sid in pairs(grp) do
+                            disabled[sid] = nil
+                            disabled[tostring(sid)] = nil
+                        end
+                    end
+                end
+                RebuildCooldownsUI()
+            end,
+        })
+        C:AddButton(clsRow, {
+            label = LO["Disable All"],
+            disabled = IsCooldownsDisabled,
+            callback = function()
+                local disabled = C:GetDBValue(CD_DB .. ".disabledSpells")
+                if type(disabled) ~= "table" then
+                    disabled = {}
+                    C:SetDBValue(CD_DB .. ".disabledSpells", disabled)
+                end
+                local grp = CD.CD_GROUPS[activeCooldownClass]
+                if grp then
+                    for sid in pairs(grp) do
+                        disabled[sid] = true
+                    end
+                end
+                RebuildCooldownsUI()
+            end,
+        })
+
+        if not (Panel and Panel.indexing) then
+            local grp = CD.CD_GROUPS[activeCooldownClass]
+            if grp then
+                local faction = UnitFactionGroup and UnitFactionGroup("player")
+                local trinketIcon = (faction == "Alliance")
+                    and "Interface\\Icons\\INV_Jewelry_TrinketPVP_01"
+                    or "Interface\\Icons\\INV_Jewelry_TrinketPVP_02"
+                local list = {}
+                for sid, dur in pairs(grp) do
+                    local sName, _, sIcon = GetSpellInfo and GetSpellInfo(sid)
+                    if sid == 42292 then
+                        sIcon = trinketIcon
+                    end
+                    list[#list + 1] = {
+                        id = sid,
+                        name = sName or ("Spell " .. sid),
+                        icon = sIcon or "Interface\\Icons\\INV_Misc_QuestionMark",
+                        dur = dur,
+                    }
+                end
+                table.sort(list, function(a, b)
+                    if a.name ~= b.name then return a.name < b.name end
+                    return a.id < b.id
+                end)
+                for _, entry in ipairs(list) do
+                    local sid = entry.id
+                    local dur = entry.dur
+                    local iconTex = entry.icon
+                    local label = string.format("%s (%ds)", entry.name, dur)
+                    local cb
+                    local function IsSpellTracked()
+                        local disabled = C:GetDBValue(CD_DB .. ".disabledSpells")
+                        if type(disabled) ~= "table" then return true end
+                        return not (disabled[sid] == true or disabled[tostring(sid)] == true)
+                    end
+                    cb = C:AddToggle(spSec, {
+                        label = label,
+                        relWidth = 0.5,
+                        disabled = IsCooldownsDisabled,
+                        getFunc = IsSpellTracked,
+                        setFunc = function(val)
+                            local disabled = C:GetDBValue(CD_DB .. ".disabledSpells")
+                            if type(disabled) ~= "table" then
+                                disabled = {}
+                                C:SetDBValue(CD_DB .. ".disabledSpells", disabled)
+                            end
+                            if val then
+                                disabled[sid] = nil
+                                disabled[tostring(sid)] = nil
+                            else
+                                disabled[sid] = true
+                            end
+                            if cb and cb.image then
+                                cb.image:SetAlpha(val and 1.0 or 0.35)
+                            end
+                        end,
+                        callback = RefreshCooldowns,
+                    })
+                    if cb then
+                        if cb.SetImage then
+                            cb:SetImage(iconTex, 0.08, 0.92, 0.08, 0.92)
+                        end
+                        if cb.image then
+                            cb.image:SetSize(20, 20)
+                            cb.image:SetAlpha(IsSpellTracked() and 1.0 or 0.35)
+                        end
+                        cb:SetCallback("OnEnter", function(w)
+                            GameTooltip:SetOwner(w.frame, "ANCHOR_CURSOR")
+                            if GameTooltip.SetSpellByID then
+                                GameTooltip:SetSpellByID(sid)
+                            else
+                                GameTooltip:SetHyperlink("spell:" .. sid)
+                            end
+                            GameTooltip:AddLine(string.format("%s: %ds  (ID: %d)", LO["Cooldowns"] or "Cooldown", dur, sid), 0.7, 1, 0)
+                            GameTooltip:Show()
+                        end)
+                        cb:SetCallback("OnLeave", function()
+                            GameTooltip:Hide()
+                        end)
+                    end
+                end
+            end
+        end
+    end
+end
+
 -- ============================================================================
 -- SUB-TAB DISPATCH
 -- ============================================================================
 
 local subTabBuilders = {
-    general  = BuildGeneralSubTab,
-    layout   = BuildLayoutSubTab,
-    behavior = BuildBehaviorSubTab,
-    health   = BuildHealthSubTab,
-    target   = BuildTargetSubTab,
-    bars     = BuildBarsSubTab,
-    icons    = BuildIconsSubTab,
-    quest    = BuildQuestSubTab,
-    debuffs  = BuildDebuffsSubTab,
+    general   = BuildGeneralSubTab,
+    layout    = BuildLayoutSubTab,
+    behavior  = BuildBehaviorSubTab,
+    health    = BuildHealthSubTab,
+    target    = BuildTargetSubTab,
+    bars      = BuildBarsSubTab,
+    icons     = BuildIconsSubTab,
+    quest     = BuildQuestSubTab,
+    debuffs   = BuildDebuffsSubTab,
+    cooldowns = BuildCooldownsSubTab,
 }
 
 -- ============================================================================

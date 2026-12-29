@@ -215,8 +215,8 @@ function NP.discovery.FormatPlateName(plateData, unit, levelOverride)
         return name
     end
     if NP.native_style.IsBossLevel(level) then
-        -- Boss skull uses dedicated texture in gather/layout.
-        return name
+        -- Inline skull reserves horizontal space like level digits in both left-aligned and centered modes.
+        return "|TInterface\\TargetingFrame\\UI-TargetingFrame-Skull:0|t " .. name
     end
     local cfg = NP.config.GetCfg()
     local fmt = cfg.levelTextFormat or "brackets"

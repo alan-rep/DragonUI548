@@ -170,6 +170,17 @@ function NP.threat.ApplyThreatGlow(plateData)
         return
     end
 
+    if NP.config.IsTidyPlatesSkin() then
+        glow:Hide()
+        if threat.SetTexCoord then
+            threat:SetTexCoord(0, 0, 0, 0)
+        end
+        if NP.tidyplates_chrome and NP.tidyplates_chrome.SyncAggro then
+            NP.tidyplates_chrome.SyncAggro(plateData)
+        end
+        return
+    end
+
     -- Blizzard may restore threat texcoords on aggro change.
     if threat.SetTexCoord then
         threat:SetTexCoord(0, 0, 0, 0)

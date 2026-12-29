@@ -276,7 +276,7 @@ local function BuildGeneralTab(scroll)
         requiresReload = true,
     })
 
-    -- Cooldown text
+    -- Cooldown text (OmniCC-style)
     local cdSection = C:AddSection(scroll, LO["Cooldown Text"])
 
     C:AddSlider(cdSection, {
@@ -285,6 +285,13 @@ local function BuildGeneralTab(scroll)
         dbPath = "buttons.cooldown.font_size",
         min = 8, max = 32, step = 1,
         width = 200,
+        callback = RefreshCooldowns,
+    })
+
+    C:AddToggle(cdSection, {
+        label = LO["Scale Text to Icon"],
+        desc = LO["Automatically scale cooldown text to fit the button size."],
+        dbPath = "buttons.cooldown.scale_text",
         callback = RefreshCooldowns,
     })
 
@@ -301,6 +308,48 @@ local function BuildGeneralTab(scroll)
         label = LO["Whole Seconds"],
         tooltip = LO["Show cooldown text in whole seconds, without the tenths under 5 seconds."],
         dbPath = "buttons.cooldown.whole_seconds",
+        callback = RefreshCooldowns,
+    })
+
+    C:AddSlider(cdSection, {
+        label = LO["MM:SS Threshold (s)"],
+        desc = LO["Display cooldowns under this duration in MM:SS format (0 = disabled)."],
+        dbPath = "buttons.cooldown.mm_ss_duration",
+        min = 0, max = 600, step = 30,
+        width = 200,
+        callback = RefreshCooldowns,
+    })
+
+    local minEffectSlider
+    C:AddDropdown(cdSection, {
+        label = LO["Finish Effect"],
+        desc = LO["Visual effect played when a cooldown finishes."],
+        dbPath = "buttons.cooldown.finish_effect",
+        values = {
+            none     = LO["None"],
+            pulse    = LO["Pulse"],
+            shine    = LO["Shine"],
+            alert    = LO["Alert"],
+            activate = LO["Activate"],
+        },
+        width = 200,
+        callback = function(val)
+            if minEffectSlider and minEffectSlider.SetDisabled then
+                minEffectSlider:SetDisabled(val == "none")
+            end
+            RefreshCooldowns()
+        end,
+    })
+
+    minEffectSlider = C:AddSlider(cdSection, {
+        label = LO["Min Effect Duration"],
+        desc = LO["Minimum cooldown duration (in seconds) required to trigger the finish effect."],
+        dbPath = "buttons.cooldown.min_effect_duration",
+        min = 1, max = 60, step = 1,
+        width = 200,
+        disabled = function()
+            return C:GetDBValue("buttons.cooldown.finish_effect") == "none"
+        end,
         callback = RefreshCooldowns,
     })
 

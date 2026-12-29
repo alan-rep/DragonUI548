@@ -175,6 +175,7 @@ local FULL_SYNC_WIDGETS = {
     "Totem",
     "TargetHighlight",
     "RetailChrome",
+    "TidyPlatesChrome",
 }
 local TARGET_SYNC_WIDGETS = {
     "Debuffs",
@@ -184,6 +185,7 @@ local TARGET_SYNC_WIDGETS = {
     "Combo",
     "TargetHighlight",
     "RetailChrome",
+    "TidyPlatesChrome",
 }
 
 function NP.gather.ApplyVisualState(plateData, snapshot, context, state, reason)
@@ -596,6 +598,9 @@ function NP.gather.SyncHealth(plateData, value)
     if plateData._retailChromeHeadline then
         NP.widgets.Sync("RetailChrome", plateData)
     end
+    if plateData._tidyChromeHeadline then
+        NP.widgets.Sync("TidyPlatesChrome", plateData)
+    end
 
     local rowText, barText, barPct = plateData.minaHpPct, plateData.minaHpNum, plateData.minaHpBarPct
     if not rowText or not barText or not barPct then return end
@@ -903,20 +908,13 @@ function NP.gather.SyncName(plateData, unit)
     if nameOnly and cfg.friendlyNameOnlyTitle and plateData._pvpTitleName then
         displayName = plateData._pvpTitleName
     end
-    if plateData.minaBossSkull and plateData.minaBossSkull.SetSize then
-        plateData.minaBossSkull:SetSize(bossSkullSize, bossSkullSize)
-        if showsBossSkull then
-            plateData.minaBossSkull:Show()
-        else
-            plateData.minaBossSkull:Hide()
-        end
+    -- Boss skull is rendered inline inside FormatPlateName so it reserves horizontal space
+    -- cleanly in both left-aligned and centered name modes without overlapping the name text.
+    if plateData.minaBossSkull then
+        plateData.minaBossSkull:Hide()
     end
     if plateData.minaNameRow then
-        local leftInset = 0
-        if showsBossSkull and not centerOnly then
-            leftInset = bossSkullSize + bossSkullGap + bossSkullNameLeftShift
-        end
-        NP.layout.AnchorPlateName(plateData, centerOnly, leftInset)
+        NP.layout.AnchorPlateName(plateData, centerOnly, 0)
     end
     -- Skip SetTextColor/SetText when unchanged; both re-shape the font string.
     if plateData._nameTextR ~= r or plateData._nameTextG ~= g or plateData._nameTextB ~= b then
@@ -986,12 +984,13 @@ function NP.gather.SyncTargetHighlight(plateData, isTargeted)
         isTargeted = NP.identity.IsTargetPlateVisual(plateData)
     end
 
-    -- The retail selected border replaces this overlay; showing both double-highlights.
-    local retailBorder = NP.config.IsRetailSkin() and cfg.retailSelectionBorder ~= false
+    -- Modern style owns its own target selection border (controlled by retailSelectionBorder);
+    -- never fall back to the Heritage inner target highlight when it is unchecked.
+    local skinBorder = NP.config.IsRetailSkin() or NP.config.IsTidyPlatesSkin()
 
     if isTargeted then
         target:Show()
-        if cfg.showTargetHighlight ~= false and not retailBorder then
+        if cfg.showTargetHighlight ~= false and not skinBorder then
             if target.tex then target.tex:Show() end
         else
             if target.tex then target.tex:Hide() end
@@ -1172,6 +1171,9 @@ function NP.gather.RefreshPlateMouseoverState(plateData, reason)
     NP.widgets.Sync("Quest", plateData, context, state)
     if NP.retail_chrome and NP.retail_chrome.SyncMouseover then
         NP.retail_chrome.SyncMouseover(plateData)
+    end
+    if NP.tidyplates_chrome and NP.tidyplates_chrome.SyncMouseover then
+        NP.tidyplates_chrome.SyncMouseover(plateData)
     end
 end
 
