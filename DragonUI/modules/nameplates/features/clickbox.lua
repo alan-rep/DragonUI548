@@ -332,8 +332,26 @@ function NP.clickbox.ApplyPlateClickbox(plateData)
 
     if plate.SetSize then
         local w, h = NP.clickbox.GetClickboxSize(plateData)
+        local nativeW = NP.module._clickboxNativeW or plate._dragonUIClickboxNativeW or plateData._clickboxBaseW
+        local nativeH = NP.module._clickboxNativeH or plate._dragonUIClickboxNativeH or plateData._clickboxBaseH
+        local atNative = nativeW and nativeH
+            and math.abs(w - nativeW) < SIZE_TOLERANCE
+            and math.abs(h - nativeH) < SIZE_TOLERANCE
+        local curW, curH = plate.GetSize and plate:GetSize()
+        local alreadyNative = atNative and not plate._dragonUIClickboxSized
+            and curW and curH
+            and math.abs(curW - nativeW) < SIZE_TOLERANCE
+            and math.abs(curH - nativeH) < SIZE_TOLERANCE
+
+        if alreadyNative then
+            -- Leave native plate geometry untouched so MoP 5.4.8 Stacking/Spreading
+            -- (nameplateMotion = 1/2) uses Blizzard's unmodified collision bounds.
+            plateData._clickAreaPending = nil
+            return true
+        end
+
         plate:SetSize(w, h)
-        plate._dragonUIClickboxSized = true
+        plate._dragonUIClickboxSized = (not atNative) or nil
     end
 
     if plate.SetHitRectInsets then

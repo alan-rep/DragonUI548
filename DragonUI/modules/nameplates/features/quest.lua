@@ -391,11 +391,15 @@ local function GetActiveIconKey(q, objType, isElite)
     return (q.killIcon == "skull") and "skull" or "sword"
 end
 
+-- Default quest icon X offsets in database.lua were calibrated from hp's CENTER for the 148px Modern bar.
+local QUEST_REF_BAR_W = 148
+
 local function EnsureQuestIcon(plateData)
     if plateData._questIcon then return plateData._questIcon end
     local parent = plateData.minaHp or plateData.visualRoot or plateData.plate
     if not parent then return nil end
     local icon = parent:CreateTexture(nil, "OVERLAY")
+    if icon.SetDrawLayer then icon:SetDrawLayer("OVERLAY", 7) end
     icon:Hide()
     plateData._questIcon = icon
     return icon
@@ -428,8 +432,20 @@ local function ShowQuestIcon(plateData, q, key)
     local size = (ic and ic.size) or 22
     icon:SetSize(size, size)
     if icon.SetParent then icon:SetParent(hp) end
+    local rawX = (ic and ic.x) or 0
+    local rawY = (ic and ic.y) or 20
+    -- Adapt X to the active bar width so left/right icons keep the same edge gap on narrower
+    -- (e.g. TidyPlates Neon 102px) or wider bars without floating away or overlapping.
+    local barW = select(1, NP.config.GetBarRefSize()) or QUEST_REF_BAR_W
+    local halfDelta = (barW - QUEST_REF_BAR_W) * 0.5
+    local effX = rawX
+    if rawX < 0 then
+        effX = rawX - halfDelta
+    elseif rawX > 0 then
+        effX = rawX + halfDelta
+    end
     icon:ClearAllPoints()
-    icon:SetPoint("CENTER", hp, "CENTER", (ic and ic.x) or 0, (ic and ic.y) or 20)
+    icon:SetPoint("CENTER", hp, "CENTER", effX, rawY)
     icon:Show()
 end
 

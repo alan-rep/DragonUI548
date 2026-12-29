@@ -55,19 +55,29 @@ end
 -- Shared by the aura row and its preview box, so the box always shows where the icons go.
 function NP.widgets.GetDebuffHostAnchor(plateData)
     local cfg = NP.config.GetCfg()
-    local comboVisible = IsComboVisible(plateData)
+    local comboVisible = not cfg.classResourceNoAuraGap and IsComboVisible(plateData)
+    local comboPos = cfg.classResourcePosition or "top"
     local anchorTo = plateData.minaNameRow or plateData.minaName
-    local y = comboVisible and C.DEBUFF_HOST_OFFSET_Y_WITH_COMBO or C.DEBUFF_HOST_OFFSET_Y
-    -- Retail anchors auras to the name row only above the bar; a row inside it would put them on the bar.
-    if NP.config.IsNameOverlayBar() and plateData.minaHp then
+    local isBarAnchor = (NP.config.IsNameOverlayBar() or NP.config.IsNameBelowBar()) and plateData.minaHp ~= nil
+    local y
+    -- Anchor auras to the name row only when it sits above the bar; inside or below puts them on/under the bar.
+    if isBarAnchor then
         anchorTo = plateData.minaHp
-        if not comboVisible then
+        if comboVisible and comboPos == "top" then
+            y = 23
+        elseif comboVisible and comboPos == "barTop" then
+            -- Pips straddle the top edge of the health bar (~10px protrude above hp).
+            y = C.DEBUFF_HOST_OFFSET_Y_OVERLAY + 8
+        else
             y = C.DEBUFF_HOST_OFFSET_Y_OVERLAY
         end
         -- Retail's padding is measured from a bare bar; ours has the capsule on top of it.
         if NP.retail_chrome and NP.retail_chrome.GetTopInset then
             y = y + NP.retail_chrome.GetTopInset()
         end
+    else
+        -- Name is above the bar: only "top" places combo pips above minaNameRow.
+        y = (comboVisible and comboPos == "top") and 22 or C.DEBUFF_HOST_OFFSET_Y
     end
     return anchorTo, cfg.debuffOffsetX or 0, y + (cfg.debuffOffsetY or 0)
 end
@@ -77,12 +87,21 @@ function NP.widgets.ReflowTopOverlays(plateData)
 
     local cfg = NP.config.GetCfg()
     local comboVisible = IsComboVisible(plateData)
+    local comboPos = cfg.classResourcePosition or "top"
 
     local debuffHost = plateData.minaDebuffHost
     if debuffHost and plateData.minaNameRow then
         local anchorTo, x, y = NP.widgets.GetDebuffHostAnchor(plateData)
         debuffHost:ClearAllPoints()
         debuffHost:SetPoint("BOTTOMLEFT", anchorTo, "TOPLEFT", x, y)
+    end
+
+    if cfg.auraMode == "advanced" and plateData.minaAdvAuraHost
+        and plateData.minaAdvAuraHost.IsShown and plateData.minaAdvAuraHost:IsShown()
+        and (plateData.minaAdvAuraHost._comboWasVisible ~= comboVisible
+            or plateData.minaAdvAuraHost._comboPos ~= comboPos)
+        and NP.aura_advanced and NP.aura_advanced.SyncPlate then
+        NP.aura_advanced.SyncPlate(plateData, nil, plateData.minaAdvAuraHost._renderGUID)
     end
 
     local native = plateData.raidIcon
@@ -110,17 +129,22 @@ function NP.widgets.ReflowTopOverlays(plateData)
             -- CENTER-anchored bar; offset from TOP-center.
             markerX = (barW * 0.5) + (markerSize * 0.5) + sideGap
             markerY = C.RAID_MARKER_OFFSET_Y_WITH_DEBUFFS or 0
-        elseif comboVisible then
+        elseif comboVisible and comboPos == "top" then
             markerY = C.RAID_MARKER_OFFSET_Y_WITH_COMBO
         end
         native:ClearAllPoints()
         if headline and plateData.minaName then
             -- Headline hides the bar, so neither beside nor above it lines up with the name.
             native:SetPoint("BOTTOM", plateData.minaName, "TOP", 0, 2)
+            native:SetSize(C.RAID_MARKER_SIZE, C.RAID_MARKER_SIZE)
+        elseif NP.config.IsTidyPlatesSkin() then
+            -- TidyPlates Neon places the raid icon on the left side of the health bar.
+            native:SetPoint("RIGHT", hp, "LEFT", -6, 0)
+            native:SetSize(22, 22)
         else
             native:SetPoint("TOP", hp, "TOP", markerX, markerY)
+            native:SetSize(C.RAID_MARKER_SIZE, C.RAID_MARKER_SIZE)
         end
-        native:SetSize(C.RAID_MARKER_SIZE, C.RAID_MARKER_SIZE)
     end
 end
 

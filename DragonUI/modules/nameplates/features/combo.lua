@@ -101,11 +101,28 @@ local function GetSecondaryClassResource()
         end
     elseif classFile == "MAGE" then
         local count, maxCharges = GetArcaneCharges()
-        if count > 0 then
+        if count > 0 or (GetSpecialization and GetSpecialization() == 1) then
             return count, maxCharges, classFile, "ARCANE_CHARGES"
         end
     end
     return 0, 0, nil, nil
+end
+
+local function PlayerHasComboPoints()
+    if not UnitClass then return false end
+    local _, classFile = UnitClass("player")
+    if classFile == "ROGUE" then
+        return true
+    end
+    if classFile == "DRUID" then
+        if GetShapeshiftFormID and GetShapeshiftFormID() == 1 then
+            return true
+        end
+        if UnitPowerType and UnitPowerType("player") == 3 then
+            return true
+        end
+    end
+    return false
 end
 
 function NP.widgets.ShouldShowComboWidget()
@@ -115,22 +132,36 @@ end
 
 function NP.widgets.GetPlayerComboResource()
     if not UnitExists("target") then
-        return 0, 5, false, nil, nil
+        return 0, 5, false, nil, nil, false
     end
     local cfg = NP.config.GetCfg()
     if cfg.showComboPoints ~= false then
         local cp = GetComboPoints("player") or 0
         if cp > 0 then
-            return cp, 5, false, nil, nil
+            return cp, 5, false, nil, nil, true
         end
     end
+    local secPoints, secMax, secClass, secKey
     if cfg.showClassResources == true then
-        local points, maxPoints, classFile, resourceKey = GetSecondaryClassResource()
-        if points and points > 0 then
-            return points, maxPoints, true, classFile, resourceKey
+        secPoints, secMax, secClass, secKey = GetSecondaryClassResource()
+        if secPoints and secPoints > 0 then
+            return secPoints, secMax, true, secClass, secKey, true
         end
     end
-    return 0, 5, false, nil, nil
+    if cfg.alwaysShowClassResources == true and UnitCanAttack("player", "target") then
+        if cfg.showComboPoints ~= false and PlayerHasComboPoints() then
+            return 0, 5, false, nil, nil, true
+        end
+        if cfg.showClassResources == true and secMax and secMax > 0 then
+            return 0, secMax, true, secClass, secKey, true
+        end
+    end
+    return 0, 5, false, nil, nil, false
+end
+
+function NP.widgets.ShouldDisplayComboOnTarget()
+    local _, _, _, _, _, shouldDisplay = NP.widgets.GetPlayerComboResource()
+    return shouldDisplay == true
 end
 
 function NP.widgets.GetPlayerComboPoints()
@@ -174,9 +205,9 @@ end
 
 function NP.widgets.EnsureComboWidget(plateData)
     if plateData._comboHost then return plateData._comboHost end
-    local plate = plateData.plate
-    if not plate then return nil end
-    local host = CreateFrame("Frame", nil, plate)
+    local parent = plateData.visualRoot or plateData.plate
+    if not parent then return nil end
+    local host = CreateFrame("Frame", nil, parent)
     host:SetSize(C.COMBO_ICON_W, C.COMBO_ICON_H)
     host:Hide()
     local tex = host:CreateTexture(nil, "OVERLAY")
@@ -196,10 +227,36 @@ function NP.widgets.LayoutComboWidget(plateData)
     local hp = plateData.minaHp
     local plate = plateData.plate
     if not host or not hp or not plate then return false end
+    -- Keep _comboHost inside visualRoot so it shares the target plate's LOW strata and draws over minaHp/minaTarget.
+    local wantParent = plateData.visualRoot or plate
+    if host.GetParent and host:GetParent() ~= wantParent then
+        host:SetParent(wantParent)
+        plateData._depthDirty = true
+    end
     -- Frame level owned by layout depth sort.
     host:SetSize(plateData._comboWidth or C.COMBO_ICON_W, C.COMBO_ICON_H)
     host:ClearAllPoints()
-    host:SetPoint("BOTTOM", hp, "TOP", 0, 3)
+    local cfg = NP.config.GetCfg()
+    local pos = cfg.classResourcePosition or "top"
+    if pos == "barTop" then
+        -- Center pips on the top edge of the health bar (-1 compensates for the circles' +1px center in the 32px TGA).
+        host:SetPoint("CENTER", hp, "TOP", 0, -1)
+    elseif pos == "barBottom" then
+        -- Center pips on the bottom edge of the health bar.
+        host:SetPoint("CENTER", hp, "BOTTOM", 0, -1)
+    else
+        local namePos = NP.config.GetNamePosition and NP.config.GetNamePosition()
+            or (NP.config.IsNameOverlayBar() and "inside" or "above")
+        if namePos == "above" and plateData.minaNameRow then
+            -- Anchor above the name row; -5 compensates for the 7px transparent bottom margin in combo-*.tga.
+            host:SetPoint("BOTTOM", plateData.minaNameRow, "TOP", 0, -5)
+        else
+            -- Name is inside or below the health bar: sit snugly above the health bar.
+            local topInset = (NP.retail_chrome and NP.retail_chrome.GetTopInset and NP.config.IsRetailSkin())
+                and NP.retail_chrome.GetTopInset() or 0
+            host:SetPoint("BOTTOM", hp, "TOP", 0, -4 + topInset)
+        end
+    end
     return true
 end
 
@@ -219,16 +276,16 @@ function NP.widgets.SyncComboPoints(plateData)
         end
         return
     end
-    local points, maxPoints, isClassResource, classFile, resourceKey = NP.widgets.GetPlayerComboResource()
-    if points <= 0 then
+    local points, maxPoints, isClassResource, classFile, resourceKey, shouldDisplay = NP.widgets.GetPlayerComboResource()
+    if not shouldDisplay then
         if host then host:Hide() end
         if NP.widgets and NP.widgets.ReflowTopOverlays then
             NP.widgets.ReflowTopOverlays(plateData)
         end
         return
     end
-    local displayPoints = math.min(points, 5)
-    local displayMax = isClassResource and math.min(math.max(maxPoints or 5, displayPoints), 5) or 5
+    local displayPoints = math.max(0, math.min(points or 0, 5))
+    local displayMax = isClassResource and math.min(math.max(maxPoints or 5, displayPoints, 3), 5) or 5
     local width = COMBO_MAX_WIDTHS[displayMax] or C.COMBO_ICON_W
     plateData._comboWidth = width
 

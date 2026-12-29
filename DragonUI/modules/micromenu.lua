@@ -130,6 +130,48 @@ local function HasCollectionsButton()
     return _G.CompanionsMicroButton ~= nil or _G.CollectionsMicroButton ~= nil
 end
 
+-- MoP 5.4.8 micro-button alert popups (e.g. unspent talent points) default to y=-8 relative to
+-- Blizzard's 28x58 buttons (which have ~21px of transparent top padding). DragonUI resizes
+-- micro buttons to 32x40 / 14x19 without top padding, so the alert arrow overlaps the icon
+-- unless re-anchored cleanly above the button.
+local MICRO_BUTTON_ALERTS = {
+    { alert = "TalentMicroButtonAlert", button = "TalentMicroButton" },
+    { alert = "CompanionsMicroButtonAlert", button = "CompanionsMicroButton" },
+    { alert = "CollectionsMicroButtonAlert", button = "CollectionsMicroButton" },
+    { alert = "EJMicroButtonAlert", button = "EJMicroButton" },
+    { alert = "LFDMicroButtonAlert", button = "LFDMicroButton" },
+    { alert = "StoreMicroButtonAlert", button = "StoreMicroButton" },
+}
+local MICRO_ALERT_OFFSET_Y = 14
+
+local function PositionMicroButtonAlert(alert, button)
+    if not alert or not button then return end
+    if InCombatLockdown() and alert:IsProtected() then return end
+    alert:SetClampedToScreen(true)
+    alert:ClearAllPoints()
+    alert:SetPoint("BOTTOM", button, "TOP", 0, MICRO_ALERT_OFFSET_Y)
+end
+
+local function RepositionMicroButtonAlerts()
+    if not IsModuleEnabled() then return end
+    for i = 1, #MICRO_BUTTON_ALERTS do
+        local entry = MICRO_BUTTON_ALERTS[i]
+        local alert = _G[entry.alert]
+        local button = _G[entry.button]
+        if alert and button then
+            if not alert.dragonUIAlertHooked then
+                alert:HookScript("OnShow", function(self)
+                    if MicromenuModule.applied and IsModuleEnabled() then
+                        PositionMicroButtonAlert(self, _G[entry.button])
+                    end
+                end)
+                alert.dragonUIAlertHooked = true
+            end
+            PositionMicroButtonAlert(alert, button)
+        end
+    end
+end
+
 local bagslots = {_G.CharacterBag0Slot, _G.CharacterBag1Slot, _G.CharacterBag2Slot, _G.CharacterBag3Slot};
 local bagslotLookup = {}
 for i = 1, #bagslots do
@@ -864,6 +906,20 @@ local function StoreOriginalMicroButtonStates()
             table.insert(MicromenuModule.originalStates.LFDSearchStatus.points, {point, relativeTo, relativePoint, x, y})
         end
     end
+
+    -- Store micro-button alert states
+    for i = 1, #MICRO_BUTTON_ALERTS do
+        local alertName = MICRO_BUTTON_ALERTS[i].alert
+        local alert = _G[alertName]
+        if alert and not MicromenuModule.originalStates[alertName] then
+            local pts = {}
+            for j = 1, alert:GetNumPoints() do
+                local point, relativeTo, relativePoint, x, y = alert:GetPoint(j)
+                table.insert(pts, {point, relativeTo, relativePoint, x, y})
+            end
+            MicromenuModule.originalStates[alertName] = { points = pts }
+        end
+    end
 end
 
 local function RestoreMicromenuSystem()
@@ -1102,6 +1158,24 @@ local function RestoreMicromenuSystem()
                 LFDSearchStatus:SetPoint(point, relativeTo, relativePoint, x, y)
             else
                 LFDSearchStatus:SetPoint(point, relativePoint, x, y)
+            end
+        end
+    end
+
+    -- Restore micro-button alerts
+    for i = 1, #MICRO_BUTTON_ALERTS do
+        local alertName = MICRO_BUTTON_ALERTS[i].alert
+        local alert = _G[alertName]
+        local original = MicromenuModule.originalStates[alertName]
+        if alert and original and original.points then
+            alert:ClearAllPoints()
+            for _, pointData in ipairs(original.points) do
+                local point, relativeTo, relativePoint, x, y = unpack(pointData)
+                if relativeTo then
+                    alert:SetPoint(point, relativeTo, relativePoint, x, y)
+                else
+                    alert:SetPoint(point, relativePoint, x, y)
+                end
             end
         end
     end
@@ -2068,6 +2142,8 @@ LayoutMicroButtons = function()
         menu:ClearAllPoints()
         menu:SetPoint("BOTTOMRIGHT", menu.editorFrame, "CENTER", menuOffX, menuOffY)
     end
+
+    RepositionMicroButtonAlerts()
 end
 
 -- A client shipping its own micro button can be short a state texture (#473: Whitemane's
@@ -2740,6 +2816,21 @@ local function ApplyMicromenuSystem()
     if not MicromenuModule.hooks.LFDSearchStatus_Update and _G.LFDSearchStatus_Update then
         hooksecurefunc("LFDSearchStatus_Update", ReanchorLFDStatus)
         MicromenuModule.hooks.LFDSearchStatus_Update = true
+    end
+
+    RepositionMicroButtonAlerts()
+    if not MicromenuModule.hooks.MainMenuMicroButton_ShowAlert and _G.MainMenuMicroButton_ShowAlert then
+        hooksecurefunc("MainMenuMicroButton_ShowAlert", function(alert)
+            if not MicromenuModule.applied or not IsModuleEnabled() then return end
+            for i = 1, #MICRO_BUTTON_ALERTS do
+                local entry = MICRO_BUTTON_ALERTS[i]
+                if _G[entry.alert] == alert and _G[entry.button] then
+                    PositionMicroButtonAlert(alert, _G[entry.button])
+                    return
+                end
+            end
+        end)
+        MicromenuModule.hooks.MainMenuMicroButton_ShowAlert = true
     end
 
     -- ============================================================================

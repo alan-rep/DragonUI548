@@ -66,14 +66,17 @@ function NP.config.IsModuleEnabled()
 end
 
 function NP.config.IsRetailBehavior()
-    local cfg = NP.config.GetCfg()
-    return cfg.retailStackingEnabled == true
+    return false
 end
 
 -- "legacy" (and the earlier "classic" spelling) opt out; anything else is the modern skin.
 function NP.config.IsRetailSkin()
     local style = NP.config.GetCfg().plateStyle
     return style ~= "legacy" and style ~= "classic"
+end
+
+function NP.config.IsTidyPlatesSkin()
+    return false
 end
 
 function NP.config.IsBattleGroundHealersLoaded()
@@ -107,11 +110,11 @@ function NP.config.GetCastBarMetrics()
     return cfg.castBarHeight or barH, NP.config.GetStackBarGap()
 end
 
--- The click area is the plate's rect, so a raised stack lifts the plate; retail stacking owns that clamp.
+-- The click area is the plate's rect, so a raised stack lifts the plate.
 function NP.config.GetClickLift()
     local cfg = NP.config.GetCfg()
     local oy = cfg.offsetY or 0
-    if oy > 0 and cfg.retailStackingEnabled ~= true then
+    if oy > 0 then
         return oy
     end
     return 0
@@ -125,11 +128,16 @@ end
 function NP.config.GetNameplateFontSizes()
     local cfg = NP.config.GetCfg()
     local scale = cfg.fontSize or 2
-    return 9 + scale, 7 + scale
+    return math.max(6, 9 + scale), math.max(6, 7 + scale)
 end
 
 function NP.config.GetNameplateFont()
     local key = NP.config.GetCfg().nameFont or "primary"
+    if key == "roboto" then
+        return C.TIDYPLATES_FONT
+    elseif key == "teen_bold" then
+        return C.NC_FONT
+    end
     local addonKey = C.NAMEPLATE_FONT_MAP[key]
     if addonKey and addon.Fonts then
         return addon.Fonts[addonKey] or "Fonts\\FRIZQT__.TTF"
@@ -151,10 +159,22 @@ function NP.config.GetCastFillTexture(isChannel, notInterruptible, interrupted)
     return isChannel and C.CAST_TEX_CHANNEL or C.CAST_TEX_STANDARD
 end
 
--- Retail's Modern style sets nameInsideBar, but the name stays above the bar here
--- unless the user opts in, so the existing toggle keeps owning the choice.
+-- Name position: "above" | "inside" | "below" (falls back to legacy nameOverlayHealthBar).
+function NP.config.GetNamePosition()
+    local cfg = NP.config.GetCfg()
+    local pos = cfg.namePosition
+    if pos == "above" or pos == "inside" or pos == "below" then
+        return pos
+    end
+    return cfg.nameOverlayHealthBar == true and "inside" or "above"
+end
+
 function NP.config.IsNameOverlayBar()
-    return NP.config.GetCfg().nameOverlayHealthBar == true
+    return NP.config.GetNamePosition() == "inside"
+end
+
+function NP.config.IsNameBelowBar()
+    return NP.config.GetNamePosition() == "below"
 end
 
 local HEALTH_TEXT_FORMATS = { none = true, percent = true, value = true, valuePercent = true }

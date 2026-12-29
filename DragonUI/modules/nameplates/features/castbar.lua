@@ -560,7 +560,7 @@ end
 
 local function ApplyCastShieldTexture(tex)
     if not tex then return end
-    if NP.config.IsRetailSkin() then
+    if NP.config.IsRetailSkin() or NP.config.IsTidyPlatesSkin() then
         NP.atlas.Apply(tex, "castShield")
     else
         tex:SetTexture(C.CAST_TEX_ATLAS)
@@ -584,17 +584,25 @@ function NP.castbar.LayoutCastIconShield(shield, iconRef, iconSize, parentBar)
     local size = iconSize or 14
     shield:ClearAllPoints()
     local retail = NP.config.IsRetailSkin()
+    local tidy = NP.config.IsTidyPlatesSkin()
     if retail then
         -- Retail's 10x12 shield takes the 12x12 icon's slot; the icon itself is hidden meanwhile.
         shield:SetSize(max(5, math.floor(size * 10 / 12 + 0.5)), size)
         shield:SetPoint("RIGHT", iconRef, "RIGHT", 0, 0)
+    elseif tidy then
+        -- TidyPlates Neon: fit the clean shield neatly inside Neon_CastOverlay's right icon box.
+        local iconH = (iconRef.GetHeight and iconRef:GetHeight()) or size
+        local shH = max(10, math.floor(iconH * 0.92 + 0.5))
+        local shW = max(8, math.floor(shH * 10 / 12 + 0.5))
+        shield:SetSize(shW, shH)
+        shield:SetPoint("CENTER", iconRef, "CENTER", 0, 0)
     else
         shield:SetSize(size * C.CAST_SHIELD_SIZE_W, size * C.CAST_SHIELD_SIZE_H)
         shield:SetPoint("CENTER", iconRef, "CENTER", C.CAST_SHIELD_OFFSET_X, C.CAST_SHIELD_OFFSET_Y)
     end
-    -- Heritage's badge is a frame behind the bar; Modern's is a texture on it, so only
+    -- Heritage's badge is a frame behind the bar; Modern/Neon's is a texture on it, so only
     -- the frame path has a level to set.
-    if not retail and shield.SetFrameLevel and parentBar and parentBar.GetFrameLevel then
+    if not retail and not tidy and shield.SetFrameLevel and parentBar and parentBar.GetFrameLevel then
         shield:SetFrameLevel(parentBar:GetFrameLevel() - 1)
     end
 end
@@ -613,6 +621,7 @@ function NP.castbar.GetCastSpellIconSize(notInterruptible)
 end
 
 local function IsCastIconBorderEnabled()
+    if NP.config.IsTidyPlatesSkin() then return false end
     if not addon.CreateIconFrameTexture then return false end
     local cfg = NP.config.GetCfg()
     return not (cfg and cfg.castBarModernIconBorder == false)
@@ -684,6 +693,19 @@ function NP.castbar.LayoutCastSpellIcon(icon, bar, notInterruptible)
         else
             icon:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", 0, -3)
         end
+    elseif NP.config.IsTidyPlatesSkin() then
+        -- TidyPlates Neon: align the spell icon inside Neon_CastOverlay's built-in right icon frame
+        -- (in 128x32 overlay coords: inner icon box is ~17x19 at +59.75 X, +4.75 Y from castbar center).
+        local barW = select(1, NP.config.GetBarRefSize())
+        local castH = select(1, NP.config.GetCastBarMetrics())
+        local sx = barW / 99
+        local sy = castH / 6.5
+        local w = max(10, math.floor(17 * sx + 0.5))
+        local h = max(10, math.floor(19 * sy + 0.5))
+        icon:SetSize(w, h)
+        icon:SetTexCoord(0.12, 0.88, 0.12, 0.88)
+        icon:SetPoint("CENTER", bar, "CENTER", 59.75 * sx, 4.75 * sy)
+        iconSize = w
     else
         icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
         icon:SetPoint("RIGHT", bar, "LEFT", anchorX, anchorY)
@@ -696,7 +718,7 @@ end
 -- belong to layout.UpdateDepthOrdering, which rewrites the cast bar's band on target and
 -- hover changes and left a frame-based shield stranded behind the icon until the next cast.
 function NP.castbar.EnsureCastIconShieldFrame(bar, shieldKey, parentBar)
-    local wantTexture = NP.config.IsRetailSkin()
+    local wantTexture = NP.config.IsRetailSkin() or NP.config.IsTidyPlatesSkin()
     local wantType = wantTexture and "Texture" or "Frame"
     local existing = bar[shieldKey]
     if existing and existing.GetObjectType and existing:GetObjectType() == wantType then
@@ -709,6 +731,7 @@ function NP.castbar.EnsureCastIconShieldFrame(bar, shieldKey, parentBar)
     end
     if wantTexture then
         local tex = parentBar:CreateTexture(nil, "OVERLAY")
+        if tex.SetDrawLayer then tex:SetDrawLayer("OVERLAY", 7) end
         ApplyCastShieldTexture(tex)
         tex:Hide()
         bar[shieldKey] = tex
@@ -3132,7 +3155,7 @@ function NP.castbar.UpdateCastInterruptibleVisuals(bar, plateData, isPartyBar)
     end
     local iconRef = isPartyBar and bar.minaIcon or bar.minaCastIcon
     local shieldKey = isPartyBar and "minaShield" or "minaCastShield"
-    if iconRef and NP.config.IsRetailSkin() then
+    if iconRef and (NP.config.IsRetailSkin() or NP.config.IsTidyPlatesSkin()) then
         local iconSize = NP.castbar.LayoutCastSpellIcon(iconRef, bar, isNotInt)
         if isNotInt then
             local shield = NP.castbar.EnsureCastIconShieldFrame(bar, shieldKey, bar)

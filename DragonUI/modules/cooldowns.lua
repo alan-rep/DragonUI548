@@ -1,16 +1,22 @@
 -- Copyright (c) 2026 NeticSoul. Licensed under the MIT License; see LICENSE.
 
 -- ============================================================================
--- DragonUI - Cooldown Text Module
--- Displays countdown timers on action buttons via metatable hooking.
+-- DragonUI - Cooldown Text Module (OmniCC-style)
+-- Displays scaled, color-tiered countdown timers on action buttons with
+-- optional finish effects (Pulse, Shine, Alert, Activate) via metatable hook.
 -- ============================================================================
 
 local addon = select(2, ...)
 local L = addon.L
-local unpack = unpack
-local ceil = math.ceil
+local floor = math.floor
+local max = math.max
+local format = string.format
 local GetTime = GetTime
 local hooksecurefunc = hooksecurefunc
+
+local function round(x)
+    return floor(x + 0.5)
+end
 
 local CooldownsModule = {
     initialized = false,
@@ -25,51 +31,385 @@ if addon.RegisterModule then
         L["Cooldown text on action buttons"])
 end
 
--- Create a table within the main addon object to hold our functions
 addon.CooldownText = {}
 
--- Tenths are only drawn under 5s (unless whole_seconds is on); above that the text changes once a second.
-local TICK_FAST, TICK_SLOW = 0.05, 0.25
-
-local COUNTDOWN_STEPS = {
-    { ceiling = 5, decimals = '%.1f', rgb = { 1, 0, 0.2 } },
-    { ceiling = 60, per = 1, unit = '', rgb = { 1, 1, 0 } },
-    { ceiling = 3600, per = 60, unit = 'm' },
-    { ceiling = math.huge, per = 3600, unit = 'h', shade = 0.7 },
-}
+-- OmniCC constants
+local ICON_SIZE = 36
+local DAY, HOUR, MINUTE = 86400, 3600, 60
+local DAYISH, HOURISH, MINUTEISH, SOONISH = 3600 * 23.5, 60 * 59.5, 59.5, 5.5
+local TICK_FAST, TICK_SLOW = 0.05, 0.10
 
 local DEFAULT_TEXT_ANCHOR = { 'CENTER', 0, 0 }
-local NO_FONT = {}
+local DEFAULT_FONT_FACE = STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
 
-local function StepFor(secondsLeft)
-    for _, step in ipairs(COUNTDOWN_STEPS) do
-        if secondsLeft <= step.ceiling then
-            return step
-        end
+-- Exact OmniCC tier styles (color + scale multiplier)
+local OMNICC_STYLES = {
+    soon     = { r = 1,   g = 0.1,  b = 0.1, a = 1,   scale = 1.50 },
+    seconds  = { r = 1,   g = 1,    b = 0.1, a = 1,   scale = 1.00 },
+    minutes  = { r = 1,   g = 1,    b = 1,   a = 1,   scale = 1.00 },
+    hours    = { r = 0.7, g = 0.7,  b = 0.7, a = 1,   scale = 0.75 },
+    charging = { r = 1,   g = 0.98, b = 0.4, a = 0.8, scale = 0.65 },
+}
+
+-- ============================================================================
+-- FINISH EFFECTS (OmniCC: Pulse, Shine, Alert, Activate)
+-- ============================================================================
+
+local function GetButtonIcon(button)
+    if not button then return nil end
+    if button.icon then return button.icon end
+    local name = button.GetName and button:GetName()
+    return name and _G[name .. 'Icon'] or nil
+end
+
+-- 1. Pulse: additive icon copy scales up to 2.5x and bounces back in 0.6s
+local PULSE_SCALE = 2.5
+local PULSE_DURATION = 0.6
+local pulseFrames = setmetatable({}, { __mode = "k" })
+
+local function PulseAnim_OnFinished(self)
+    local frame = self:GetParent()
+    if frame and frame:IsShown() then
+        frame:Hide()
     end
 end
 
-local function PaintCountdown(label, step, secondsLeft, dbColor, wholeSeconds)
-    if step.decimals and wholeSeconds then
-        label:SetText(ceil(secondsLeft) .. '')
-    elseif step.decimals then
-        label:SetText(step.decimals:format(secondsLeft))
+local function PulseScale_OnFinished(self)
+    if self.reverse then
+        self.reverse = nil
+        self:GetParent():Finish()
     else
-        label:SetText(ceil(secondsLeft / step.per) .. step.unit)
+        self.reverse = true
     end
-    local rgb, shade = step.rgb, step.shade
-    if rgb then
-        label:SetTextColor(rgb[1], rgb[2], rgb[3])
-    elseif shade then
-        local r, g, b, a = unpack(dbColor)
-        label:SetTextColor(r * shade, g * shade, b * shade, a)
+end
+
+local function RunPulseEffect(cooldown)
+    local button = cooldown:GetParent()
+    local srcIcon = GetButtonIcon(button)
+    if not button or not srcIcon then return end
+
+    local pulse = pulseFrames[cooldown]
+    if not pulse then
+        pulse = CreateFrame('Frame', nil, button)
+        pulse:Hide()
+        pulse:SetAllPoints(button)
+        pulse:SetToplevel(true)
+        pulse:SetScript('OnHide', function(self)
+            if self.animation and self.animation:IsPlaying() then
+                self.animation:Stop()
+            end
+            self:Hide()
+        end)
+
+        local icon = pulse:CreateTexture(nil, 'OVERLAY')
+        icon:SetBlendMode('ADD')
+        icon:SetAllPoints()
+        pulse.icon = icon
+
+        local g = pulse:CreateAnimationGroup()
+        g:SetLooping('BOUNCE')
+        g:SetScript('OnFinished', PulseAnim_OnFinished)
+
+        local grow = g:CreateAnimation('Scale')
+        grow:SetScale(PULSE_SCALE, PULSE_SCALE)
+        grow:SetOrigin('CENTER', 0, 0)
+        grow:SetDuration(PULSE_DURATION / 2)
+        grow:SetOrder(0)
+        grow:SetScript('OnFinished', PulseScale_OnFinished)
+
+        pulse.animation = g
+        pulse.grow = grow
+        pulseFrames[cooldown] = pulse
+    end
+
+    if pulse.animation:IsPlaying() then
+        pulse.animation:Stop()
+    end
+    pulse.grow.reverse = nil
+
+    local r, g, b = srcIcon:GetVertexColor()
+    pulse.icon:SetTexture(srcIcon:GetTexture())
+    pulse.icon:SetVertexColor(r, g, b, 0.7)
+    pulse:Show()
+    pulse.animation:Play()
+end
+
+-- 2. Shine: star4 starburst scales to 5x and fades out in 0.75s
+local SHINE_TEXTURE = "Interface\\Cooldown\\star4"
+local SHINE_DURATION = 0.75
+local SHINE_SCALE = 5
+local shineFrames = setmetatable({}, { __mode = "k" })
+
+local function ShineAnim_OnFinished(self)
+    local frame = self:GetParent()
+    if frame and frame:IsShown() then
+        frame:Hide()
+    end
+end
+
+local function RunShineEffect(cooldown)
+    local button = cooldown:GetParent()
+    if not button then return end
+
+    local shine = shineFrames[cooldown]
+    if not shine then
+        shine = CreateFrame('Frame', nil, button)
+        shine:Hide()
+        shine:SetAllPoints(button)
+        shine:SetToplevel(true)
+        shine:SetScript('OnHide', function(self)
+            if self.animation and self.animation:IsPlaying() then
+                self.animation:Finish()
+            end
+            self:Hide()
+        end)
+
+        local icon = shine:CreateTexture(nil, 'OVERLAY')
+        icon:SetPoint('CENTER')
+        icon:SetBlendMode('ADD')
+        icon:SetAllPoints(shine)
+        icon:SetTexture(SHINE_TEXTURE)
+
+        local group = shine:CreateAnimationGroup()
+        group:SetScript('OnFinished', ShineAnim_OnFinished)
+        group:SetLooping('NONE')
+
+        local startTrans = group:CreateAnimation('Alpha')
+        startTrans:SetChange(-1)
+        startTrans:SetDuration(0)
+        startTrans:SetOrder(0)
+
+        local grow = group:CreateAnimation('Scale')
+        grow:SetOrigin('CENTER', 0, 0)
+        grow:SetScale(SHINE_SCALE, SHINE_SCALE)
+        grow:SetDuration(SHINE_DURATION / 2)
+        grow:SetOrder(1)
+
+        local brighten = group:CreateAnimation('Alpha')
+        brighten:SetChange(1)
+        brighten:SetDuration(SHINE_DURATION / 2)
+        brighten:SetOrder(1)
+
+        local shrink = group:CreateAnimation('Scale')
+        shrink:SetOrigin('CENTER', 0, 0)
+        shrink:SetScale(-SHINE_SCALE, -SHINE_SCALE)
+        shrink:SetDuration(SHINE_DURATION / 2)
+        shrink:SetOrder(2)
+
+        local fade = group:CreateAnimation('Alpha')
+        fade:SetChange(-1)
+        fade:SetDuration(SHINE_DURATION / 2)
+        fade:SetOrder(2)
+
+        shine.animation = group
+        shineFrames[cooldown] = shine
+    end
+
+    if shine.animation:IsPlaying() then
+        shine.animation:Finish()
+    end
+    shine:Show()
+    shine.animation:Play()
+end
+
+-- 3. Alert: flashes the spell icon at the center of the screen
+local alertFrame, alertIcon, alertAnims
+
+local function EnsureAlertEffect()
+    if alertFrame then return end
+    alertFrame = CreateFrame('Frame', nil, UIParent)
+    alertFrame:SetPoint('CENTER')
+    alertFrame:SetSize(50, 50)
+    alertFrame:SetAlpha(0)
+    alertFrame:Hide()
+
+    alertIcon = alertFrame:CreateTexture(nil, 'OVERLAY')
+    alertIcon:SetAllPoints()
+
+    alertAnims = alertFrame:CreateAnimationGroup()
+    alertAnims:SetLooping('NONE')
+    alertAnims:SetScript('OnFinished', function()
+        alertFrame:Hide()
+    end)
+
+    local function AddAnim(animType, change, order)
+        local anim = alertAnims:CreateAnimation(animType)
+        anim:SetDuration(0.3)
+        anim:SetOrder(order)
+        if animType == 'Scale' then
+            anim:SetOrigin('CENTER', 0, 0)
+            anim:SetScale(change, change)
+        else
+            anim:SetChange(change)
+        end
+    end
+
+    AddAnim('Scale', 2.5, 1)
+    AddAnim('Alpha', 0.7, 1)
+    AddAnim('Scale', -2.5, 2)
+    AddAnim('Alpha', -0.7, 2)
+end
+
+local function RunAlertEffect(cooldown)
+    local button = cooldown:GetParent()
+    local srcIcon = GetButtonIcon(button)
+    if not srcIcon then return end
+
+    EnsureAlertEffect()
+    alertIcon:SetTexture(srcIcon:GetTexture())
+    alertIcon:SetVertexColor(srcIcon:GetVertexColor())
+    alertFrame:Show()
+    if alertAnims:IsPlaying() then
+        alertAnims:Finish()
+    end
+    alertAnims:Play()
+end
+
+-- 4. Activate: Blizzard spell activation proc glow overlay
+local activateOverlays = setmetatable({}, { __mode = "k" })
+
+local function ActivateAnimIn_OnFinished(self)
+    self:Stop()
+    local parent = self:GetParent()
+    if parent and parent.animOut then
+        parent.animOut:Play()
+    end
+end
+
+local function RunActivateEffect(cooldown)
+    local button = cooldown:GetParent()
+    if not button then return end
+
+    local overlay = activateOverlays[cooldown]
+    if not overlay then
+        local ok, frame = pcall(CreateFrame, 'Frame', nil, button, 'ActionBarButtonSpellActivationAlert')
+        if not ok or not frame then return end
+        local width, height = button:GetSize()
+        if not width or width <= 0 then width = ICON_SIZE end
+        if not height or height <= 0 then height = ICON_SIZE end
+        frame:SetSize(width * 1.4, height * 1.4)
+        frame:SetFrameLevel(frame:GetFrameLevel() + 5)
+        frame:SetPoint('TOPLEFT', button, 'TOPLEFT', -width * 0.2, height * 0.2)
+        frame:SetPoint('BOTTOMRIGHT', button, 'BOTTOMRIGHT', width * 0.2, -height * 0.2)
+        if frame.animIn then
+            frame.animIn:HookScript('OnFinished', ActivateAnimIn_OnFinished)
+        end
+        overlay = frame
+        activateOverlays[cooldown] = overlay
+    end
+
+    if overlay.animOut and overlay.animOut:IsPlaying() then
+        overlay.animOut:Stop()
+    end
+    if overlay.animIn then
+        overlay.animIn:Play()
+    end
+end
+
+local FINISH_EFFECTS = {
+    pulse    = RunPulseEffect,
+    shine    = RunShineEffect,
+    alert    = RunAlertEffect,
+    activate = RunActivateEffect,
+}
+
+local function TriggerFinishEffect(cooldown, settings)
+    if not cooldown or not settings or cooldown._dui_effectFired then return end
+    local effectKey = settings.finish_effect
+    if not effectKey or effectKey == "none" then return end
+    local minDur = tonumber(settings.min_effect_duration) or 30
+    local dur = cooldown._dui_cdDur or 0
+    if dur < minDur then return end
+    if not cooldown:IsVisible() then return end
+
+    local runner = FINISH_EFFECTS[effectKey]
+    if runner then
+        cooldown._dui_effectFired = true
+        runner(cooldown)
+    end
+end
+
+-- ============================================================================
+-- OMNICC TIMER FORMATTING & STYLING
+-- ============================================================================
+
+local function GetCooldownAbRatio(cooldown)
+    local width = cooldown and cooldown.GetWidth and cooldown:GetWidth() or 0
+    if width <= 0 then
+        local parent = cooldown and cooldown:GetParent()
+        width = parent and parent.GetWidth and parent:GetWidth() or ICON_SIZE
+    end
+    if width <= 0 then width = ICON_SIZE end
+    return round(width) / ICON_SIZE
+end
+
+local function GetTextStyleKey(remain, isCharging)
+    if isCharging then
+        return 'charging'
+    elseif remain < SOONISH then
+        return 'soon'
+    elseif remain < MINUTEISH then
+        return 'seconds'
+    elseif remain < HOURISH then
+        return 'minutes'
     else
-        label:SetTextColor(unpack(dbColor))
+        return 'hours'
+    end
+end
+
+local function FormatOmniCCTime(remain, wholeSeconds, mmSSDuration)
+    if not wholeSeconds and remain < 5 then
+        return format('%.1f', remain)
+    elseif remain < MINUTEISH then
+        local seconds = round(remain)
+        return seconds ~= 0 and tostring(seconds) or ''
+    elseif mmSSDuration and mmSSDuration > 0 and remain < mmSSDuration then
+        local seconds = round(remain)
+        return format('%d:%02d', floor(seconds / MINUTE), seconds % MINUTE)
+    elseif remain < HOURISH then
+        return format('%dm', round(remain / MINUTE))
+    elseif remain < DAYISH then
+        return format('%dh', round(remain / HOUR))
+    else
+        return format('%dd', round(remain / DAY))
+    end
+end
+
+local function ApplyTextStyle(cooldown, styleKey, db, force)
+    local label = cooldown and cooldown.text
+    if not label then return end
+    local style = OMNICC_STYLES[styleKey] or OMNICC_STYLES.minutes
+    local baseSize = (db and db.font_size) or 18
+    local scaleText = (db == nil) or (db.scale_text ~= false)
+    local abRatio = cooldown._dui_abRatio or GetCooldownAbRatio(cooldown)
+    cooldown._dui_abRatio = abRatio
+
+    local targetSize = max(6, floor(baseSize * style.scale * (scaleText and abRatio or 1) + 0.5))
+    local fontFlags = (db and db.font and db.font[3]) or 'OUTLINE'
+
+    if force or cooldown._dui_appliedStyle ~= styleKey or cooldown._dui_appliedSize ~= targetSize then
+        if not label:SetFont(DEFAULT_FONT_FACE, targetSize, fontFlags) then
+            label:SetFont("Fonts\\FRIZQT__.TTF", targetSize, fontFlags)
+        end
+        cooldown._dui_appliedStyle = styleKey
+        cooldown._dui_appliedSize = targetSize
+    end
+
+    -- Apply tier color (minutes/hours honor custom db.color if user changed it from white)
+    local dbColor = db and db.color
+    if styleKey == 'minutes' and dbColor then
+        label:SetTextColor(dbColor[1] or 1, dbColor[2] or 1, dbColor[3] or 1, dbColor[4] or 1)
+    elseif styleKey == 'hours' and dbColor then
+        label:SetTextColor((dbColor[1] or 1) * 0.7, (dbColor[2] or 1) * 0.7, (dbColor[3] or 1) * 0.7, dbColor[4] or 1)
+    else
+        label:SetTextColor(style.r, style.g, style.b, style.a)
     end
 end
 
 local function StopCountdown(cooldown, blankText)
     cooldown.remain = nil
+    cooldown._dui_isCharging = nil
+    cooldown._dui_appliedStyle = nil
     if cooldown.textHolder then
         cooldown.textHolder:Hide()
     end
@@ -86,9 +426,9 @@ local function SyncTextHolderLevel(cooldown)
     local holder = cooldown and cooldown.textHolder
     if not holder then return end
     local parent = cooldown:GetParent()
-    local targetLevel = cooldown:GetFrameLevel() + 2
+    local targetLevel = cooldown:GetFrameLevel() + 5
     if parent and parent.GetFrameLevel then
-        targetLevel = math.max(targetLevel, parent:GetFrameLevel() + 3)
+        targetLevel = max(targetLevel, parent:GetFrameLevel() + 5)
     end
     holder:SetFrameLevel(targetLevel)
 end
@@ -106,18 +446,13 @@ local function AnchorCooldownText(cooldown, db)
     local point = pos[1] or 'CENTER'
     local offsetX = pos[2] or 0
     local offsetY = pos[3] or 0
-    -- Normalize the old default {'CENTER', 0, 1} so existing profiles center cleanly without a reset.
     if point == 'CENTER' and offsetX == 0 and offsetY == 1 then
         offsetY = 0
     end
 
+    local abRatio = cooldown._dui_abRatio or GetCooldownAbRatio(cooldown)
     label:ClearAllPoints()
-    if point == 'CENTER' then
-        label:SetPoint('LEFT', holder, 'LEFT', -12 + offsetX, offsetY)
-        label:SetPoint('RIGHT', holder, 'RIGHT', 12 + offsetX, offsetY)
-    else
-        label:SetPoint(point, holder, point, offsetX, offsetY)
-    end
+    label:SetPoint(point, holder, point, offsetX * abRatio, offsetY * abRatio)
     label:SetJustifyH('CENTER')
     label:SetJustifyV('MIDDLE')
     label:SetWordWrap(false)
@@ -145,19 +480,31 @@ function addon.CooldownText:UpdateText(elapsed)
 
     local profile = addon.db and addon.db.profile
     local settings = profile and profile.buttons and profile.buttons.cooldown
-    local wholeSeconds = settings and settings.whole_seconds
+    if settings == nil then
+        return
+    end
+
+    local wholeSeconds = settings.whole_seconds ~= false
     local secondsLeft = self.remain - GetTime()
-    self.duiNextTick = (secondsLeft <= 5 and not wholeSeconds) and TICK_FAST or TICK_SLOW
 
     if secondsLeft <= 0 then
+        TriggerFinishEffect(self, settings)
         StopCountdown(self, true)
         return
     end
 
-    if settings == nil then
-        return
+    self.duiNextTick = (secondsLeft < SOONISH and not wholeSeconds) and TICK_FAST or TICK_SLOW
+
+    local styleKey = GetTextStyleKey(secondsLeft, self._dui_isCharging)
+    if styleKey ~= self._dui_appliedStyle then
+        ApplyTextStyle(self, styleKey, settings, false)
     end
-    PaintCountdown(self.text, StepFor(secondsLeft), secondsLeft, settings.color, wholeSeconds)
+
+    local txt = FormatOmniCCTime(secondsLeft, wholeSeconds, settings.mm_ss_duration)
+    if self._dui_lastText ~= txt then
+        self.text:SetText(txt)
+        self._dui_lastText = txt
+    end
 end
 
 function addon.CooldownText:CreateText()
@@ -171,11 +518,11 @@ function addon.CooldownText:CreateText()
     self.textHolder = holder
     SyncTextHolderLevel(self)
 
-    -- The template guarantees a font even when the SetFont path below fails on this locale.
     local label = holder:CreateFontString(nil, 'OVERLAY', 'GameFontNormalLarge')
-    label:SetFont(addon.Fonts.ACTIONBAR, 16, 'OUTLINE')
+    label:SetFont(DEFAULT_FONT_FACE, 18, 'OUTLINE')
     label:SetShadowOffset(0, 0)
     self.text = label
+    self._dui_abRatio = GetCooldownAbRatio(self)
     AnchorCooldownText(self)
 
     if not self._duiOnHideHooked then
@@ -183,19 +530,36 @@ function addon.CooldownText:CreateText()
         self:HookScript('OnHide', function(cd)
             cd._dui_cdStart = nil
             cd._dui_cdDur = nil
+            cd._dui_lastText = nil
             StopCountdown(cd, true)
+        end)
+    end
+
+    if not self._duiOnSizeHooked then
+        self._duiOnSizeHooked = true
+        self:HookScript('OnSizeChanged', function(cd, width)
+            if width and width > 0 then
+                local newRatio = round(width) / ICON_SIZE
+                if cd._dui_abRatio ~= newRatio then
+                    cd._dui_abRatio = newRatio
+                    local p = addon.db and addon.db.profile
+                    local db = p and p.buttons and p.buttons.cooldown
+                    AnchorCooldownText(cd, db)
+                    if cd.remain and cd._dui_appliedStyle then
+                        ApplyTextStyle(cd, cd._dui_appliedStyle, db, true)
+                    end
+                end
+            end
         end)
     end
 
     return label
 end
 
-function addon.CooldownText:OnSetCooldown(start, duration)
+function addon.CooldownText:OnSetCooldown(start, duration, charges, maxCharges)
     -- Only process action button cooldowns, not buff/debuff cooldowns.
-    -- The metatable hook fires for ALL CooldownFrame:SetCooldown calls.
-    -- Buff frames lack .action, and processing them causes unnecessary
-    -- SetPoint/Show calls that interfere with the sweep animation.
-    if not self:GetParent() or not self:GetParent().action then
+    local parent = self:GetParent()
+    if not parent or not parent.action then
         return
     end
 
@@ -213,10 +577,7 @@ function addon.CooldownText:OnSetCooldown(start, duration)
         return
     end
 
-    -- Defensive normalization: some environments/addons can feed SetCooldown
-    -- with a start value from a different clock base than GetTime().
-    -- If remaining time is much larger than duration, keep duration and
-    -- rebase start to the local clock to avoid absurd values (e.g. 1194h).
+    -- Defensive normalization: rebase start if clock base diverges from GetTime()
     if start > 0 and duration > 0 then
         local now = GetTime()
         local remaining = (start + duration) - now
@@ -226,19 +587,39 @@ function addon.CooldownText:OnSetCooldown(start, duration)
     end
 
     local enabled = (moduleDb == nil) or (moduleDb.enabled ~= false)
-    local showText = enabled and start > 0 and duration > (db.min_duration or 0)
+    local minDur = db.min_duration or 2
+    local showText = enabled and start > 0 and duration >= minDur
     if not showText then
         StopCountdown(self, true)
         return
     end
 
+    -- Detect active spell charge recharge (MoP 5.4.8)
+    local isCharging = false
+    local numCharges = tonumber(charges)
+    if numCharges and numCharges > 0 then
+        isCharging = true
+    elseif GetActionCharges and parent.action then
+        local c, maxC = GetActionCharges(parent.action)
+        if c and maxC and maxC > 1 and c > 0 and c < maxC then
+            isCharging = true
+        end
+    end
+
+    self._dui_isCharging = isCharging
+    self._dui_effectFired = nil
+    self._dui_lastText = nil
     self.remain = start + duration
     self.duiNextTick = 0
+
     local label = self.text or addon.CooldownText.CreateText(self)
     SyncTextHolderLevel(self)
-    local font = db.font or NO_FONT
-    label:SetFont(font[1] or addon.Fonts.ACTIONBAR, db.font_size or font[2] or 16, font[3] or 'OUTLINE')
+    self._dui_abRatio = GetCooldownAbRatio(self)
     AnchorCooldownText(self, db)
+
+    local initialRemain = max(0.01, self.remain - GetTime())
+    ApplyTextStyle(self, GetTextStyleKey(initialRemain, isCharging), db, true)
+
     if self.textHolder then
         self.textHolder:Show()
     end
@@ -275,6 +656,9 @@ local function SyncActionButtonCooldown(button)
             if charges and maxCharges and maxCharges > 1 and charges < maxCharges
                 and chargeStart and chargeDuration and chargeStart > 0 and chargeDuration > 0 then
                 hasChargeCD = true
+                if cooldown._dui_cdStart ~= chargeStart or cooldown._dui_cdDur ~= chargeDuration then
+                    addon.CooldownText.OnSetCooldown(cooldown, chargeStart, chargeDuration, charges, maxCharges)
+                end
             end
         end
         if not hasChargeCD then
@@ -305,9 +689,6 @@ function addon.RefreshCooldowns()
         return
     end
     local enabled = (moduleDb == nil) or (moduleDb.enabled ~= false)
-    local fontPath = (db.font and db.font[1]) or addon.Fonts.ACTIONBAR
-    local fontSize = db.font_size or (db.font and db.font[2]) or 16
-    local fontFlags = (db.font and db.font[3]) or 'OUTLINE'
 
     local function RefreshOneButton(button, syncAction)
         if not button then return end
@@ -316,10 +697,17 @@ function addon.RefreshCooldowns()
         if not cooldown then return end
 
         if cooldown.text then
-            cooldown.text:SetFont(fontPath, fontSize, fontFlags)
+            cooldown._dui_abRatio = GetCooldownAbRatio(cooldown)
+            cooldown._dui_lastText = nil
             AnchorCooldownText(cooldown, db)
             if not enabled then
                 StopCountdown(cooldown, true)
+            elseif cooldown.remain then
+                local rem = cooldown.remain - GetTime()
+                if rem > 0 then
+                    ApplyTextStyle(cooldown, GetTextStyleKey(rem, cooldown._dui_isCharging), db, true)
+                    cooldown.duiNextTick = 0
+                end
             end
         end
 
@@ -343,11 +731,11 @@ local isHooked = false
 local cooldownEventFrame = nil
 function addon.InitializeCooldowns()
     if isHooked then return end
-    
+
     if not _G.ActionButton1Cooldown then
         return
     end
-    
+
     -- One hook on the shared widget method table sees every Cooldown's SetCooldown.
     local widgetMeta = getmetatable(_G.ActionButton1Cooldown)
     local cooldownMethods = widgetMeta and widgetMeta.__index
@@ -373,16 +761,6 @@ function addon.InitializeCooldowns()
     -- =========================================================================
     -- BUFF/DEBUFF SWEEP ANIMATION PROTECTION (taint-safe)
     -- =========================================================================
-    -- When TargetFrame_UpdateAuras runs (e.g. on target change, UNIT_AURA),
-    -- it calls CooldownFrame_SetTimer → :SetCooldown() for EVERY buff/debuff,
-    -- even when start/duration haven't changed.  Each :SetCooldown() resets
-    -- the sweep animation to 12-o'clock, causing a visible flash.
-    --
-    -- We CANNOT replace the global CooldownFrame_SetTimer (causes taint on
-    -- secure action button code paths).  Instead we replace :SetCooldown()
-    -- on individual buff/debuff cooldown frame INSTANCES.  These frames are
-    -- NOT secure, so the replacement doesn't propagate taint to action bars.
-    -- =========================================================================
     local MAX_TARGET_BUFFS  = 32
     local MAX_TARGET_DEBUFFS = 16
 
@@ -393,7 +771,7 @@ function addon.InitializeCooldowns()
 
         cd.SetCooldown = function(self, start, duration, ...)
             if self._dui_cdStart == start and self._dui_cdDur == duration then
-                return  -- identical values → skip → sweep continues smoothly
+                return
             end
             self._dui_cdStart = start
             self._dui_cdDur   = duration
@@ -406,7 +784,6 @@ function addon.InitializeCooldowns()
         cd._dui_sweepProtected = true
     end
 
-    -- Scan and protect all existing aura cooldown frames for a given parent
     local function ProtectAuraCooldownsForFrame(frameName)
         for i = 1, MAX_TARGET_BUFFS do
             ProtectCooldownSweep(_G[frameName .. "Buff" .. i .. "Cooldown"])
@@ -416,8 +793,6 @@ function addon.InitializeCooldowns()
         end
     end
 
-    -- Hook TargetFrame_UpdateAuras: Blizzard may create buff frames lazily,
-    -- so we re-scan after each call to catch any new cooldown frames.
     if _G.TargetFrame_UpdateAuras then
         hooksecurefunc("TargetFrame_UpdateAuras", function(self)
             local name = self and self.GetName and self:GetName()
@@ -427,8 +802,6 @@ function addon.InitializeCooldowns()
         end)
     end
 
-    -- Also scan immediately for any frames that already exist at init time
     ProtectAuraCooldownsForFrame("TargetFrame")
     ProtectAuraCooldownsForFrame("FocusFrame")
 end
-

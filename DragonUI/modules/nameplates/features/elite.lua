@@ -49,8 +49,14 @@ local function LayoutEliteIcon(plateData)
         -- Retail's own is 20*cs, bar-height square; 22 is DragonUI's and reads better at our sizes.
         icon:SetSize(LEGACY_ICON_SIZE, LEGACY_ICON_SIZE)
         icon:SetPoint("RIGHT", hp, "LEFT", -gap, NP.config.GetCfg().eliteIconOffsetY or 0)
+    elseif NP.config.IsTidyPlatesSkin() then
+        -- TidyPlates Neon places the 14x14 elite star flush on the top-left corner of the health bar.
+        icon:SetSize(14, 14)
+        icon:SetDrawLayer("OVERLAY", 7)
+        icon:SetPoint("LEFT", hp, "LEFT", 0, 5 + (NP.config.GetCfg().eliteIconOffsetY or 0))
     else
         icon:SetSize(LEGACY_ICON_SIZE, LEGACY_ICON_SIZE)
+        icon:SetDrawLayer("OVERLAY", 0)
         icon:SetPoint("LEFT", hp, "LEFT", LEGACY_ICON_X, NP.layout.GetNameOverlayIconY())
     end
     return true
@@ -83,10 +89,24 @@ function NP.widgets.SyncEliteIcon(plateData, unit)
     end
     local icon = EnsureEliteIcon(plateData)
     if not icon then return end
-    -- Retail's sheet is DXT5 and bands the gold; same dragon, so take the uncompressed file.
-    local eliteTex, rareTex = NP.widgets.GetEliteIconTextures()
     icon:SetTexCoord(0, 1, 0, 1)
-    icon:SetTexture(classification == "rare" and rareTex or eliteTex)
+    if NP.config.IsTidyPlatesSkin() then
+        if classification == "worldboss" then
+            icon:SetTexture(C.TIDYPLATES_TEX .. "Skull_Icon_White")
+            icon:SetVertexColor(1, 1, 1, 1)
+        elseif classification == "rare" then
+            icon:SetTexture(C.TIDYPLATES_TEX .. "Neon_EliteIcon")
+            icon:SetVertexColor(0.75, 0.85, 1, 1)
+        else
+            icon:SetTexture(C.TIDYPLATES_TEX .. "Neon_EliteIcon")
+            icon:SetVertexColor(1, 0.82, 0.15, 1)
+        end
+    else
+        -- Retail's sheet is DXT5 and bands the gold; same dragon, so take the uncompressed file.
+        local eliteTex, rareTex = NP.widgets.GetEliteIconTextures()
+        icon:SetVertexColor(1, 1, 1, 1)
+        icon:SetTexture(classification == "rare" and rareTex or eliteTex)
+    end
     if LayoutEliteIcon(plateData) then
         icon:Show()
     end
