@@ -1083,7 +1083,7 @@ local function BuildAurasTab(scroll)
 
     C:AddSubTabs(scroll, subTabs, activeSubTab, function(key)
         activeSubTab = key
-        Panel:SelectTab("auras")
+        Panel:SelectTab("auras", nil, true)
     end, subTabBuilders)
 
     if not Panel.indexing then
@@ -1093,4 +1093,4 @@ local function BuildAurasTab(scroll)
 end
 
 -- Register the tab (order 12 — after Enhancements, before Profiles)
-Panel:RegisterTab("auras", LO["Auras"], BuildAurasTab, 12)
+Panel:RegisterTab("auras", LO["Unit Auras"], BuildAurasTab, 12)

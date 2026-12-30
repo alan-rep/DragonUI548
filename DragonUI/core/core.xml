@@ -13,6 +13,7 @@
     <Script file="editor_panel.lua"/>
     <Script file="position_presets.lua"/>
     <Script file="commands.lua"/>
+    <Script file="quick_setup.lua"/>
     <Script file="visibility_fade.lua"/>
     <Script file="combatlog_fix.lua"/>
     <Script file="uiscale.lua"/>

@@ -181,14 +181,38 @@ local function DisableBGHTestMode()
     ClearBGHTestMarks()
 end
 
+local function DisableAllNameplateTestModes()
+    DisableBGHTestMode()
+    local np = addon.Nameplates
+    if np then
+        if np.aura_advanced and np.aura_advanced.IsTestMode and np.aura_advanced.IsTestMode() then
+            np.aura_advanced.SetTestMode(false)
+        end
+        if np.cooldowns and np.cooldowns.IsTestMode and np.cooldowns.IsTestMode() then
+            np.cooldowns.SetTestMode(false)
+        end
+    end
+    if _G.DragonUIGlowShowcaseFrame and _G.DragonUIGlowShowcaseFrame:IsShown() then
+        _G.DragonUIGlowShowcaseFrame:Hide()
+    end
+end
+
 local function EnsureOptionsPanelHideHook()
     if not Panel or not Panel.frame or Panel._bghTestHideHooked then
         return
     end
     Panel._bghTestHideHooked = true
     Panel.frame:HookScript("OnHide", function()
-        DisableBGHTestMode()
+        DisableAllNameplateTestModes()
     end)
+    if not Panel._npTestCombatFrame then
+        local f = CreateFrame("Frame")
+        f:RegisterEvent("PLAYER_REGEN_DISABLED")
+        f:SetScript("OnEvent", function()
+            DisableAllNameplateTestModes()
+        end)
+        Panel._npTestCombatFrame = f
+    end
 end
 
 -- ============================================================================
@@ -196,18 +220,18 @@ end
 -- ============================================================================
 
 local activeSubTab = "general"
+local activeAuraAdvTab = "general"
 
 local subTabs = {
     { key = "general",   label = LO["General"] },
     { key = "layout",    label = LO["Layout"] },
-    { key = "behavior",  label = LO["Behavior"] },
     { key = "health",    label = LO["Name & Health"] },
     { key = "target",    label = LO["Target & Threat"] },
     { key = "bars",      label = LO["Bars"] },
     { key = "icons",     label = LO["Icons"] },
     { key = "quest",     label = LO["Quest"] },
     { key = "debuffs",   label = LO["Auras"] },
-    { key = "cooldowns", label = LO["Cooldowns"] },
+    { key = "cooldowns", label = LO["Enemy Cooldowns"] },
 }
 
 function addon.SetNameplateSubTab(key)
@@ -216,7 +240,12 @@ end
 
 -- Search navigation sub-tab setter.
 Panel.subTabSetters = Panel.subTabSetters or {}
-Panel.subTabSetters["nameplates"] = function(key) activeSubTab = key or "general" end
+Panel.subTabSetters["nameplates"] = function(key, subKey2)
+    activeSubTab = key or "general"
+    if subKey2 and activeSubTab == "debuffs" then
+        activeAuraAdvTab = subKey2
+    end
+end
 
 -- ============================================================================
 -- SUB-TAB BUILDERS
@@ -283,6 +312,14 @@ local function BuildGeneralSubTab(scroll)
             end,
         })
     end
+
+    C:AddToggle(general, {
+        label = LO["Depth Ordering"],
+        desc = LO["Order overlapping nameplates by depth."]
+            .. " " .. (LO["(Requires Allow Nameplate Overlap.)"] or ""),
+        dbPath = DB .. ".depthSortingEnabled",
+        callback = RefreshNameplates,
+    })
 
     local styleSection = C:AddSection(scroll, LO["Plate Style"])
     local function NormalizedPlateStyle()
@@ -484,19 +521,41 @@ local function BuildGeneralSubTab(scroll)
         callback = RefreshNameplates,
     })
 
-end
-
-local function BuildBehaviorSubTab(scroll)
-    C:AddSpacer(scroll)
-
-    local behavior = C:AddSection(scroll, LO["Behavior"])
-
-    C:AddToggle(behavior, {
-        label = LO["Depth Ordering"],
-        desc = LO["Order overlapping nameplates by depth."]
-            .. " " .. (LO["(Requires Allow Nameplate Overlap.)"] or ""),
-        dbPath = DB .. ".depthSortingEnabled",
-        callback = RefreshNameplates,
+    local resetSection = C:AddSection(scroll, LO["Reset"])
+    C:AddButton(resetSection, {
+        label = LO["Reset Nameplates"],
+        desc = LO["Reset all Nameplates settings to their default values."],
+        callback = function()
+            StaticPopupDialogs["DRAGONUI_RESET_NAMEPLATES"] = StaticPopupDialogs["DRAGONUI_RESET_NAMEPLATES"] or {
+                text = LO["Reset all Nameplates settings to defaults?"],
+                button1 = LO["Yes"],
+                button2 = LO["No"],
+                OnAccept = function()
+                    local src = addon.defaults and addon.defaults.profile
+                        and addon.defaults.profile.modules and addon.defaults.profile.modules.nameplates
+                    local mods = addon.db and addon.db.profile and addon.db.profile.modules
+                    if not src or not mods then return end
+                    local wasEnabled = mods.nameplates and mods.nameplates.enabled
+                    local function deepCopy(t)
+                        if type(t) ~= "table" then return t end
+                        local copy = {}
+                        for k, v in pairs(t) do copy[k] = deepCopy(v) end
+                        return copy
+                    end
+                    mods.nameplates = deepCopy(src)
+                    if wasEnabled ~= nil then mods.nameplates.enabled = wasEnabled end
+                    if addon.Nameplates and addon.Nameplates.cooldowns and addon.Nameplates.cooldowns.RefreshAllPlates then
+                        addon.Nameplates.cooldowns.RefreshAllPlates()
+                    end
+                    RefreshAndRebuildNameplates()
+                end,
+                timeout = 0,
+                whileDead = true,
+                hideOnEscape = true,
+                preferredIndex = 3,
+            }
+            StaticPopup_Show("DRAGONUI_RESET_NAMEPLATES")
+        end,
     })
 end
 
@@ -1405,7 +1464,6 @@ local function BuildBarsSubTab(scroll)
 end
 
 local function BuildIconsSubTab(scroll)
-    EnsureOptionsPanelHideHook()
     C:AddSpacer(scroll)
 
     local iconSection = C:AddSection(scroll, LO["Icons & Markers"])
@@ -1899,7 +1957,6 @@ local function BuildQuestSubTab(scroll)
     AddIconRow(ptrS, function() return "pointer" end)
 end
 
-local activeAuraAdvTab = "general"
 local pendingOverrideSpellId = ""
 
 local function BuildDebuffsSubTab(scroll)
@@ -1978,6 +2035,30 @@ local function BuildDebuffsSubTab(scroll)
         width = 240,
         disabled = IsDebuffsDisabled,
         callback = RebuildAuraUI,
+    })
+
+    local presetRow = C:AddRow(modeSection)
+    C:AddButton(presetRow, {
+        label = LO["Advanced (Default)"],
+        desc = LO["Apply the default multi-row aura setup (your debuffs on top, CC & interrupts on the right, immunities & defensives on the left)."],
+        disabled = IsDebuffsDisabled,
+        callback = function()
+            if addon.ApplyNameplateAuraPreset then
+                addon:ApplyNameplateAuraPreset("advanced")
+            end
+            RebuildAuraUI()
+        end,
+    })
+    C:AddButton(presetRow, {
+        label = LO["Minimalist"],
+        desc = LO["Switch to the clean single-row aura engine above nameplates."],
+        disabled = IsDebuffsDisabled,
+        callback = function()
+            if addon.ApplyNameplateAuraPreset then
+                addon:ApplyNameplateAuraPreset("minimal")
+            end
+            RebuildAuraUI()
+        end,
     })
 
     local auraMode = C:GetDBValue(DB .. ".auraMode") or "simple"
@@ -2681,10 +2762,11 @@ local function BuildDebuffsSubTab(scroll)
                 { key = "otherbuff",     label = LO["Cat_otherbuff"] },
             }
 
+            local catSec = C:AddSection(parent, LO["Aura Categories"])
             for _, cd in ipairs(catDefs) do
                 local cp = ADV_DB .. ".categories." .. cd.key
-                local sec = C:AddSection(parent, cd.label)
-                local r1 = C:AddRow(sec)
+                C:AddHeading(catSec, cd.label)
+                local r1 = C:AddRow(catSec)
                 C:AddToggle(r1, {
                     label = LO["Enabled"],
                     dbPath = cp .. ".enabled",
@@ -2703,7 +2785,7 @@ local function BuildDebuffsSubTab(scroll)
                     disabled = IsDebuffsDisabled,
                     callback = RefreshNameplates,
                 })
-                local r2 = C:AddRow(sec)
+                local r2 = C:AddRow(catSec)
                 C:AddDropdown(r2, {
                     label = LO["Row"],
                     dbPath = cp .. ".row",
@@ -2890,7 +2972,7 @@ local function BuildDebuffsSubTab(scroll)
 
         C:AddSubTabs(scroll, advSubTabs, activeAuraAdvTab, function(key)
             activeAuraAdvTab = key
-            Panel:SelectTab("nameplates")
+            Panel:SelectTab("nameplates", nil, true)
         end, advBuilders)
 
         if not Panel.indexing then
@@ -3411,6 +3493,7 @@ local function BuildDebuffsSubTab(scroll)
     })
 end
 local activeCooldownClass = "WARRIOR"
+local cooldownSpellFilter = ""
 
 local function BuildCooldownsSubTab(scroll)
     C:AddSpacer(scroll)
@@ -3711,6 +3794,27 @@ local function BuildCooldownsSubTab(scroll)
             end,
         })
 
+        local filterRow = C:AddRow(spSec)
+        C:AddEditBox(filterRow, {
+            label = LO["Filter Spells"],
+            width = 220,
+            disabled = IsCooldownsDisabled,
+            getFunc = function() return cooldownSpellFilter end,
+            setFunc = function(val) cooldownSpellFilter = val or "" end,
+            callback = RebuildCooldownsUI,
+        })
+        C:AddButton(filterRow, {
+            label = LO["Clear"],
+            width = 90,
+            disabled = IsCooldownsDisabled,
+            callback = function()
+                if cooldownSpellFilter ~= "" then
+                    cooldownSpellFilter = ""
+                    RebuildCooldownsUI()
+                end
+            end,
+        })
+
         if not (Panel and Panel.indexing) then
             local grp = CD.CD_GROUPS[activeCooldownClass]
             if grp then
@@ -3718,23 +3822,32 @@ local function BuildCooldownsSubTab(scroll)
                 local trinketIcon = (faction == "Alliance")
                     and "Interface\\Icons\\INV_Jewelry_TrinketPVP_01"
                     or "Interface\\Icons\\INV_Jewelry_TrinketPVP_02"
+                local needle = string.lower((cooldownSpellFilter or ""):match("^%s*(.-)%s*$") or "")
                 local list = {}
                 for sid, dur in pairs(grp) do
                     local sName, _, sIcon = GetSpellInfo and GetSpellInfo(sid)
-                    if sid == 42292 then
-                        sIcon = trinketIcon
+                    local displayName = sName or ("Spell " .. sid)
+                    if needle == ""
+                        or string.find(string.lower(displayName), needle, 1, true)
+                        or string.find(tostring(sid), needle, 1, true) then
+                        if sid == 42292 then
+                            sIcon = trinketIcon
+                        end
+                        list[#list + 1] = {
+                            id = sid,
+                            name = displayName,
+                            icon = sIcon or "Interface\\Icons\\INV_Misc_QuestionMark",
+                            dur = dur,
+                        }
                     end
-                    list[#list + 1] = {
-                        id = sid,
-                        name = sName or ("Spell " .. sid),
-                        icon = sIcon or "Interface\\Icons\\INV_Misc_QuestionMark",
-                        dur = dur,
-                    }
                 end
                 table.sort(list, function(a, b)
                     if a.name ~= b.name then return a.name < b.name end
                     return a.id < b.id
                 end)
+                if #list == 0 then
+                    C:AddDescription(spSec, LO["No spells match your filter."])
+                end
                 for _, entry in ipairs(list) do
                     local sid = entry.id
                     local dur = entry.dur
@@ -3804,7 +3917,6 @@ end
 local subTabBuilders = {
     general   = BuildGeneralSubTab,
     layout    = BuildLayoutSubTab,
-    behavior  = BuildBehaviorSubTab,
     health    = BuildHealthSubTab,
     target    = BuildTargetSubTab,
     bars      = BuildBarsSubTab,
@@ -3819,9 +3931,10 @@ local subTabBuilders = {
 -- ============================================================================
 
 local function BuildNameplatesTab(scroll)
+    EnsureOptionsPanelHideHook()
     C:AddSubTabs(scroll, subTabs, activeSubTab, function(key)
         activeSubTab = key
-        Panel:SelectTab("nameplates")
+        Panel:SelectTab("nameplates", nil, true)
     end, subTabBuilders)
 
     if not Panel.indexing then

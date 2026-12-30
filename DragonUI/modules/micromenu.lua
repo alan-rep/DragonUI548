@@ -727,6 +727,11 @@ local function ApplyGuildMicroTexture(button, getter, setter, path, coords)
     end
     tex:SetTexture(coords[5] or path)
     tex:SetTexCoord(coords[1], coords[2], coords[3], coords[4])
+    tex:SetAlpha(1)
+    tex:SetVertexColor(1, 1, 1, 1)
+    if tex.SetDesaturated then
+        tex:SetDesaturated(false)
+    end
     tex:ClearAllPoints()
     tex:SetAllPoints(button)
 end
@@ -773,9 +778,12 @@ local function UpdateGuildMicroButtonVisuals()
 
     local microTexture = 'Interface\\AddOns\\DragonUI\\Textures\\Micromenu\\uimicromenu2x'
     local offX, offY = guildBtn:GetPushedTextOffset()
-    local pushed = (guildBtn.dragonUIState and guildBtn.dragonUIState.pushed)
+    local enabled = (guildBtn.IsEnabled and guildBtn:IsEnabled()) and true or false
+    local pushed = enabled and (
+        (guildBtn.dragonUIState and guildBtn.dragonUIState.pushed)
         or (_G.GuildFrame and _G.GuildFrame:IsVisible() and true or false)
         or (guildBtn.GetButtonState and guildBtn:GetButtonState() == "PUSHED")
+    ) or false
 
     if guildBtn.DragonUIBackground and guildBtn.DragonUIBackgroundPushed then
         if pushed then
@@ -1217,6 +1225,111 @@ end
 
 local LayoutMicroButtons
 
+-- Keep micro-button icon alpha, color, desaturation, and active state texture aligned
+-- with Blizzard's enabled/disabled state (e.g. TalentMicroButton unlocking at level 10,
+-- LFDMicroButton at level 15, PVPMicroButton at level 10 / faction choice, Achievement,
+-- Guild, Companions, EJ, Store). Blizzard's 5.4.8 micro-button code can leave stale
+-- dimming/alpha or texture visibility on buttons transitioning from disabled to enabled.
+local function SyncSingleMicroButtonEnabledVisual(button)
+    if not MicromenuModule.applied or not IsModuleEnabled() then
+        return
+    end
+    if not button or button.dragonUISuppressed then
+        return
+    end
+
+    local enabled = (button.IsEnabled and button:IsEnabled()) and true or false
+
+    -- VisibilityFade fades the parent DragonUI_MicroButtonBar, never individual buttons.
+    if button.GetAlpha and button:GetAlpha() < 0.99 then
+        button:SetAlpha(1)
+    end
+
+    if button == _G.PVPMicroButton then
+        if button.HandleDragonUIState then
+            button.HandleDragonUIState()
+        elseif button.DragonUIPVPIcon then
+            if enabled then
+                if button.DragonUIPVPIcon.SetDesaturated then
+                    button.DragonUIPVPIcon:SetDesaturated(false)
+                end
+                button.DragonUIPVPIcon:SetVertexColor(1, 1, 1, 1)
+                button.DragonUIPVPIcon:SetAlpha(1.0)
+            else
+                if button.DragonUIPVPIcon.SetDesaturated then
+                    button.DragonUIPVPIcon:SetDesaturated(true)
+                end
+                button.DragonUIPVPIcon:SetVertexColor(1, 1, 1, 1)
+                button.DragonUIPVPIcon:SetAlpha(0.5)
+            end
+        end
+        return
+    end
+
+    if button == _G.CharacterMicroButton then
+        return
+    end
+
+    local nt = button:GetNormalTexture()
+    local pt = button:GetPushedTexture()
+    local dt = button:GetDisabledTexture()
+
+    if nt then
+        nt:SetAlpha(1)
+        nt:SetVertexColor(1, 1, 1, 1)
+        if nt.SetDesaturated then
+            nt:SetDesaturated(false)
+        end
+    end
+    if pt then
+        pt:SetAlpha(1)
+        pt:SetVertexColor(1, 1, 1, 1)
+        if pt.SetDesaturated then
+            pt:SetDesaturated(false)
+        end
+    end
+    if dt then
+        dt:SetAlpha(1)
+        dt:SetVertexColor(1, 1, 1, 1)
+    end
+
+    if enabled then
+        if dt then dt:Hide() end
+        local state = button.GetButtonState and button:GetButtonState() or "NORMAL"
+        if state == "PUSHED" then
+            if nt then nt:Hide() end
+            if pt then pt:Show() end
+        else
+            if pt then pt:Hide() end
+            if nt then nt:Show() end
+        end
+    else
+        if nt then nt:Hide() end
+        if pt then pt:Hide() end
+        if dt then dt:Show() end
+    end
+
+    local useGrayscale = addon and addon.db and addon.db.profile and addon.db.profile.micromenu
+        and addon.db.profile.micromenu.grayscale_icons
+    if not useGrayscale and button.DragonUIBackground and button.DragonUIBackgroundPushed then
+        if not enabled then
+            button.DragonUIBackground:Show()
+            button.DragonUIBackgroundPushed:Hide()
+        elseif button.HandleDragonUIState and button ~= _G.GuildMicroButton then
+            button.HandleDragonUIState()
+        end
+    end
+end
+
+local function SyncMicroButtonEnabledVisuals()
+    if not MicromenuModule.applied or not IsModuleEnabled() then
+        return
+    end
+    for i = 1, #MICRO_BUTTONS do
+        SyncSingleMicroButtonEnabledVisual(MICRO_BUTTONS[i])
+    end
+end
+
 -- WeakAuras/PlayerModel init can invalidate MicroButtonPortrait; re-apply on Blizzard refresh.
 -- Also re-apply layout via secure post-hooks instead of overriding button.SetPoint (which taints
 -- UpdateMicroButtons -> GameMenuFrame_OnShow -> VoiceChat_Toggle in combat).
@@ -1229,6 +1342,7 @@ if UpdateMicroButtons then
         SyncSpecialMicroButtonState(_G.PVPMicroButton, "PVP")
         UpdateCharacterPortraitVisibility()
         UpdateGuildMicroButtonVisuals()
+        SyncMicroButtonEnabledVisuals()
     end)
 end
 
@@ -1459,10 +1573,35 @@ local function SetupPVPButton(button)
         local pvpIcon = button.DragonUIPVPIcon
         local state = button.dragonUIState
         local hlTex = button:GetHighlightTexture()
-        if state and state.pushed then
+        local enabled = (button.IsEnabled and button:IsEnabled()) and true or false
+        if not enabled then
+            if pvpIcon then
+                pvpIcon:ClearAllPoints()
+                pvpIcon:SetPoint('CENTER', button, 'CENTER', 0, 0)
+                if pvpIcon.SetDesaturated then
+                    pvpIcon:SetDesaturated(true)
+                end
+                pvpIcon:SetVertexColor(1, 1, 1, 1)
+                pvpIcon:SetAlpha(0.5)
+            end
+            if button.DragonUIBackground then
+                button.DragonUIBackground:Show()
+            end
+            if button.DragonUIBackgroundPushed then
+                button.DragonUIBackgroundPushed:Hide()
+            end
+            if hlTex then
+                hlTex:ClearAllPoints()
+                hlTex:SetAllPoints(button)
+            end
+        elseif state and state.pushed then
             if pvpIcon then
                 pvpIcon:ClearAllPoints()
                 pvpIcon:SetPoint('CENTER', button, 'CENTER', offX, offY)
+                if pvpIcon.SetDesaturated then
+                    pvpIcon:SetDesaturated(false)
+                end
+                pvpIcon:SetVertexColor(1, 1, 1, 1)
                 pvpIcon:SetAlpha(0.7)
             end
             if button.DragonUIBackground then
@@ -1481,6 +1620,10 @@ local function SetupPVPButton(button)
             if pvpIcon then
                 pvpIcon:ClearAllPoints()
                 pvpIcon:SetPoint('CENTER', button, 'CENTER', 0, 0)
+                if pvpIcon.SetDesaturated then
+                    pvpIcon:SetDesaturated(false)
+                end
+                pvpIcon:SetVertexColor(1, 1, 1, 1)
                 pvpIcon:SetAlpha(1.0)
             end
             if button.DragonUIBackground then
@@ -1499,6 +1642,9 @@ local function SetupPVPButton(button)
     -- ---- Mouse feedback (immediate response on click) ----
     if not button.DragonUIStateHooks then
         button:HookScript('OnMouseDown', function(self)
+            if not (self.IsEnabled and self:IsEnabled()) then
+                return
+            end
             if self.dragonUIState then
                 self.dragonUIState.pushed = true
             end
@@ -2158,6 +2304,11 @@ local function SetMicroStateTexture(button, getter, setter, path, coords)
     end
     tex:SetTexture(coords[5] or path)
     tex:SetTexCoord(coords[1], coords[2], coords[3], coords[4])
+    tex:SetAlpha(1)
+    tex:SetVertexColor(1, 1, 1, 1)
+    if tex.SetDesaturated then
+        tex:SetDesaturated(false)
+    end
     tex:ClearAllPoints()
     tex:SetAllPoints(button)
 end
@@ -2435,6 +2586,9 @@ local function layoutMicroButtons(xOffset)
 
                     if not button.DragonUIStateHooks then
                         button:HookScript("OnMouseDown", function(self)
+                            if not (self.IsEnabled and self:IsEnabled()) then
+                                return
+                            end
                             ApplyMicroButtonPushed(self, true)
                         end)
                         button:HookScript("OnMouseUp", function(self)
@@ -2485,6 +2639,12 @@ local function layoutMicroButtons(xOffset)
 
             button:EnableMouse(true)
 
+            if not button.DragonUIEnableHooks then
+                hooksecurefunc(button, "Enable", SyncSingleMicroButtonEnabledVisual)
+                hooksecurefunc(button, "Disable", SyncSingleMicroButtonEnabledVisual)
+                button.DragonUIEnableHooks = true
+            end
+
             if buttonName ~= "Character" then
                 RestoreOriginalHandlers(button)
             end
@@ -2493,6 +2653,7 @@ local function layoutMicroButtons(xOffset)
     LayoutMicroButtons()
     UpdateCharacterPortraitVisibility()
     UpdateGuildMicroButtonVisuals()
+    SyncMicroButtonEnabledVisuals()
 
     -- Latency strip on HelpMicroButton (3.3.5a) or MainMenuMicroButton (5.4.8): green / yellow / red from GetNetStats.
     local showLatency = addon.db.profile.micromenu.show_latency_indicator
@@ -2689,6 +2850,7 @@ LayoutMicroButtons()
 addon.RefreshMicromenuVehicle()
 UpdateCharacterPortraitVisibility()
 UpdateGuildMicroButtonVisuals()
+SyncMicroButtonEnabledVisuals()
 end
 
 -- For a button switched back on while playing: RefreshMicromenu only re-places, it never skins.
@@ -2902,6 +3064,24 @@ local function ApplyMicromenuSystem()
         return -180
     end
 
+    local microStateSyncPending = false
+    local function QueueMicroButtonStateSync(forceBlizzardUpdate)
+        SyncMicroButtonEnabledVisuals()
+        if not microStateSyncPending and addon.core and addon.core.ScheduleTimer then
+            microStateSyncPending = true
+            addon.core:ScheduleTimer(function()
+                microStateSyncPending = false
+                if not MicromenuModule.applied or not IsModuleEnabled() then
+                    return
+                end
+                if forceBlizzardUpdate and UpdateMicroButtons and not InCombatLockdown() then
+                    UpdateMicroButtons()
+                end
+                SyncMicroButtonEnabledVisuals()
+            end, forceBlizzardUpdate and 0.15 or 0.05)
+        end
+    end
+
     addon.package:Subscribe(function(self, event)
         if not IsModuleEnabled() then return end
 
@@ -2912,7 +3092,48 @@ local function ApplyMicromenuSystem()
         end
 
         HideUnwantedBagFrames()
+        QueueMicroButtonStateSync(false)
     end, 'PLAYER_ENTERING_WORLD');
+
+    -- On PLAYER_LEVEL_UP, UnitLevel("player") still returns the previous level inside
+    -- the event callback, so trigger a short delayed UpdateMicroButtons + visual sync
+    -- so newly unlocked buttons (Talent @ 10, PVP @ 10, LFD @ 15) update immediately.
+    addon.package:Subscribe(function()
+        if not IsModuleEnabled() then return end
+        QueueMicroButtonStateSync(true)
+    end, 'PLAYER_LEVEL_UP')
+
+    addon.package:Subscribe(function(_, _, unit)
+        if not IsModuleEnabled() then return end
+        if unit == "player" then
+            QueueMicroButtonStateSync(false)
+        end
+    end, 'UNIT_LEVEL')
+
+    addon.package:Subscribe(function()
+        if not IsModuleEnabled() then return end
+        QueueMicroButtonStateSync(false)
+    end, 'PLAYER_TALENT_UPDATE')
+
+    addon.package:Subscribe(function()
+        if not IsModuleEnabled() then return end
+        QueueMicroButtonStateSync(false)
+    end, 'PLAYER_SPECIALIZATION_CHANGED')
+
+    addon.package:Subscribe(function()
+        if not IsModuleEnabled() then return end
+        QueueMicroButtonStateSync(false)
+    end, 'ACHIEVEMENT_EARNED')
+
+    addon.package:Subscribe(function()
+        if not IsModuleEnabled() then return end
+        local useGrayscale = addon.db and addon.db.profile and addon.db.profile.micromenu
+            and addon.db.profile.micromenu.grayscale_icons
+        if _G.PVPMicroButton and not useGrayscale then
+            SetupPVPButton(_G.PVPMicroButton)
+        end
+        QueueMicroButtonStateSync(true)
+    end, 'NEUTRAL_FACTION_SELECT_RESULT')
 
     addon.package:Subscribe(function()
         local xOffset = ResolveMicroStripOffset()

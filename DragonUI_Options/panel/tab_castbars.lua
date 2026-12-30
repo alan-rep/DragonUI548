@@ -449,7 +449,7 @@ local subTabBuilders = {
 local function BuildCastbarsTab(scroll)
     C:AddSubTabs(scroll, subTabs, activeSubTab, function(key)
         activeSubTab = key
-        Panel:SelectTab("castbars")
+        Panel:SelectTab("castbars", nil, true)
     end, subTabBuilders)
 
     if not Panel.indexing then

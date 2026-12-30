@@ -25,7 +25,8 @@ local defaults = {
         itemOwnership = { version = 1, realms = {} }, -- Per-realm, per-character item counts for the tooltip module
         versionCheck = {}, -- Newest signed DragonUI version seen from other players: update = { version, key, signature }
         uiScaleEnabled = false, -- DragonUI sets UIParent's scale itself, which can go below Blizzard's 0.64
-        uiScale = false -- That scale; false until first enabled, then seeded from the scale on screen
+        uiScale = false, -- That scale; false until first enabled, then seeded from the scale on screen
+        quickSetupDone = false -- First-run Quick Setup popup shown once per account
     },
     profile = {
         -- Keep at 1: version-less legacy profiles read this default and must still run migrations.

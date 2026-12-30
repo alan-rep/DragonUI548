@@ -13,23 +13,24 @@ local armorSubs
 local weaponSubs
 local scanTip, scanTipName
 
--- true = always; number = min level (WotLK trainer unlock).
+-- true = always; number = min level (trainer/class unlock).
 local CLASS_ARMOR = {
     MAGE = { cloth = true },
     PRIEST = { cloth = true },
     WARLOCK = { cloth = true },
     ROGUE = { cloth = true, leather = true },
     DRUID = { cloth = true, leather = true },
+    MONK = { cloth = true, leather = true },
     HUNTER = { cloth = true, leather = true, mail = 40 },
     SHAMAN = { cloth = true, leather = true, mail = 40 },
-    WARRIOR = { cloth = true, leather = true, mail = 40, plate = 40 },
+    WARRIOR = { cloth = true, leather = true, mail = true, plate = 40 },
     PALADIN = { cloth = true, leather = true, mail = true, plate = 40 },
     DEATHKNIGHT = { cloth = true, leather = true, mail = true, plate = true },
 }
 
 local CLASS_SHIELD = { WARRIOR = true, PALADIN = true, SHAMAN = true }
 
--- WotLK trainable weapon types per class (GetAuctionItemSubClasses(1) keys).
+-- Trainable/innate weapon types per class (GetAuctionItemSubClasses(1) keys).
 local CLASS_WEAPONS = {
     MAGE = { dagger = true, staff = true, sword1h = true, wand = true },
     PRIEST = { dagger = true, mace1h = true, staff = true, wand = true },
@@ -41,6 +42,10 @@ local CLASS_WEAPONS = {
     DRUID = {
         dagger = true, fist = true, mace1h = true, mace2h = true,
         staff = true, polearm = true,
+    },
+    MONK = {
+        axe1h = true, fist = true, mace1h = true, polearm = true,
+        staff = true, sword1h = true,
     },
     HUNTER = {
         bow = true, crossbow = true, gun = true, dagger = true, fist = true,
@@ -85,13 +90,23 @@ local function GetArmorSubs()
     return armorSubs
 end
 
--- Order: 1H/2H Axes, Bows, Guns, 1H/2H Maces, Polearms, 1H/2H Swords, Staves,
+-- Order in 3.3.5a (17): 1H/2H Axes, Bows, Guns, 1H/2H Maces, Polearms, 1H/2H Swords, Staves,
 -- Fist, Misc, Daggers, Thrown, Crossbows, Wands, Fishing Poles.
+-- Order in 5.4.8 (16): Thrown was removed, shifting Crossbows/Wands/Fishing Poles down by 1.
 local function GetWeaponSubs()
     if weaponSubs then return weaponSubs end
+    local numSubs = select("#", GetAuctionItemSubClasses(1))
     local axe1h, axe2h, bow, gun, mace1h, mace2h, polearm, sword1h, sword2h,
-        staff, fist, misc, dagger, thrown, crossbow, wand, fishing =
-        GetAuctionItemSubClasses(1)
+        staff, fist, misc, dagger, thrown, crossbow, wand, fishing
+    if numSubs == 16 then
+        axe1h, axe2h, bow, gun, mace1h, mace2h, polearm, sword1h, sword2h,
+            staff, fist, misc, dagger, crossbow, wand, fishing =
+            GetAuctionItemSubClasses(1)
+    else
+        axe1h, axe2h, bow, gun, mace1h, mace2h, polearm, sword1h, sword2h,
+            staff, fist, misc, dagger, thrown, crossbow, wand, fishing =
+            GetAuctionItemSubClasses(1)
+    end
     weaponSubs = {
         axe1h = axe1h, axe2h = axe2h, bow = bow, gun = gun,
         mace1h = mace1h, mace2h = mace2h, polearm = polearm,
@@ -144,7 +159,9 @@ local function IsWrongArmorOrShield(link)
         or (subType == subs.plate and "plate")
     if not key then return false end
 
-    local req = CLASS_ARMOR[classFile] and CLASS_ARMOR[classFile][key]
+    local classArmor = CLASS_ARMOR[classFile]
+    if not classArmor then return false end
+    local req = classArmor[key]
     if not req then return true end
     return type(req) == "number" and UnitLevel("player") < req
 end
@@ -160,7 +177,9 @@ local function IsWrongWeapon(link)
 
     local _, classFile = UnitClass("player")
     if not classFile then return false end
-    return not (CLASS_WEAPONS[classFile] and CLASS_WEAPONS[classFile][key])
+    local classWeapons = CLASS_WEAPONS[classFile]
+    if not classWeapons then return false end
+    return not classWeapons[key]
 end
 
 -- Level/skill/class/race/reputation/proficiency, equippable or not. Returns nil if tooltip empty (uncached).

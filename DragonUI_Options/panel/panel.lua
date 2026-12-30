@@ -150,12 +150,32 @@ end
 local function LayoutFooter()
     local frame = Panel.frame
     if not (frame and frame.commandsText) then return end
+    local anchorBtn = (frame.reloadButton and frame.reloadButton:IsShown()) and frame.reloadButton or frame.keybindButton
+    local leftW = FOOTER_LEFT + frame.editorButton:GetWidth() + FOOTER_GAP + frame.keybindButton:GetWidth()
+    if frame.reloadButton and frame.reloadButton:IsShown() then
+        leftW = leftW + FOOTER_GAP + frame.reloadButton:GetWidth()
+    end
+    frame.footerLeftWidth = leftW
+    frame.commandsText:ClearAllPoints()
+    frame.commandsText:SetPoint("LEFT", anchorBtn, "RIGHT", FOOTER_TEXT_MARGIN, 0)
     local text = frame.commandsText
     text:SetText(frame.commandsFull)
     local PC = PanelControls()
     if not PC then return end
-    local used = frame.footerLeftWidth + FOOTER_RIGHT + CLOSE_BUTTON_W + 2 * FOOTER_TEXT_MARGIN
+    local used = leftW + FOOTER_RIGHT + CLOSE_BUTTON_W + 2 * FOOTER_TEXT_MARGIN
     PC.ClampText(text, (frame:GetWidth() or WINDOW_WIDTH) - used)
+end
+
+local function UpdateReloadButton()
+    local frame = Panel.frame
+    if not (frame and frame.reloadButton) then return end
+    local hasStaged = addon.Reload and addon.Reload.HasStaged and addon.Reload.HasStaged()
+    if hasStaged then
+        frame.reloadButton:Show()
+    else
+        frame.reloadButton:Hide()
+    end
+    LayoutFooter()
 end
 
 -- ============================================================================
@@ -240,6 +260,29 @@ local function CreateFooter(f)
         end
     end)
     f.keybindButton = keybindButton
+
+    local reloadButton = FUI.CreateButton(f, "|cffffd100" .. LO["Reload UI"] .. "|r", FOOTER_BUTTON_W, 22)
+    reloadButton:SetPoint("LEFT", keybindButton, "RIGHT", FOOTER_GAP, 0)
+    FitFooterButton(reloadButton)
+    reloadButton:SetScript("OnClick", function()
+        if addon.Reload and addon.Reload.Commit then
+            addon.Reload.Commit()
+        end
+        ReloadUI()
+    end)
+    reloadButton:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetText(LO["Reload UI"], 1, 0.82, 0)
+        GameTooltip:AddLine(LO["Some changed settings require a UI reload to take effect."], 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    reloadButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    reloadButton:Hide()
+    f.reloadButton = reloadButton
+
+    if addon.Reload and addon.Reload.OnChange then
+        addon.Reload.OnChange(UpdateReloadButton)
+    end
 
     f.footerLeftWidth = FOOTER_LEFT + editorButton:GetWidth() + FOOTER_GAP + keybindButton:GetWidth()
 
@@ -466,19 +509,20 @@ end
 -- SELECT TAB
 -- ============================================================================
 
-function Panel:SelectTab(key, highlight)
+function Panel:SelectTab(key, highlight, resetScroll)
     if not self.tabs[key] then return end
 
     -- Re-selecting the current tab is a rebuild (a toggle refreshing disabled
     -- states), so keep the reading position instead of jumping to the top.
+    -- Switching sub-tabs passes resetScroll = true so the new sub-tab starts at the top.
     local savedOffset
-    if self.currentTab == key and not highlight and self.scrollWidget then
+    if not resetScroll and self.currentTab == key and not highlight and self.scrollWidget then
         local status = self.scrollWidget.status or self.scrollWidget.localstatus
         savedOffset = status and status.offset
     end
     local closed = self._closedScroll
     self._closedScroll = nil
-    if not savedOffset and not highlight and closed and closed.tab == key then
+    if not resetScroll and not savedOffset and not highlight and closed and closed.tab == key then
         savedOffset = closed.offset
     end
 
@@ -506,9 +550,9 @@ function Panel:SelectTab(key, highlight)
         end
     end
 
-    -- Activate sub-tab before the tab builder runs.
+    -- Activate sub-tab (and optional nested sub-tab) before the tab builder runs.
     if highlight and highlight.subTab and self.subTabSetters[key] then
-        self.subTabSetters[key](highlight.subTab)
+        self.subTabSetters[key](highlight.subTab, highlight.subTab2)
     end
 
     -- Release old scroll widget if any
@@ -665,6 +709,7 @@ function Panel:Open(selectTab)
         BuildTabButtons()
         LayoutFooter()
     end
+    UpdateReloadButton()
     self:ApplyScale()
 
     self.frame:SetFrameLevel(100)

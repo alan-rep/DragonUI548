@@ -57,32 +57,37 @@ end
 local function RecordSearchEntry(opts)
     local Panel = addon.OptionsPanel
     if not Panel or not Panel.searchIndex then return end
-    local label    = safestr(opts.label)
-    local desc     = safestr(opts.desc ~= nil and opts.desc or opts.tooltip)
-    local dbPath   = safestr(opts.dbPath)
-    local subTab   = safestr(Panel._currentSubTabLabel)
-    local subTabKey = safestr(Panel._currentSubTabKey)
-    local section  = safestr(Panel._currentSection)
-    local tabText  = safestr(Panel._currentTabText)
+    local label      = safestr(opts.label)
+    local desc       = safestr(opts.desc ~= nil and opts.desc or opts.tooltip)
+    local dbPath     = safestr(opts.dbPath)
+    local subTab     = safestr(Panel._currentSubTabLabel)
+    local subTabKey  = safestr(Panel._currentSubTabKey)
+    local subTab2    = safestr(Panel._currentSubTabLabel2)
+    local subTabKey2 = safestr(Panel._currentSubTabKey2)
+    local section    = safestr(Panel._currentSection)
+    local tabText    = safestr(Panel._currentTabText)
     if label == "" and dbPath == "" then return end
 
-    -- Fallback to sub-tab label when the control has no section.
+    -- Fallback to sub-tab label(s) when the control has no section.
     local displaySection
     if section ~= "" then
         displaySection = section
+    elseif subTab ~= "" and subTab2 ~= "" then
+        displaySection = subTab .. " / " .. subTab2
     elseif subTab ~= "" then
         displaySection = subTab
     end
 
-    -- Include subTab in haystack for controls without a section.
+    -- Include subTab(s) in haystack for controls without a section.
     local haystack = string.lower(
-        strjoin(" ", tabText, subTab, section, label, desc, dbPath)
+        strjoin(" ", tabText, subTab, subTab2, section, label, desc, dbPath)
     )
     Panel.searchIndex[#Panel.searchIndex + 1] = {
         tab      = Panel._currentIndexTab,
         tabText  = tabText,
         section  = displaySection,
         subTab   = (subTabKey ~= "" and subTabKey) or nil,
+        subTab2  = (subTabKey2 ~= "" and subTabKey2) or nil,
         label    = label,
         desc     = (desc ~= "" and desc) or nil,
         dbPath   = (dbPath ~= "" and dbPath) or nil,
@@ -1155,6 +1160,9 @@ function Controls:AddSection(parent, title)
     local _P = addon.OptionsPanel
     if _P and _P.indexing then
         local prefix = _P._currentSubTabLabel
+        if prefix and _P._currentSubTabLabel2 then
+            prefix = prefix .. " / " .. _P._currentSubTabLabel2
+        end
         _P._currentSection = prefix and (prefix .. " / " .. (title or "")) or title
         return MakeStub()
     end
@@ -1262,26 +1270,38 @@ end
 function Controls:AddSubTabs(parent, tabs, activeKey, onSelect, builders)
     local _P = addon.OptionsPanel
     if _P and _P.indexing then
-        -- Harvest all sub-tabs during index build.
+        -- Harvest all sub-tabs during index build (supports 2 nested sub-tab levels).
         if builders then
-            local savedSection   = _P._currentSection
-            local savedSubTab    = _P._currentSubTabLabel
-            local savedSubTabKey = _P._currentSubTabKey
+            local isNested        = _P._currentSubTabKey ~= nil
+            local savedSection    = _P._currentSection
+            local savedSubTab     = _P._currentSubTabLabel
+            local savedSubTabKey  = _P._currentSubTabKey
+            local savedSubTab2    = _P._currentSubTabLabel2
+            local savedSubTabKey2 = _P._currentSubTabKey2
             for _, tab in ipairs(tabs) do
                 local builder = builders[tab.key]
                 if builder then
-                    _P._currentSubTabLabel = tab.label
-                    _P._currentSubTabKey   = tab.key
-                    _P._currentSection     = nil
+                    if isNested then
+                        _P._currentSubTabLabel2 = tab.label
+                        _P._currentSubTabKey2   = tab.key
+                    else
+                        _P._currentSubTabLabel  = tab.label
+                        _P._currentSubTabKey    = tab.key
+                        _P._currentSubTabLabel2 = nil
+                        _P._currentSubTabKey2   = nil
+                    end
+                    _P._currentSection = nil
                     local ok, err = pcall(builder, Controls.MakeStub())
                     if not ok and addon.Debug then
                         addon:Debug("search sub-tab harvest: " .. tostring(tab.key) .. ": " .. tostring(err))
                     end
                 end
             end
-            _P._currentSubTabLabel = savedSubTab
-            _P._currentSubTabKey   = savedSubTabKey
-            _P._currentSection     = savedSection
+            _P._currentSubTabLabel  = savedSubTab
+            _P._currentSubTabKey    = savedSubTabKey
+            _P._currentSubTabLabel2 = savedSubTab2
+            _P._currentSubTabKey2   = savedSubTabKey2
+            _P._currentSection      = savedSection
         end
         return MakeStub()
     end

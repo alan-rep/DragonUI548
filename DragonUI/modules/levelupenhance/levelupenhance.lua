@@ -95,14 +95,23 @@ local HEROIC_ICONS = {
     "Interface\\Icons\\Achievement_Zone_Northrend_01",
 }
 
-local FEATURES = {
+local IS_MOP = (select(4, GetBuildInfo()) or 0) >= 50000
+
+local FEATURES = IS_MOP and {
+    [10] = { { SPECIALIZATION or TALENT_POINTS, ICON_TALENTS }, { BATTLEGROUNDS, ICON_BATTLEGROUNDS } },
+    [15] = { { TALENTS or TALENT_POINTS, ICON_TALENTS }, { LOOKING_FOR_DUNGEON, ICON_DUNGEON_FINDER } },
+    [25] = { { GLYPHS, ICON_GLYPHS } },
+    [30] = { { L["Dual Talent Specialization"], ICON_DUAL_SPEC } },
+} or {
     [10] = { { TALENT_POINTS, ICON_TALENTS }, { BATTLEGROUNDS, ICON_BATTLEGROUNDS } },
     [15] = { { LOOKING_FOR_DUNGEON, ICON_DUNGEON_FINDER }, { GLYPHS, ICON_GLYPHS } },
     [40] = { { L["Dual Talent Specialization"], ICON_DUAL_SPEC } },
 }
-local FIRST_TALENT_LEVEL = 10
--- Sockets opened after the two at 15 (Player::InitGlyphsForLevel), typed by GlyphSlot.dbc.
-local GLYPH_SLOT_AT = {
+local FIRST_TALENT_LEVEL = IS_MOP and (SHOW_TALENT_LEVEL or 15) or 10
+-- Sockets opened after the initial glyph unlock.
+local GLYPH_SLOT_AT = IS_MOP and {
+    [50] = L["Major Glyph Slot"], [75] = L["Major Glyph Slot"],
+} or {
     [30] = L["Major Glyph Slot"], [50] = L["Minor Glyph Slot"], [70] = L["Minor Glyph Slot"], [80] = L["Major Glyph Slot"],
 }
 -- Plate Mail and Mail: retail lists armor skills as features, not abilities.
@@ -350,10 +359,10 @@ local function BuildCharacterUnlocks(from, to, talentPoints)
     return out
 end
 
--- Hunter pets get their first talent point at 20 and one more every 4 levels (Pet::GetMaxTalentPointsForLevel).
+-- Hunter pets get their first talent point at 20 and one more every 4 levels in WotLK (removed in MoP).
 local function BuildPetUnlocks(level)
     local out = {}
-    if level >= 20 and (level - 16) % 4 == 0 then
+    if not IS_MOP and level >= 20 and (level - 16) % 4 == 0 then
         Add(out, { kind = "talent", text = L["Pet Talent Point"], icon = ICON_TALENTS })
     end
     return out
@@ -1204,8 +1213,9 @@ function addon.TestLevelUpEnhance(level)
         addon:Print(L["Module disabled."])
         return
     end
+    local maxLevel = (GetMaxPlayerLevel and GetMaxPlayerLevel()) or MAX_PLAYER_LEVEL or (IS_MOP and 90 or 80)
     level = tonumber(level)
-    if not level or level < 1 or level > 80 then level = PreviewLevel() end
+    if not level or level < 1 or level > maxLevel then level = PreviewLevel() end
     level = floor(level)
     local talents = level >= FIRST_TALENT_LEVEL and 1 or 0
     local request = CharacterRequest(level, talents)

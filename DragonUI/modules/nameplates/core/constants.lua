@@ -138,7 +138,7 @@ C.EXCLUDED_FRAME_NAMES = {
 C.CLASS_BY_BAR_COLOR = {
     [0] = "FRIENDLY_PLAYER", [19] = "DEATHKNIGHT", [44] = "SHAMAN", [57] = "WARLOCK",
     [58] = "DRUID", [65] = "PALADIN", [68] = "WARRIOR", [85] = "MAGE",
-    [89] = "HUNTER", [106] = "ROGUE", [110] = "PRIEST",
+    [89] = "HUNTER", [100] = "MONK", [106] = "ROGUE", [110] = "PRIEST",
 }
 
 C.AGGRO_COLORS = {
