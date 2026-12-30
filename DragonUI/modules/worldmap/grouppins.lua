@@ -61,6 +61,15 @@ local function resize(pin, set, factor)
     end
 end
 
+local function ensureIcon(pin)
+    if pin._duiIcon then return pin._duiIcon end
+    local icon = pin:CreateTexture(nil, "ARTWORK")
+    icon:SetAllPoints(pin)
+    icon:Hide()
+    pin._duiIcon = icon
+    return icon
+end
+
 local function ensureCombatRing(pin)
     if pin._duiCombatRing then return pin._duiCombatRing end
     local ring = pin:CreateTexture(nil, "BACKGROUND")
@@ -95,23 +104,38 @@ local function updateCombatVisual(pin, who, now)
     end
 end
 
--- Each WorldMapUnit_Update resets the colour to white or PvP-AFK purple; ours goes back on after it.
+-- Apply class/status tint to our own overlay texture so Blizzard's WorldMapFrame_UpdateUnits
+-- (which overwrites pin.icon's PartyRaidBlips TexCoords every frame on MoP 5.4.8) never corrupts it.
 local function tint(pin, who)
-    if pinStyle == "blizzard" then return end
+    if pinStyle == "blizzard" or not pin._duiIcon then return end
     local isDead = who and UnitExists(who) and UnitIsDeadOrGhost(who)
     local c = isDead and DEAD_COLOR
         or (who and PlayerIsPVPInactive(who) and PVP_INACTIVE)
         or colors[pin]
-    if c then pin.icon:SetVertexColor(c.r, c.g, c.b) else pin.icon:SetVertexColor(1, 1, 1) end
-    if pin.icon.SetDesaturated then
-        pin.icon:SetDesaturated(isDead and true or false)
+    if c then pin._duiIcon:SetVertexColor(c.r, c.g, c.b) else pin._duiIcon:SetVertexColor(1, 1, 1) end
+    if pin._duiIcon.SetDesaturated then
+        pin._duiIcon:SetDesaturated(isDead and true or false)
     end
 end
 
--- In a raid Blizzard re-shows a pin every frame, and on MoP 5.4.8 WorldMapUnit_Update
--- overwrites pin.icon's texture/texcoords (PartyRaidBlips) on every update, so we must
--- re-apply our texture and UVs right after Blizzard runs — except in "blizzard" mode,
--- where we leave MoP 5.4.8's native PartyRaidBlips and combat flash completely intact.
+local function showBlizzardIcon(pin)
+    if pin._duiIcon then pin._duiIcon:Hide() end
+    if pin.icon then
+        pin.icon:SetAlpha(1)
+        pin.icon:Show()
+    end
+end
+
+local function hideBlizzardIcon(pin)
+    if pin.icon then
+        pin.icon:SetAlpha(0)
+        pin.icon:Hide()
+    end
+end
+
+-- On MoP 5.4.8, WorldMapFrame_UpdateUnits rewrites pin.icon:SetTexCoord(BLIP_TEX_COORDS[class])
+-- directly on every frame update. Drawing on our own pin._duiIcon texture while hiding pin.icon
+-- keeps our circles/class icons completely immune to Blizzard's PartyRaidBlips texcoord overwrites.
 local function dress(pin)
     local set = pins[pin]
     if not set then return end
@@ -122,11 +146,9 @@ local function dress(pin)
             looks[pin] = STOCK
             colors[pin] = nil
             owners[pin] = who
-            if pin.icon and pin.icon.SetDesaturated then
-                pin.icon:SetDesaturated(false)
-            end
             resize(pin, set, canvasFactor(set))
         end
+        showBlizzardIcon(pin)
         if pin._duiCombatRing then pin._duiCombatRing:Hide() end
         return
     end
@@ -139,19 +161,26 @@ local function dress(pin)
         if looks[pin] ~= look then
             looks[pin] = look
             if look[1] then
-                pin.icon:SetTexture(look[1])
-                pin.icon:SetTexCoord(look[2], look[3], look[4], look[5])
+                local icon = ensureIcon(pin)
+                icon:SetTexture(look[1])
+                icon:SetTexCoord(look[2], look[3], look[4], look[5])
             end
             resize(pin, set, canvasFactor(set))
         end
     end
     local look = looks[pin]
     if look and look[1] then
-        pin.icon:SetTexture(look[1])
-        pin.icon:SetTexCoord(look[2], look[3], look[4], look[5])
+        local icon = ensureIcon(pin)
+        icon:SetTexture(look[1])
+        icon:SetTexCoord(look[2], look[3], look[4], look[5])
+        icon:Show()
+        hideBlizzardIcon(pin)
+        tint(pin, who)
+        updateCombatVisual(pin, who)
+    else
+        showBlizzardIcon(pin)
+        if pin._duiCombatRing then pin._duiCombatRing:Hide() end
     end
-    tint(pin, who)
-    updateCombatVisual(pin, who)
 end
 
 -- Roster and style changes alter a look behind an unchanged owner, so they start over.
@@ -162,6 +191,9 @@ local function dressAll()
         if pinStyle == "blizzard" and pin:IsShown() and WorldMapUnit_Update then
             WorldMapUnit_Update(pin)
         end
+    end
+    if pinStyle == "blizzard" and WorldMapFrame_UpdateUnits then
+        WorldMapFrame_UpdateUnits("WorldMapRaid", "WorldMapParty")
     end
 end
 
@@ -196,9 +228,10 @@ local function watch(map, prefix, sizes, onCanvas)
             local pin = set[i]
             if pin:IsShown() then
                 local who = pin.unit or pin.name
-                if owners[pin] ~= who then
+                if owners[pin] ~= who or looks[pin] == STOCK then
                     dress(pin)
                 else
+                    hideBlizzardIcon(pin)
                     tint(pin, who)
                     updateCombatVisual(pin, who, now)
                 end
@@ -300,6 +333,16 @@ end
 function WM.BuildGroupPins()
     watch(WorldMapFrame, "WorldMap", WORLD_SIZES, true)
     hooksecurefunc("WorldMapUnit_Update", dress)
+    if type(WorldMapFrame_UpdateUnits) == "function" then
+        hooksecurefunc("WorldMapFrame_UpdateUnits", function()
+            if pinStyle == "blizzard" then return end
+            for pin in pairs(pins) do
+                if pin:IsShown() then
+                    dress(pin)
+                end
+            end
+        end)
+    end
     hooksecurefunc("WorldMapUnit_OnEnter", function() decorateTooltip(WorldMapTooltip) end)
 
     -- The battlefield map's roster handler refreshes the world map's pins instead of its own.
