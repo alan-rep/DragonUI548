@@ -174,6 +174,9 @@ local function rebuildPlayerCosts()
     local named = class and sharesByName[class]
     local level = UnitLevel("player")
     local levels = class and baseManaByLevel[class]
+    if type(level) == "number" and level > MAX_TABLE_LEVEL then
+        level = MAX_TABLE_LEVEL
+    end
     local base = levels and type(level) == "number" and levels[level]
     if not base then
         base = 1

@@ -14,7 +14,7 @@ local band = bit.band
 
 local SCHEMA = 1
 -- Own order, never CLASS_SORT_ORDER: saved indexes must not move if another addon reorders that table.
-local CLASS_TOKENS = { "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "DEATHKNIGHT", "SHAMAN", "MAGE", "WARLOCK", "DRUID" }
+local CLASS_TOKENS = { "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "DEATHKNIGHT", "SHAMAN", "MAGE", "WARLOCK", "DRUID", "MONK" }
 local CLASS_INDEX = {}
 for i = 1, #CLASS_TOKENS do
     CLASS_INDEX[CLASS_TOKENS[i]] = i
