@@ -1058,6 +1058,44 @@ local function BuildUnitframesTab(scroll)
             callback = refreshSkins,
         })
     end
+    C:AddButton(style, {
+        label = LO["Reset Unit Frames"],
+        desc = LO["Reset all Unit Frames settings to their default values."],
+        callback = function()
+            StaticPopupDialogs["DRAGONUI_RESET_UNITFRAMES"] = StaticPopupDialogs["DRAGONUI_RESET_UNITFRAMES"] or {
+                text = LO["Reset all Unit Frames settings to defaults?"],
+                button1 = LO["Yes"],
+                button2 = LO["No"],
+                OnAccept = function()
+                    local defs = addon.defaults and addon.defaults.profile
+                    local prof = addon.db and addon.db.profile
+                    if not defs or not prof or not defs.unitframe then return end
+                    local function deepCopy(t)
+                        if type(t) ~= "table" then return t end
+                        local copy = {}
+                        for k, v in pairs(t) do copy[k] = deepCopy(v) end
+                        return copy
+                    end
+                    prof.unitframe = deepCopy(defs.unitframe)
+                    refreshSkins()
+                    if addon.PlayerFrame and addon.PlayerFrame.RefreshPlayerFrame then addon.PlayerFrame.RefreshPlayerFrame() end
+                    if addon.TargetFrame and addon.TargetFrame.RefreshTargetFrame then addon.TargetFrame.RefreshTargetFrame() end
+                    if addon.RefreshFocusFrame then addon.RefreshFocusFrame() end
+                    if addon.RefreshPetFrame then addon.RefreshPetFrame() end
+                    if addon.TargetOfTarget and addon.TargetOfTarget.RefreshToTFrame then addon.TargetOfTarget.RefreshToTFrame() end
+                    if addon.TargetOfFocus and addon.TargetOfFocus.RefreshToFFrame then addon.TargetOfFocus.RefreshToFFrame() end
+                    if addon.RefreshPartyFrames then addon.RefreshPartyFrames() end
+                    if addon.RefreshBossFrames then addon.RefreshBossFrames() end
+                    Panel:SelectTab("unitframes")
+                end,
+                timeout = 0,
+                whileDead = true,
+                hideOnEscape = true,
+                preferredIndex = 3,
+            }
+            StaticPopup_Show("DRAGONUI_RESET_UNITFRAMES")
+        end,
+    })
 
     -- Other classes only get combo points in a few vehicles, where their saved values still apply.
     local _, playerClass = UnitClass("player")
@@ -1067,7 +1105,7 @@ local function BuildUnitframesTab(scroll)
 
     C:AddSubTabs(scroll, subTabs, activeSubTab, function(key)
         activeSubTab = key
-        Panel:SelectTab("unitframes")
+        Panel:SelectTab("unitframes", nil, true)
     end, subTabBuilders)
 
     -- AddSubTabs already harvests all sub-tabs during indexing.

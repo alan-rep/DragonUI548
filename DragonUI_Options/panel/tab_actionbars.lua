@@ -277,7 +277,7 @@ local function BuildGeneralTab(scroll)
     })
 
     -- Cooldown text (OmniCC-style)
-    local cdSection = C:AddSection(scroll, LO["Cooldown Text"])
+    local cdSection = C:AddSection(scroll, LO["Action Bar Cooldown Text"])
 
     C:AddSlider(cdSection, {
         label = LO["Font Size"],
@@ -537,6 +537,45 @@ local function BuildGeneralTab(scroll)
             or { 1/1024, 481/1024, 1/1024, 281/1024 },
         width = 96,
         height = 56,
+    })
+
+    local resetSection = C:AddSection(scroll, LO["Reset"])
+    C:AddButton(resetSection, {
+        label = LO["Reset Action Bars"],
+        desc = LO["Reset all Action Bars settings to their default values."],
+        callback = function()
+            StaticPopupDialogs["DRAGONUI_RESET_ACTIONBARS"] = StaticPopupDialogs["DRAGONUI_RESET_ACTIONBARS"] or {
+                text = LO["Reset all Action Bars settings to defaults?"],
+                button1 = LO["Yes"],
+                button2 = LO["No"],
+                OnAccept = function()
+                    local defs = addon.defaults and addon.defaults.profile
+                    local prof = addon.db and addon.db.profile
+                    if not defs or not prof then return end
+                    local function deepCopy(t)
+                        if type(t) ~= "table" then return t end
+                        local copy = {}
+                        for k, v in pairs(t) do copy[k] = deepCopy(v) end
+                        return copy
+                    end
+                    for _, k in ipairs({ "mainbars", "actionbars", "buttons", "style" }) do
+                        if defs[k] then prof[k] = deepCopy(defs[k]) end
+                    end
+                    RefreshBars()
+                    RefreshButtons()
+                    RefreshCooldowns()
+                    RefreshHotkeyStyle()
+                    if addon.RefreshMainBarArt then addon.RefreshMainBarArt() end
+                    if addon.RefreshActionBarVisibility then addon.RefreshActionBarVisibility() end
+                    Panel:SelectTab("actionbars")
+                end,
+                timeout = 0,
+                whileDead = true,
+                hideOnEscape = true,
+                preferredIndex = 3,
+            }
+            StaticPopup_Show("DRAGONUI_RESET_ACTIONBARS")
+        end,
     })
 end
 
@@ -1090,7 +1129,7 @@ local subTabBuilders = {
 local function BuildActionbarsTab(scroll)
     C:AddSubTabs(scroll, subTabs, activeSubTab, function(key)
         activeSubTab = key
-        Panel:SelectTab("actionbars")
+        Panel:SelectTab("actionbars", nil, true)
     end, subTabBuilders)
 
     if not Panel.indexing then

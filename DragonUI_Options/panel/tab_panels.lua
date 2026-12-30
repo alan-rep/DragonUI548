@@ -799,7 +799,7 @@ local subTabBuilders = {
 local function BuildPanelsTab(scroll)
     C:AddSubTabs(scroll, subTabs, activeSubTab, function(key)
         activeSubTab = key
-        Panel:SelectTab("panels")
+        Panel:SelectTab("panels", nil, true)
     end, subTabBuilders)
 
     if not Panel.indexing then

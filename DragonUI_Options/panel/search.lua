@@ -21,9 +21,11 @@ Panel.indexing           = false
 Panel._currentIndexTab   = nil
 Panel._currentTabText    = nil
 Panel._currentSection    = nil
-Panel._currentSubTabLabel = nil
-Panel._currentSubTabKey  = nil
-Panel._pendingQuery      = nil
+Panel._currentSubTabLabel  = nil
+Panel._currentSubTabKey    = nil
+Panel._currentSubTabLabel2 = nil
+Panel._currentSubTabKey2   = nil
+Panel._pendingQuery        = nil
 Panel._lastRenderedQuery = nil
 
 local SEARCH_FULL_CHARS  = 3
@@ -76,9 +78,11 @@ function Panel:BuildSearchIndex()
         local info = self.tabs[key]
         self._currentIndexTab    = key
         self._currentTabText     = info.text or key
-        self._currentSection     = nil
-        self._currentSubTabLabel = nil
-        self._currentSubTabKey   = nil
+        self._currentSection       = nil
+        self._currentSubTabLabel   = nil
+        self._currentSubTabKey     = nil
+        self._currentSubTabLabel2  = nil
+        self._currentSubTabKey2    = nil
         if info.builder then
             local ok, err = pcall(info.builder, Controls.MakeStub())
             if not ok and addon.Debug then
@@ -92,6 +96,8 @@ function Panel:BuildSearchIndex()
     self._currentSection       = nil
     self._currentSubTabLabel   = nil
     self._currentSubTabKey     = nil
+    self._currentSubTabLabel2  = nil
+    self._currentSubTabKey2    = nil
 
     if self.searchIndex and #self.searchIndex == 0 then
         if addon.Debug then addon:Debug("search harvest produced empty index; will retry next search") end

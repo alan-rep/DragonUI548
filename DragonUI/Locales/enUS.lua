@@ -1182,3 +1182,19 @@ L["Mail"] = true
 L["Retail-style mail window with Open All button"] = true
 L["Open All"] = true
 L["Opening..."] = true
+
+-- UX Improvements & Quick Setup
+L["/dragonui setup - Open Quick Setup"] = true
+L["DragonUI — Quick Setup"] = true
+L["Welcome to DragonUI! Pick your starting look below — you can change everything anytime in /dui."] = true
+L["1. Interface Theme"] = true
+L["Light (Default)"] = true
+L["2. Nameplate Auras"] = true
+L["Advanced (Default)"] = true
+L["Minimalist"] = true
+L["Show Enemy Cooldowns below nameplates"] = true
+L["Full Options"] = true
+L["Done"] = true
+L["Single clean row above nameplates — lightweight and distraction-free."] = true
+L["Multi-row engine: your debuffs on top, CC & interrupts on the right, immunities & defensives on the left."] = true
+L["Cannot open Quick Setup during combat."] = true

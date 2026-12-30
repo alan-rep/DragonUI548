@@ -508,6 +508,16 @@ local function BuildGeneralTab(scroll)
     C:AddDescription(actions, LO["Jump to popular settings sections."])
 
     C:AddButton(actions, {
+        label = LO["Quick Setup"],
+        desc = LO["Open the quick setup window to pick your theme, nameplate aura style, and layout."],
+        width = 200,
+        callback = function()
+            Panel:Close()
+            if addon.ShowQuickSetup then addon:ShowQuickSetup() end
+        end,
+    })
+
+    C:AddButton(actions, {
         label = LO["Dark Mode"],
         desc = LO["Configure dark tinting for all UI chrome."],
         width = 200,

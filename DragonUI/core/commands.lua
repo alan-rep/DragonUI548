@@ -151,6 +151,7 @@ local function ShowHelp()
     addon:Print(L["=== DragonUI Commands ==="])
     print("  " .. L["/dragonui or /dui - Open configuration"])
     print("  " .. L["/dragonui config - Open configuration"])
+    print("  " .. L["/dragonui setup - Open Quick Setup"])
     print("  " .. L["/dragonui edit - Toggle editor mode (move UI elements)"])
     print("  " .. L["/dragonui reset - Reset all positions to defaults"])
     print("  " .. L["/dragonui status - Show module status"])
@@ -178,6 +179,8 @@ local function SlashCommandHandler(input)
     
     if cmd == "config" or cmd == "options" or cmd == "opt" then
         OpenConfig()
+    elseif cmd == "setup" or cmd == "wizard" then
+        if addon.ShowQuickSetup then addon:ShowQuickSetup() end
     elseif cmd == "edit" or cmd == "editor" or cmd == "move" or cmd == "moveui" then
         ToggleEditorMode()
     elseif cmd == "reset" then

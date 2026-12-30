@@ -11,6 +11,17 @@ local POPUP = "DRAGONUI_RELOAD_PENDING"
 local staged = {}
 local order = {}
 local discardListeners = {}
+local changeListeners = {}
+
+local function NotifyChange()
+    for i = 1, #changeListeners do
+        local ok, err = pcall(changeListeners[i], next(staged) ~= nil)
+        if not ok then
+            local handler = geterrorhandler and geterrorhandler()
+            if handler then handler(err) end
+        end
+    end
+end
 
 local function Report(err)
     local handler = geterrorhandler and geterrorhandler()
@@ -78,6 +89,7 @@ local function Clear(fromPopup)
         local ok, err = pcall(discardListeners[i])
         if not ok then Report(err) end
     end
+    NotifyChange()
 end
 
 local function Dialog()
@@ -103,13 +115,15 @@ end
 -- Re-showing a visible StaticPopup cancels and hides it first, so it is only shown when it isn't up.
 local function Sync()
     if next(staged) then
-        if StaticPopup_Visible(POPUP) then return end
-        StaticPopupDialogs[POPUP] = Dialog()
-        -- No free popup slot means nothing could ever commit this stage, so it must not linger.
-        if not StaticPopup_Show(POPUP) then Clear() end
+        if not StaticPopup_Visible(POPUP) then
+            StaticPopupDialogs[POPUP] = Dialog()
+            -- No free popup slot means nothing could ever commit this stage, so it must not linger.
+            if not StaticPopup_Show(POPUP) then Clear() return end
+        end
     elseif StaticPopup_Visible(POPUP) then
         StaticPopup_Hide(POPUP)
     end
+    NotifyChange()
 end
 
 local function ProfileKey(path, scope)
@@ -183,6 +197,10 @@ function Reload.OnDiscard(fn)
     discardListeners[#discardListeners + 1] = fn
 end
 
+function Reload.OnChange(fn)
+    changeListeners[#changeListeners + 1] = fn
+end
+
 function Reload.Commit()
     local registry = addon.ModuleRegistry
     local actions = {}
@@ -200,6 +218,7 @@ function Reload.Commit()
     end
     wipe(staged)
     wipe(order)
+    NotifyChange()
     for i = 1, #actions do
         local ok, err = pcall(actions[i])
         if not ok then Report(err) end
