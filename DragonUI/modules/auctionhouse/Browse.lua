@@ -556,8 +556,8 @@ function AH.BuildBrowsePane(parent)
   filterButton:SetText(AUCTION_FILTER_SUBCATEGORY_INVENTORY_TYPE or L["Filter"])
   pane.FilterButton = filterButton
 
-  -- Clean dark recessed search bar aligned flush with the results panel left edge (x=175)
-  -- and vertically centered on the Filter/Search buttons (y=-49, height=24).
+  -- Rounded dark search bar matching Bagster's search box, aligned flush with the results panel
+  -- left edge (x=175) and vertically centered on the Filter/Search buttons (y=-49, height=24).
   local searchBox = CreateFrame("EditBox", nil, pane)
   searchBox:SetAutoFocus(false)
   searchBox:SetHeight(24)
@@ -565,30 +565,7 @@ function AH.BuildBrowsePane(parent)
   searchBox:SetPoint("RIGHT", filterButton, "LEFT", -8, 0)
   searchBox:SetFontObject(_G.ChatFontNormal or _G.GameFontHighlightSmall)
   searchBox:SetTextInsets(24, 20, 0, 0)
-  local sbBg = searchBox:CreateTexture(nil, "BACKGROUND")
-  sbBg:SetTexture("Interface\\Buttons\\WHITE8X8")
-  sbBg:SetVertexColor(0.04, 0.04, 0.05, 0.90)
-  sbBg:SetAllPoints(searchBox)
-  local sbEdges = {}
-  local function makeSbEdge(p1, p2, isVert)
-    local t = searchBox:CreateTexture(nil, "BORDER")
-    t:SetTexture("Interface\\Buttons\\WHITE8X8")
-    t:SetVertexColor(0.32, 0.32, 0.36, 0.95)
-    if isVert then t:SetWidth(1) else t:SetHeight(1) end
-    t:SetPoint(p1, searchBox, p1, 0, 0)
-    t:SetPoint(p2, searchBox, p2, 0, 0)
-    sbEdges[#sbEdges + 1] = t
-  end
-  makeSbEdge("TOPLEFT", "TOPRIGHT", false)
-  makeSbEdge("BOTTOMLEFT", "BOTTOMRIGHT", false)
-  makeSbEdge("TOPLEFT", "BOTTOMLEFT", true)
-  makeSbEdge("TOPRIGHT", "BOTTOMRIGHT", true)
-  searchBox:HookScript("OnEditFocusGained", function()
-    for i = 1, #sbEdges do sbEdges[i]:SetVertexColor(0.85, 0.68, 0.22, 1) end
-  end)
-  searchBox:HookScript("OnEditFocusLost", function()
-    for i = 1, #sbEdges do sbEdges[i]:SetVertexColor(0.32, 0.32, 0.36, 0.95) end
-  end)
+  NE.StyleInputBox(searchBox)
   searchBox:SetText("")
   searchBox:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
   pane.SearchBox = searchBox
@@ -660,11 +637,15 @@ function AH.BuildBrowsePane(parent)
   lvlTitle:SetTextColor(1, 0.82, 0)
 
   local function lvlBox()
-    local b = CreateFrame("EditBox", nil, filterPanel, "InputBoxTemplate")
-    b:SetSize(32, 20)
+    local b = CreateFrame("EditBox", nil, filterPanel)
+    b:SetSize(38, 22)
     b:SetAutoFocus(false)
     b:SetNumeric(true)
     b:SetMaxLetters(2)
+    b:SetFontObject(_G.ChatFontNormal or _G.GameFontHighlightSmall)
+    b:SetTextInsets(6, 6, 0, 0)
+    b:SetJustifyH("CENTER")
+    NE.StyleInputBox(b, { compact = true })
     b:SetScript("OnEscapePressed", function(s) s:ClearFocus() end)
     b:SetScript("OnEnterPressed", function(s) s:ClearFocus() end)
     return b

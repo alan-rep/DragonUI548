@@ -106,16 +106,6 @@ function AH.BuildAuctionsPane(parent)
     tabM:SetPoint("TOPLEFT", tabL, "TOPRIGHT", 0, 0)
     tabM:SetPoint("BOTTOMRIGHT", tabR, "BOTTOMLEFT", 0, 0)
 
-    -- Subtle warm-gold top accent on the active pill + hover glow.
-    local accent = btn:CreateTexture(nil, "OVERLAY")
-    accent:SetTexture("Interface\\Buttons\\WHITE8X8")
-    accent:SetVertexColor(0.95, 0.78, 0.25, 0.85)
-    accent:SetHeight(2)
-    accent:SetPoint("TOPLEFT", btn, "TOPLEFT", 8, -2)
-    accent:SetPoint("TOPRIGHT", btn, "TOPRIGHT", -8, -2)
-    accent:Hide()
-    btn.ActiveAccent = accent
-
     btn:SetScript("OnEnter", function(s)
       if not s._selected then
         s:SetAlpha(0.92)
@@ -159,9 +149,6 @@ function AH.BuildAuctionsPane(parent)
     if not btn then return end
     btn._selected = selected and true or false
     btn:SetAlpha(selected and 1 or 0.75)
-    if btn.ActiveAccent then
-      if selected then btn.ActiveAccent:Show() else btn.ActiveAccent:Hide() end
-    end
     if btn.Text and btn.Text.SetTextColor then
       if selected then btn.Text:SetTextColor(1, 0.85, 0.15) else btn.Text:SetTextColor(0.78, 0.78, 0.78) end
     end

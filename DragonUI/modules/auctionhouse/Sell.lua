@@ -57,32 +57,9 @@ local function computeDeposit(durationCode, stack, totalCount)
 end
 
 ----------------------------------------------------------------------
--- Clean recessed dark inputs matching Browse/Auctionator chrome.
+-- Rounded dark inputs matching Bagster's search box style.
 ----------------------------------------------------------------------
 local INPUT_H = 24
-
-local function styleDarkInputFrame(frame)
-  local bg = frame:CreateTexture(nil, "BACKGROUND", nil, -8)
-  bg:SetTexture("Interface\\Buttons\\WHITE8X8")
-  bg:SetVertexColor(0.04, 0.04, 0.05, 0.90)
-  bg:SetAllPoints(frame)
-  local edges = {}
-  local function edge(p1, p2, isVert)
-    local t = frame:CreateTexture(nil, "BORDER")
-    t:SetTexture("Interface\\Buttons\\WHITE8X8")
-    t:SetVertexColor(0.32, 0.32, 0.36, 0.95)
-    if isVert then t:SetWidth(1) else t:SetHeight(1) end
-    t:SetPoint(p1, frame, p1, 0, 0)
-    t:SetPoint(p2, frame, p2, 0, 0)
-    edges[#edges + 1] = t
-  end
-  edge("TOPLEFT", "TOPRIGHT", false)
-  edge("BOTTOMLEFT", "BOTTOMRIGHT", false)
-  edge("TOPLEFT", "BOTTOMLEFT", true)
-  edge("TOPRIGHT", "BOTTOMRIGHT", true)
-  frame._neInputEdges = edges
-  return edges
-end
 
 -- opts.justify ("RIGHT") + opts.rightInset reserve room inside the box for a trailing coin icon.
 local function makeInput(parent, w, opts)
@@ -95,13 +72,7 @@ local function makeInput(parent, w, opts)
   if opts.justify and eb.SetJustifyH then eb:SetJustifyH(opts.justify) end
   eb:SetScript("OnEscapePressed", function(s) s:ClearFocus() end)
   eb:SetScript("OnEnterPressed", function(s) s:ClearFocus() end)
-  local edges = styleDarkInputFrame(eb)
-  eb:HookScript("OnEditFocusGained", function()
-    for i = 1, #edges do edges[i]:SetVertexColor(0.85, 0.68, 0.22, 1) end
-  end)
-  eb:HookScript("OnEditFocusLost", function()
-    for i = 1, #edges do edges[i]:SetVertexColor(0.32, 0.32, 0.36, 0.95) end
-  end)
+  NE.StyleInputBox(eb, { compact = opts.compact })
   return eb
 end
 
@@ -419,13 +390,7 @@ function AH.BuildSellPane(parent)
   local duration = CreateFrame("Button", nil, dRow)
   duration:SetSize(142, INPUT_H)
   duration:SetPoint("LEFT", dRow.Label, "RIGHT", 18, 0)
-  local durEdges = styleDarkInputFrame(duration)
-  duration:HookScript("OnEnter", function()
-    for i = 1, #durEdges do durEdges[i]:SetVertexColor(0.85, 0.68, 0.22, 1) end
-  end)
-  duration:HookScript("OnLeave", function()
-    for i = 1, #durEdges do durEdges[i]:SetVertexColor(0.32, 0.32, 0.36, 0.95) end
-  end)
+  NE.StyleInputBox(duration)
   local durText = duration:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
   durText:SetPoint("CENTER", duration, "CENTER", -6, 0)
   durText:SetText(DURATIONS[SF.durationIndex].label)

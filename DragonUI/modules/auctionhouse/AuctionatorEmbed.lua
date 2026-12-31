@@ -296,37 +296,12 @@ local function reskinInput(eb, flat)
   end
   if flat then
     if eb.SetBackdrop then eb:SetBackdrop(nil) end
-    -- Sublevel -8 so this draws BEHIND Auctionator's own coin-icon texture; inset -3 on the right
-    -- with a subtle 1px frame so Gold/Silver/Copper read as three crisp separated inputs.
-    local fill = eb:CreateTexture(nil, "BACKGROUND", nil, -8)
-    fill:SetTexture(WHITE)
-    fill:SetVertexColor(0.04, 0.04, 0.05, 0.85)
-    fill:SetPoint("TOPLEFT", eb, "TOPLEFT", 0, 0)
-    fill:SetPoint("BOTTOMRIGHT", eb, "BOTTOMRIGHT", -3, 0)
-    local function edge(p1, p2, isVert)
-      local t = eb:CreateTexture(nil, "BACKGROUND", nil, -7)
-      t:SetTexture(WHITE)
-      t:SetVertexColor(0.32, 0.32, 0.36, 0.85)
-      if isVert then t:SetWidth(1) else t:SetHeight(1) end
-      t:SetPoint(p1, fill, p1, 0, 0)
-      t:SetPoint(p2, fill, p2, 0, 0)
-    end
-    edge("TOPLEFT", "TOPRIGHT", false)
-    edge("BOTTOMLEFT", "BOTTOMRIGHT", false)
-    edge("TOPLEFT", "BOTTOMLEFT", true)
-    edge("TOPRIGHT", "BOTTOMRIGHT", true)
+    -- Draw the rounded dark Bagster-style backdrop on a lower child frame so Auctionator's own
+    -- coin icon stays crisp on top, inset -2 on the right so Gold/Silver/Copper stay separated.
+    NE.StyleInputBox(eb, { compact = true, bgFrame = true, padLeft = -2, padRight = -2, padTop = 1, padBottom = -1 })
     return
   end
-  if eb.SetBackdrop then
-    eb:SetBackdrop({
-      bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
-      edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-      tile = true, tileSize = 16, edgeSize = 12,
-      insets = { left = 3, right = 3, top = 3, bottom = 3 },
-    })
-    eb:SetBackdropColor(0, 0, 0, 0.6)
-    eb:SetBackdropBorderColor(0.4, 0.4, 0.4, 1)
-  end
+  NE.StyleInputBox(eb)
 end
 
 -- NE list-row treatment (zebra stripe + additive gold hover/pressed) for Auctionator's row
@@ -605,27 +580,24 @@ local function reskinLists()
     -- so without this the dark fill would paint OVER the rows. Drop to the panel's own level;
     -- AttachInset's border pieces live on a child a level up, which keeps the gold trim visible.
     inset:SetFrameLevel(p:GetFrameLevel() or 1)
-    -- Right-hand list uses the shell Sell tab's own right-panel background art (shared across
-    -- Auctionator's Buy/Sell/More tabs, since it's one frame), cropped to the list's proportions
-    -- so the art isn't stretched.
-    croppedInsetBg(inset, "auctionhouse-background-sell-right")
+    -- Match Browse/Auctions right-panel art (auctionhouse-background-index) so Auctionator blends
+    -- seamlessly with the rest of the Auction House shell instead of a pitch-black void.
+    croppedInsetBg(inset, "auctionhouse-background-index")
     attachInset(inset)
     ATR._listInset = inset
 
-    -- Headings bar: kill the parchment sheet, draw the shell's header-strip tone behind the
-    -- column-heading buttons instead. The strip spans the vertical band the column text/buttons
-    -- occupy (the parchment was 64 tall with the labels vertically centered).
+    -- Headings bar: kill the parchment sheet and use the same 22px dark header strip as Buy/Sell.
     local mid = _G.Atr_HeadingsBarMiddle
     if mid then mid:SetTexture(nil); mid:Hide() end
     local strip = headings:CreateTexture(nil, "BACKGROUND")
     strip:SetTexture(WHITE)
-    strip:SetVertexColor(0.05, 0.05, 0.06, 0.55)
-    strip:SetPoint("TOPLEFT", inset, "TOPLEFT", 3, -3)
-    strip:SetPoint("TOPRIGHT", inset, "TOPRIGHT", -3, -3)
-    strip:SetHeight(26)
+    strip:SetVertexColor(0.06, 0.06, 0.07, 0.80)
+    strip:SetPoint("TOPLEFT", inset, "TOPLEFT", 3, -2)
+    strip:SetPoint("TOPRIGHT", inset, "TOPRIGHT", -3, -2)
+    strip:SetHeight(22)
     local div = headings:CreateTexture(nil, "BORDER")
     div:SetTexture(WHITE)
-    div:SetVertexColor(0.28, 0.25, 0.20, 0.45)
+    div:SetVertexColor(0.32, 0.28, 0.22, 0.45)
     div:SetPoint("BOTTOMLEFT", strip, "BOTTOMLEFT", 0, 0)
     div:SetPoint("BOTTOMRIGHT", strip, "BOTTOMRIGHT", 0, 0)
     div:SetHeight(1)
@@ -820,6 +792,12 @@ local function reskinSellControls()
   end
   reskinInput(_G.Atr_Batch_NumAuctions)
   reskinInput(_G.Atr_Batch_Stacksize)
+  -- Skin classic Blizzard UIDropDownMenuTemplate controls (Duration & Shopping Lists) so no
+  -- legacy silver/grey dropdown art clashes with the modern dark shell.
+  if NE.SkinDropDown then
+    NE.SkinDropDown(_G.Atr_Duration)
+    NE.SkinDropDown(_G.Atr_DropDownSL)
+  end
 end
 
 local function reskinSearchRow()
@@ -827,11 +805,15 @@ local function reskinSearchRow()
   if box and not box._neAtrSearch then
     box._neAtrSearch = true
     reskinInput(box)
-    box:SetTextInsets(20, 8, 0, 0)
+    box:SetTextInsets(24, 10, 0, 0)
     local icon = box:CreateTexture(nil, "OVERLAY")
-    icon:SetSize(14, 14)
-    icon:SetPoint("LEFT", box, "LEFT", 5, 0)
+    icon:SetSize(13, 13)
+    icon:SetPoint("LEFT", box, "LEFT", 7, 0)
     icon:SetTexture("Interface\\Common\\UI-Searchbox-Icon")
+  end
+  -- Ensure all Auctionator buttons inside Atr_Main_Panel get the red DragonUI button skin.
+  if NE.buttonskin and NE.buttonskin.Watch and _G.Atr_Main_Panel then
+    pcall(NE.buttonskin.Watch, _G.Atr_Main_Panel)
   end
   -- EditBoxes inside the dialogs get the same input treatment.
   reskinInput(_G.Atr_Buy_Confirm_Numstacks)

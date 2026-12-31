@@ -390,6 +390,127 @@ function NE.buttonskin.Watch(root)
 end
 
 -- ============================================================================
+-- Unified rounded dark input & dropdown styling (matching Bagster's search box)
+-- ============================================================================
+local INPUT_BACKDROP = {
+    bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
+    edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+    tile = true, tileSize = 16, edgeSize = 12,
+    insets = { left = 3, right = 3, top = 3, bottom = 3 },
+}
+local INPUT_BACKDROP_COMPACT = {
+    bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
+    edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+    tile = true, tileSize = 16, edgeSize = 10,
+    insets = { left = 2, right = 2, top = 2, bottom = 2 },
+}
+
+-- Styles an EditBox or Button with the exact rounded dark UI-Tooltip-Border look used by
+-- Bagster's search box. When opts.bgFrame is true, draws the backdrop on a child Frame at a lower
+-- level so pre-existing icon textures (e.g. Auctionator's MoneyInputFrame coin icons) stay on top.
+function NE.StyleInputBox(frame, opts)
+    if not frame then return end
+    opts = opts or {}
+    local bd = opts.compact and INPUT_BACKDROP_COMPACT or INPUT_BACKDROP
+    local target = frame
+    if opts.bgFrame then
+        local bg = frame._duiAHInputBg
+        if not bg then
+            bg = CreateFrame("Frame", nil, frame)
+            bg:EnableMouse(false)
+            bg:SetFrameLevel(math_max(0, (frame:GetFrameLevel() or 1) - 1))
+            bg:SetPoint("TOPLEFT", frame, "TOPLEFT", opts.padLeft or 0, opts.padTop or 0)
+            bg:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", opts.padRight or 0, opts.padBottom or 0)
+            frame._duiAHInputBg = bg
+        end
+        target = bg
+    end
+    if target.SetBackdrop then
+        target:SetBackdrop(bd)
+        target:SetBackdropColor(0, 0, 0, 0.55)
+        target:SetBackdropBorderColor(0.4, 0.4, 0.4, 0.9)
+    end
+    if not frame._duiAHInputFocusHooked and frame.HookScript then
+        frame._duiAHInputFocusHooked = true
+        local ot = frame.GetObjectType and frame:GetObjectType()
+        if ot == "EditBox" then
+            frame:HookScript("OnEditFocusGained", function()
+                if target.SetBackdropBorderColor then target:SetBackdropBorderColor(0.85, 0.68, 0.25, 1) end
+            end)
+            frame:HookScript("OnEditFocusLost", function()
+                if target.SetBackdropBorderColor then target:SetBackdropBorderColor(0.4, 0.4, 0.4, 0.9) end
+            end)
+        elseif ot == "Button" then
+            frame:HookScript("OnEnter", function()
+                if target.SetBackdropBorderColor then target:SetBackdropBorderColor(0.85, 0.68, 0.25, 1) end
+            end)
+            frame:HookScript("OnLeave", function()
+                if target.SetBackdropBorderColor then target:SetBackdropBorderColor(0.4, 0.4, 0.4, 0.9) end
+            end)
+        end
+    end
+end
+
+-- Skins a classic Blizzard UIDropDownMenuTemplate frame to match DragonUI's dark rounded chrome.
+function NE.SkinDropDown(dd)
+    if not dd or dd._duiAHDropSkinned then return end
+    dd._duiAHDropSkinned = true
+    local name = dd.GetName and dd:GetName()
+    if name then
+        for _, suffix in ipairs({ "Left", "Middle", "Right" }) do
+            local tex = _G[name .. suffix]
+            if tex then
+                tex:SetTexture(nil)
+                tex:Hide()
+            end
+        end
+    end
+    local bg = CreateFrame("Frame", nil, dd)
+    bg:EnableMouse(false)
+    bg:SetFrameLevel(math_max(0, (dd:GetFrameLevel() or 1) - 1))
+    bg:SetPoint("TOPLEFT", dd, "TOPLEFT", 16, -2)
+    bg:SetPoint("BOTTOMRIGHT", dd, "BOTTOMRIGHT", -16, 4)
+    bg:SetBackdrop(INPUT_BACKDROP)
+    bg:SetBackdropColor(0, 0, 0, 0.55)
+    bg:SetBackdropBorderColor(0.4, 0.4, 0.4, 0.9)
+    dd._duiAHDropBg = bg
+
+    local btn = name and _G[name .. "Button"]
+    if btn then
+        btn:ClearAllPoints()
+        btn:SetPoint("RIGHT", bg, "RIGHT", -2, 0)
+        btn:SetSize(20, 20)
+        local fAtlas = addon.ForeverAtlas
+        if addon.ForeverUI and fAtlas and fAtlas["common-dropdown-a-button"] then
+            local function setBtnTex(kind, atlasName, blend)
+                local info = fAtlas[atlasName]
+                if not info then return end
+                btn["Set" .. kind .. "Texture"](btn, info[1])
+                local t = btn["Get" .. kind .. "Texture"](btn)
+                if t then
+                    t:SetTexCoord(info[4], info[5], info[6], info[7])
+                    if blend then t:SetBlendMode(blend) end
+                end
+            end
+            setBtnTex("Normal", "common-dropdown-a-button")
+            setBtnTex("Pushed", "common-dropdown-a-button-pressed")
+            setBtnTex("Highlight", "common-dropdown-a-button-hover", "ADD")
+            setBtnTex("Disabled", "common-dropdown-a-button-disabled")
+        end
+        btn:HookScript("OnEnter", function() bg:SetBackdropBorderColor(0.85, 0.68, 0.25, 1) end)
+        btn:HookScript("OnLeave", function() bg:SetBackdropBorderColor(0.4, 0.4, 0.4, 0.9) end)
+    end
+
+    local text = name and _G[name .. "Text"]
+    if text then
+        text:ClearAllPoints()
+        text:SetPoint("LEFT", bg, "LEFT", 8, 0)
+        text:SetPoint("RIGHT", bg, "RIGHT", -24, 0)
+        text:SetJustifyH("LEFT")
+    end
+end
+
+-- ============================================================================
 -- Custom Minimal Scrollbar for FauxScrollFrameTemplate
 -- ============================================================================
 NE.scrollbar = {}
