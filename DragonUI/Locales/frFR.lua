@@ -1170,3 +1170,9 @@ L["Enable Cooldown Manager first in DragonUI Options > Enhancements."] = "Active
 L["Cooldown Manager test mode enabled (run /duicdm test again to stop)."] = "Mode test du Gestionnaire de temps de recharge activé (relancez /duicdm test pour arrêter)."
 L["Cooldown Manager test mode disabled."] = "Mode test du Gestionnaire de temps de recharge désactivé."
 L["Toggle Cooldown Manager preview mode."] = "Activer/désactiver le mode aperçu du Gestionnaire de temps de recharge."
+
+L["Edit Spells"] = "Éditer les sorts"
+L["Target"] = "Cible"
+L["Enter a Spell ID or Name, or drag a spell from your Spellbook:"] = "Entrez un ID ou nom de sort, ou glissez un sort depuis le grimoire :"
+L["Add"] = "Ajouter"
+L["Reset Spec Defaults"] = "Réinitialiser la spé"

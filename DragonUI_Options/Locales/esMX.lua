@@ -2063,3 +2063,6 @@ L["Show Countdown Numbers"] = "Mostrar números de cuenta regresiva"
 L["Desaturate on Cooldown"] = "Desaturar durante la reutilización"
 L["Test Cooldown Manager"] = "Probar Gestor de tiempos de reutilización"
 L["Toggles preview icons with sample cooldowns and buffs to help you position the bars."] = "Alterna iconos de vista previa con reutilizaciones y beneficios de ejemplo para ayudarte a colocar las barras."
+
+L["Edit Spells..."] = "Editar hechizos..."
+L["Open the in-game spell editor to add, remove, or reorder tracked spells and buffs for your current specialization (or run /duicdm edit)."] = "Abre el editor de hechizos en juego para agregar, quitar o reordenar hechizos y beneficios de tu especialización actual (o usa /duicdm edit)."

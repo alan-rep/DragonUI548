@@ -2067,3 +2067,6 @@ L["Show Countdown Numbers"] = "남은 시간 숫자 표시"
 L["Desaturate on Cooldown"] = "재사용 대기 중 흑백 처리"
 L["Test Cooldown Manager"] = "재사용 대기시간 관리자 테스트"
 L["Toggles preview icons with sample cooldowns and buffs to help you position the bars."] = "바를 배치할 수 있도록 예시 재사용 대기시간과 강화 효과 아이콘을 미리보기로 전환합니다."
+
+L["Edit Spells..."] = "주문 편집..."
+L["Open the in-game spell editor to add, remove, or reorder tracked spells and buffs for your current specialization (or run /duicdm edit)."] = "현재 전문화의 추적 주문과 강화 효과를 추가, 제거 또는 재정렬하는 게임 내 편집기를 엽니다 (또는 /duicdm edit)."

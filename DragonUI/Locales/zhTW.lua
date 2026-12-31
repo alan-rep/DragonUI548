@@ -1170,3 +1170,9 @@ L["Enable Cooldown Manager first in DragonUI Options > Enhancements."] = "請先
 L["Cooldown Manager test mode enabled (run /duicdm test again to stop)."] = "冷卻管理器測試模式已啟用（再次輸入 /duicdm test 關閉）。"
 L["Cooldown Manager test mode disabled."] = "冷卻管理器測試模式已關閉。"
 L["Toggle Cooldown Manager preview mode."] = "切換冷卻管理器預覽模式。"
+
+L["Edit Spells"] = "編輯法術"
+L["Target"] = "目標"
+L["Enter a Spell ID or Name, or drag a spell from your Spellbook:"] = "輸入法術 ID 或名稱，或從法術書拖入："
+L["Add"] = "新增"
+L["Reset Spec Defaults"] = "恢復專精預設"

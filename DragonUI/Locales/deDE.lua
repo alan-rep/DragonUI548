@@ -1239,3 +1239,9 @@ L["Enable Cooldown Manager first in DragonUI Options > Enhancements."] = "Aktivi
 L["Cooldown Manager test mode enabled (run /duicdm test again to stop)."] = "Testmodus des Abklingzeiten-Managers aktiviert (erneut /duicdm test zum Beenden)."
 L["Cooldown Manager test mode disabled."] = "Testmodus des Abklingzeiten-Managers deaktiviert."
 L["Toggle Cooldown Manager preview mode."] = "Vorschaumodus des Abklingzeiten-Managers umschalten."
+
+L["Edit Spells"] = "Zauber bearbeiten"
+L["Target"] = "Ziel"
+L["Enter a Spell ID or Name, or drag a spell from your Spellbook:"] = "Zauber-ID oder Namen eingeben oder aus dem Zauberbuch ziehen:"
+L["Add"] = "Hinzufügen"
+L["Reset Spec Defaults"] = "Spez.-Standard zurücksetzen"

@@ -151,7 +151,8 @@ local function skinAuctionator()
     if not panel or panel._duiAtrSkinned then return end
     panel._duiAtrSkinned = true
 
-    -- Replace Auctionator's stretched CharacterCreate-LabelFrame bar with a sleek DragonUI header strip.
+    -- Replace Auctionator's stretched CharacterCreate-LabelFrame bar with a sleek DragonUI header strip
+    -- that only shows when column headings are visible (no floating dark bar on empty tabs).
     local headingsBar = _G.Atr_HeadingsBar
     local headingsMid = _G.Atr_HeadingsBarMiddle
     if headingsBar then
@@ -159,22 +160,38 @@ local function skinAuctionator()
             headingsMid:SetTexture(nil)
             headingsMid:SetAlpha(0)
         end
-        local strip = headingsBar:CreateTexture(nil, "BACKGROUND")
-        strip:SetTexture(0.06, 0.06, 0.07, 0.72)
-        strip:SetPoint("LEFT", headingsBar, "LEFT", 0, 0)
-        strip:SetSize(588, 22)
+        local stripFrame = CreateFrame("Frame", nil, headingsBar)
+        stripFrame:SetPoint("LEFT", headingsBar, "LEFT", 0, 0)
+        stripFrame:SetSize(588, 22)
+        stripFrame:Hide()
 
-        local topLine = headingsBar:CreateTexture(nil, "BORDER")
+        local strip = stripFrame:CreateTexture(nil, "BACKGROUND")
+        strip:SetTexture(0.06, 0.06, 0.07, 0.72)
+        strip:SetAllPoints(stripFrame)
+
+        local topLine = stripFrame:CreateTexture(nil, "BORDER")
         topLine:SetTexture(0.45, 0.40, 0.32, 0.45)
-        topLine:SetPoint("TOPLEFT", strip, "TOPLEFT", 0, 0)
-        topLine:SetPoint("TOPRIGHT", strip, "TOPRIGHT", 0, 0)
+        topLine:SetPoint("TOPLEFT", stripFrame, "TOPLEFT", 0, 0)
+        topLine:SetPoint("TOPRIGHT", stripFrame, "TOPRIGHT", 0, 0)
         topLine:SetHeight(1)
 
-        local botLine = headingsBar:CreateTexture(nil, "BORDER")
+        local botLine = stripFrame:CreateTexture(nil, "BORDER")
         botLine:SetTexture(0.0, 0.0, 0.0, 0.75)
-        botLine:SetPoint("BOTTOMLEFT", strip, "BOTTOMLEFT", 0, 0)
-        botLine:SetPoint("BOTTOMRIGHT", strip, "BOTTOMRIGHT", 0, 0)
+        botLine:SetPoint("BOTTOMLEFT", stripFrame, "BOTTOMLEFT", 0, 0)
+        botLine:SetPoint("BOTTOMRIGHT", stripFrame, "BOTTOMRIGHT", 0, 0)
         botLine:SetHeight(1)
+
+        local function syncStripVisibility()
+            local h1 = _G.Atr_Col1_Heading
+            local h1b = _G.Atr_Col1_Heading_Button
+            if (h1 and h1:IsShown()) or (h1b and h1b:IsShown()) then
+                stripFrame:Show()
+            else
+                stripFrame:Hide()
+            end
+        end
+        headingsBar:HookScript("OnUpdate", syncStripVisibility)
+        syncStripVisibility()
     end
 
     -- Soften Auctionator's pitch-black left list (Atr_Hlist) and hide its raw tooltip-border slice.
@@ -227,7 +244,7 @@ local function skinAuctionator()
     local dd = _G.Atr_DropDownSL
     if dd then
         dd:ClearAllPoints()
-        dd:SetPoint("TOPLEFT", panel, "TOPLEFT", -174, -49)
+        dd:SetPoint("TOPLEFT", panel, "TOPLEFT", -162, -49)
     end
 end
 

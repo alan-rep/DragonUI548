@@ -2063,3 +2063,6 @@ L["Show Countdown Numbers"] = "显示倒计时数字"
 L["Desaturate on Cooldown"] = "冷却时图标变灰"
 L["Test Cooldown Manager"] = "测试冷却管理器"
 L["Toggles preview icons with sample cooldowns and buffs to help you position the bars."] = "切换带示例冷却与增益的预览图标，方便调整栏位位置。"
+
+L["Edit Spells..."] = "编辑法术..."
+L["Open the in-game spell editor to add, remove, or reorder tracked spells and buffs for your current specialization (or run /duicdm edit)."] = "打开游戏内法术编辑器，为当前专精添加、移除或排序追踪的法术和增益（或输入 /duicdm edit）。"

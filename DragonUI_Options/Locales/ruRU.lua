@@ -2066,3 +2066,6 @@ L["Show Countdown Numbers"] = "Показывать цифры отсчёта"
 L["Desaturate on Cooldown"] = "Обесцвечивать на перезарядке"
 L["Test Cooldown Manager"] = "Тест Менеджера перезарядок"
 L["Toggles preview icons with sample cooldowns and buffs to help you position the bars."] = "Переключает тестовые иконки с примерами перезарядок и баффов для удобного размещения панелей."
+
+L["Edit Spells..."] = "Редактировать заклинания..."
+L["Open the in-game spell editor to add, remove, or reorder tracked spells and buffs for your current specialization (or run /duicdm edit)."] = "Открывает внутриигровой редактор для добавления, удаления и сортировки заклинаний и баффов вашей специализации (или /duicdm edit)."

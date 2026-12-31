@@ -1239,3 +1239,9 @@ L["Enable Cooldown Manager first in DragonUI Options > Enhancements."] = "Сна
 L["Cooldown Manager test mode enabled (run /duicdm test again to stop)."] = "Тестовый режим Менеджера перезарядок включён (введите /duicdm test снова для отключения)."
 L["Cooldown Manager test mode disabled."] = "Тестовый режим Менеджера перезарядок отключён."
 L["Toggle Cooldown Manager preview mode."] = "Переключить режим предпросмотра Менеджера перезарядок."
+
+L["Edit Spells"] = "Редактировать заклинания"
+L["Target"] = "Цель"
+L["Enter a Spell ID or Name, or drag a spell from your Spellbook:"] = "Введите ID или название заклинания либо перетащите его из книги:"
+L["Add"] = "Добавить"
+L["Reset Spec Defaults"] = "Сбросить стандарт спека"

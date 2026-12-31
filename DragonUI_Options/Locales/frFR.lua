@@ -1898,3 +1898,6 @@ L["Show Countdown Numbers"] = "Afficher le compte à rebours"
 L["Desaturate on Cooldown"] = "Griser pendant la recharge"
 L["Test Cooldown Manager"] = "Tester le Gestionnaire de temps de recharge"
 L["Toggles preview icons with sample cooldowns and buffs to help you position the bars."] = "Active/désactive des icônes d'aperçu avec des temps de recharge et buffs factices pour placer vos barres."
+
+L["Edit Spells..."] = "Éditer les sorts..."
+L["Open the in-game spell editor to add, remove, or reorder tracked spells and buffs for your current specialization (or run /duicdm edit)."] = "Ouvre l'éditeur de sorts en jeu pour ajouter, retirer ou réordonner les sorts et buffs suivis de votre spécialisation actuelle (ou tapez /duicdm edit)."

@@ -1238,3 +1238,9 @@ L["Enable Cooldown Manager first in DragonUI Options > Enhancements."] = true
 L["Cooldown Manager test mode enabled (run /duicdm test again to stop)."] = true
 L["Cooldown Manager test mode disabled."] = true
 L["Toggle Cooldown Manager preview mode."] = true
+
+L["Edit Spells"] = true
+L["Target"] = true
+L["Enter a Spell ID or Name, or drag a spell from your Spellbook:"] = true
+L["Add"] = true
+L["Reset Spec Defaults"] = true

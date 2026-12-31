@@ -1183,6 +1183,18 @@ local function BuildEnhancementsTab(scroll)
         end,
         disabled = function() return not IsCDMEnabled() end,
     })
+
+    C:AddButton(cdmSection, {
+        label = LO["Edit Spells..."] or "Edit Spells...",
+        desc = LO["Open the in-game spell editor to add, remove, or reorder tracked spells and buffs for your current specialization (or run /duicdm edit)."]
+            or "Open the in-game spell editor to add, remove, or reorder tracked spells and buffs for your current specialization (or run /duicdm edit).",
+        callback = function()
+            if addon.CooldownViewer and addon.CooldownViewer.OpenSpellEditor then
+                addon.CooldownViewer.OpenSpellEditor()
+            end
+        end,
+        disabled = function() return not IsCDMEnabled() end,
+    })
 end
 
 -- Register the tab (order 11 = after Quest Tracker, before Profiles)

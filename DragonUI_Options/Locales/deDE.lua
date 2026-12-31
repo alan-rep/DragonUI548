@@ -2065,3 +2065,6 @@ L["Show Countdown Numbers"] = "Countdown-Zahlen anzeigen"
 L["Desaturate on Cooldown"] = "Bei Abklingzeit entsättigen"
 L["Test Cooldown Manager"] = "Abklingzeiten-Manager testen"
 L["Toggles preview icons with sample cooldowns and buffs to help you position the bars."] = "Schaltet Vorschaubilder mit Beispiel-Abklingzeiten und Buffs zum Positionieren der Leisten um."
+
+L["Edit Spells..."] = "Zauber bearbeiten..."
+L["Open the in-game spell editor to add, remove, or reorder tracked spells and buffs for your current specialization (or run /duicdm edit)."] = "Öffnet den Zauber-Editor im Spiel zum Hinzufügen, Entfernen oder Sortieren von Zaubern und Buffs deiner aktuellen Spezialisierung (oder /duicdm edit)."

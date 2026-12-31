@@ -1170,3 +1170,9 @@ L["Enable Cooldown Manager first in DragonUI Options > Enhancements."] = "Ative 
 L["Cooldown Manager test mode enabled (run /duicdm test again to stop)."] = "Modo de teste do Gerenciador de Recargas ativado (execute /duicdm test novamente para parar)."
 L["Cooldown Manager test mode disabled."] = "Modo de teste do Gerenciador de Recargas desativado."
 L["Toggle Cooldown Manager preview mode."] = "Alternar o modo de visualização do Gerenciador de Recargas."
+
+L["Edit Spells"] = "Editar Feitiços"
+L["Target"] = "Alvo"
+L["Enter a Spell ID or Name, or drag a spell from your Spellbook:"] = "Digite um ID ou nome de feitiço, ou arraste do grimório:"
+L["Add"] = "Adicionar"
+L["Reset Spec Defaults"] = "Redefinir padrão da espec."

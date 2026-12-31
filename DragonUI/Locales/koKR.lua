@@ -1237,3 +1237,9 @@ L["Enable Cooldown Manager first in DragonUI Options > Enhancements."] = "먼저
 L["Cooldown Manager test mode enabled (run /duicdm test again to stop)."] = "재사용 대기시간 관리자 테스트 모드가 활성화되었습니다 (종료하려면 /duicdm test 재입력)."
 L["Cooldown Manager test mode disabled."] = "재사용 대기시간 관리자 테스트 모드가 비활성화되었습니다."
 L["Toggle Cooldown Manager preview mode."] = "재사용 대기시간 관리자 미리보기 모드를 전환합니다."
+
+L["Edit Spells"] = "주문 편집"
+L["Target"] = "대상"
+L["Enter a Spell ID or Name, or drag a spell from your Spellbook:"] = "주문 ID나 이름을 입력하거나 마법책에서 드래그하세요:"
+L["Add"] = "추가"
+L["Reset Spec Defaults"] = "전문화 기본값 복원"

@@ -1894,3 +1894,6 @@ L["Show Countdown Numbers"] = "Mostrar números de contagem regressiva"
 L["Desaturate on Cooldown"] = "Dessaturar em recarga"
 L["Test Cooldown Manager"] = "Testar Gerenciador de Recargas"
 L["Toggles preview icons with sample cooldowns and buffs to help you position the bars."] = "Alterna ícones de pré-visualização com recargas e bônus de exemplo para ajudar a posicionar as barras."
+
+L["Edit Spells..."] = "Editar Feitiços..."
+L["Open the in-game spell editor to add, remove, or reorder tracked spells and buffs for your current specialization (or run /duicdm edit)."] = "Abre o editor de feitiços no jogo para adicionar, remover ou reordenar feitiços e bônus da sua especialização atual (ou use /duicdm edit)."

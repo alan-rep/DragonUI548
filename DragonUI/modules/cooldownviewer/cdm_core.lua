@@ -9,6 +9,11 @@ local CDM = addon.CooldownViewer
 
 local _G = _G
 local ipairs = ipairs
+local pairs = pairs
+local table_insert = table.insert
+local table_remove = table.remove
+local tonumber = tonumber
+local tostring = tostring
 local math_floor = math.floor
 local math_max = math.max
 local string_format = string.format
@@ -26,9 +31,14 @@ local UnitBuff = UnitBuff
 local UnitDebuff = UnitDebuff
 local UnitAffectingCombat = UnitAffectingCombat
 local UnitExists = UnitExists
+local GetCursorInfo = GetCursorInfo
+local GetSpellBookItemInfo = GetSpellBookItemInfo
+local ClearCursor = ClearCursor
 local CooldownFrame_SetTimer = CooldownFrame_SetTimer
 
+-- 6704514 is a shared 256x128 atlas sheet; the 86x86 rounded icon bezel lives in its left cell.
 local OVERLAY_TEX = addon._dir .. "BossMods\\6704514-ui-hud-cooldownmanager-iconoverlay"
+local OVERLAY_L, OVERLAY_R, OVERLAY_T, OVERLAY_B = 0.003906, 0.339844, 0.007812, 0.679688
 local FONT = (addon.Fonts and addon.Fonts.ARIALN) or STANDARD_TEXT_FONT or "Fonts\\ARIALN.TTF"
 
 local function localized(key)
@@ -53,6 +63,13 @@ end
 local function getCfg()
     local m = addon.db and addon.db.profile and addon.db.profile.modules and addon.db.profile.modules.cooldownviewer
     return m or {}
+end
+
+local function ensureCfg()
+    if not addon.db or not addon.db.profile then return {} end
+    addon.db.profile.modules = addon.db.profile.modules or {}
+    addon.db.profile.modules.cooldownviewer = addon.db.profile.modules.cooldownviewer or {}
+    return addon.db.profile.modules.cooldownviewer
 end
 
 local function isEnabled()
@@ -95,6 +112,45 @@ local function shouldShowBars()
 end
 
 -- ============================================================================
+-- PER-SPEC CUSTOM SPELL STORAGE
+-- ============================================================================
+
+local function cloneSpecDefaults(specData)
+    local copy = { essential = {}, utility = {}, buffs = {} }
+    if not specData then return copy end
+    for _, id in ipairs(specData.essential or {}) do
+        copy.essential[#copy.essential + 1] = id
+    end
+    for _, id in ipairs(specData.utility or {}) do
+        copy.utility[#copy.utility + 1] = id
+    end
+    for _, entry in ipairs(specData.buffs or {}) do
+        if type(entry) == "table" then
+            copy.buffs[#copy.buffs + 1] = { id = entry.id, target = entry.target == true }
+        else
+            copy.buffs[#copy.buffs + 1] = { id = entry, target = false }
+        end
+    end
+    return copy
+end
+
+local function getActiveSpecLists(createIfMissing)
+    local defaults, specID = CDM.GetCurrentSpecData and CDM.GetCurrentSpecData()
+    local specKey = tostring(specID or "default")
+    local cfg = ensureCfg()
+    local custom = cfg.customSpecs and cfg.customSpecs[specKey]
+    if custom then
+        return custom, specKey, true
+    end
+    if createIfMissing then
+        cfg.customSpecs = cfg.customSpecs or {}
+        cfg.customSpecs[specKey] = cloneSpecDefaults(defaults)
+        return cfg.customSpecs[specKey], specKey, true
+    end
+    return defaults or { essential = {}, utility = {}, buffs = {} }, specKey, false
+end
+
+-- ============================================================================
 -- ICON POOL & STYLING
 -- ============================================================================
 
@@ -122,9 +178,9 @@ local function createIconButton(parent)
 
     local overlay = btn:CreateTexture(nil, "OVERLAY", nil, 2)
     overlay:SetTexture(OVERLAY_TEX)
-    overlay:SetTexCoord(0.015625, 0.875, 0.0078125, 0.4375)
-    overlay:SetPoint("TOPLEFT", btn, "TOPLEFT", -6, 6)
-    overlay:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", 6, -7)
+    overlay:SetTexCoord(OVERLAY_L, OVERLAY_R, OVERLAY_T, OVERLAY_B)
+    overlay:SetPoint("TOPLEFT", btn, "TOPLEFT", -3, 3)
+    overlay:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", 3, -3)
     btn.overlay = overlay
 
     -- Golden proc border (lights up when IsSpellOverlayed(spellID) is true)
@@ -247,14 +303,15 @@ end
 -- ============================================================================
 
 local function rebuildSpecEntries()
-    if not CDM.GetCurrentSpecData then return end
-    local specData = CDM.GetCurrentSpecData()
+    local specData, _, isCustom = getActiveSpecLists(false)
     if not specData then return end
 
     for _, kind in ipairs({ "essential", "utility" }) do
         local list = {}
         for _, spellID in ipairs(specData[kind] or {}) do
-            if isSpellAvailable(spellID) then
+            -- In custom mode, show every spell the user explicitly added (if GetSpellInfo resolves);
+            -- in preset mode, filter to spells currently known by the player.
+            if isCustom or isSpellAvailable(spellID) then
                 local name, _, tex = GetSpellInfo(spellID)
                 if name and tex then
                     list[#list + 1] = { id = spellID, name = name, icon = tex }
@@ -508,6 +565,363 @@ local function updateBuffBar(bar)
     end
 end
 
+-- ============================================================================
+-- IN-GAME SPELL EDITOR (/duicdm edit or Options > Enhancements > Edit Spells)
+-- ============================================================================
+
+local editorFrame
+local editorCategory = "essential"
+local editorRows = {}
+
+local function resolveSpellInput(raw)
+    if type(raw) ~= "string" then return nil end
+    local trimmed = raw:match("^%s*(.-)%s*$")
+    if trimmed == "" then return nil end
+    local num = tonumber(trimmed)
+    if num then
+        local name = GetSpellInfo(num)
+        if name then return num, name end
+        return nil
+    end
+    -- Try resolving spell name from player's spellbook via GetSpellInfo(name)
+    local name, _, _, _, _, _, spellID = GetSpellInfo(trimmed)
+    if name and spellID then
+        return spellID, name
+    end
+    -- Fallback: scan player spellbook for exact (case-insensitive) match
+    if GetNumSpellTabs and GetSpellTabInfo and GetSpellBookItemName and GetSpellBookItemInfo then
+        local needle = trimmed:lower()
+        for tab = 1, GetNumSpellTabs() do
+            local _, _, offset, numSlots = GetSpellTabInfo(tab)
+            for slot = (offset or 0) + 1, (offset or 0) + (numSlots or 0) do
+                local sName = GetSpellBookItemName(slot, BOOKTYPE_SPELL)
+                if sName and sName:lower() == needle then
+                    local stype, sid = GetSpellBookItemInfo(slot, BOOKTYPE_SPELL)
+                    if stype == "SPELL" and sid then
+                        return sid, sName
+                    end
+                end
+            end
+        end
+    end
+    return nil
+end
+
+local function refreshEditorList()
+    if not editorFrame or not editorFrame:IsShown() then return end
+    local specData = getActiveSpecLists(false)
+    local list = specData[editorCategory] or {}
+
+    if editorFrame.targetCheck then
+        if editorCategory == "buffs" then
+            editorFrame.targetCheck:Show()
+        else
+            editorFrame.targetCheck:Hide()
+        end
+    end
+
+    for _, tabBtn in ipairs(editorFrame.catTabs or {}) do
+        if tabBtn._cat == editorCategory then
+            tabBtn:SetBackdropBorderColor(0.95, 0.78, 0.25, 1)
+            tabBtn.text:SetTextColor(1, 0.85, 0.2)
+        else
+            tabBtn:SetBackdropBorderColor(0.32, 0.28, 0.22, 0.8)
+            tabBtn.text:SetTextColor(0.82, 0.82, 0.82)
+        end
+    end
+
+    local content = editorFrame.scrollChild
+    local rowH = 28
+    for i, entry in ipairs(list) do
+        local row = editorRows[i]
+        if not row then
+            row = CreateFrame("Frame", nil, content)
+            row:SetSize(372, rowH - 2)
+            row:SetBackdrop({
+                bgFile = "Interface\\Buttons\\WHITE8x8",
+                edgeFile = "Interface\\Buttons\\WHITE8x8",
+                edgeSize = 1,
+            })
+            row:SetBackdropColor(0.10, 0.10, 0.12, 0.85)
+            row:SetBackdropBorderColor(0.26, 0.24, 0.20, 0.8)
+
+            local ic = row:CreateTexture(nil, "ARTWORK")
+            ic:SetSize(20, 20)
+            ic:SetPoint("LEFT", row, "LEFT", 4, 0)
+            ic:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+            row.icon = ic
+
+            local label = row:CreateFontString(nil, "OVERLAY")
+            label:SetFont(FONT, 12, "OUTLINE")
+            label:SetPoint("LEFT", ic, "RIGHT", 6, 0)
+            label:SetPoint("RIGHT", row, "RIGHT", -92, 0)
+            label:SetJustifyH("LEFT")
+            row.label = label
+
+            local function makeMiniBtn(text, xOff, onClick)
+                local b = CreateFrame("Button", nil, row)
+                b:SetSize(22, 20)
+                b:SetPoint("RIGHT", row, "RIGHT", xOff, 0)
+                b:SetBackdrop({
+                    bgFile = "Interface\\Buttons\\WHITE8x8",
+                    edgeFile = "Interface\\Buttons\\WHITE8x8",
+                    edgeSize = 1,
+                })
+                b:SetBackdropColor(0.18, 0.17, 0.16, 0.95)
+                b:SetBackdropBorderColor(0.45, 0.40, 0.32, 0.9)
+                local fs = b:CreateFontString(nil, "OVERLAY")
+                fs:SetFont(FONT, 11, "OUTLINE")
+                fs:SetPoint("CENTER", 0, 0)
+                fs:SetText(text)
+                b:SetScript("OnClick", onClick)
+                return b
+            end
+
+            row.delBtn = makeMiniBtn("|cffff5555X|r", -4, function()
+                local data = getActiveSpecLists(true)
+                local tbl = data[editorCategory]
+                if tbl and row._idx then
+                    table_remove(tbl, row._idx)
+                    rebuildSpecEntries()
+                    CDM.RefreshAll()
+                    refreshEditorList()
+                end
+            end)
+            row.downBtn = makeMiniBtn("v", -30, function()
+                local data = getActiveSpecLists(true)
+                local tbl = data[editorCategory]
+                local idx = row._idx
+                if tbl and idx and idx < #tbl then
+                    tbl[idx], tbl[idx + 1] = tbl[idx + 1], tbl[idx]
+                    rebuildSpecEntries()
+                    CDM.RefreshAll()
+                    refreshEditorList()
+                end
+            end)
+            row.upBtn = makeMiniBtn("^", -56, function()
+                local data = getActiveSpecLists(true)
+                local tbl = data[editorCategory]
+                local idx = row._idx
+                if tbl and idx and idx > 1 then
+                    tbl[idx], tbl[idx - 1] = tbl[idx - 1], tbl[idx]
+                    rebuildSpecEntries()
+                    CDM.RefreshAll()
+                    refreshEditorList()
+                end
+            end)
+
+            editorRows[i] = row
+        end
+
+        row._idx = i
+        local spellID = type(entry) == "table" and entry.id or entry
+        local isTarget = type(entry) == "table" and entry.target == true
+        local sName, _, sTex = GetSpellInfo(spellID)
+        row.icon:SetTexture(sTex or "Interface\\Icons\\INV_Misc_QuestionMark")
+        local tag = isTarget and (" |cff88ccff[" .. localized("Target") .. "]|r") or ""
+        row.label:SetText(string_format("%s |cff999999(%d)|r%s", sName or tostring(spellID), spellID, tag))
+        row:ClearAllPoints()
+        row:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -((i - 1) * rowH))
+        row:Show()
+    end
+
+    for i = #list + 1, #editorRows do
+        editorRows[i]:Hide()
+    end
+    content:SetHeight(math_max(220, #list * rowH + 8))
+end
+
+local function addSpellFromEditor(spellID)
+    if not spellID then return end
+    local data = getActiveSpecLists(true)
+    local tbl = data[editorCategory]
+    if not tbl then return end
+
+    if editorCategory == "buffs" then
+        local onTarget = editorFrame and editorFrame.targetCheck and editorFrame.targetCheck:GetChecked() and true or false
+        for _, e in ipairs(tbl) do
+            local eid = type(e) == "table" and e.id or e
+            if eid == spellID then return end
+        end
+        table_insert(tbl, { id = spellID, target = onTarget })
+    else
+        for _, eid in ipairs(tbl) do
+            if eid == spellID then return end
+        end
+        table_insert(tbl, spellID)
+    end
+    rebuildSpecEntries()
+    CDM.RefreshAll()
+    refreshEditorList()
+end
+
+local function ensureEditorFrame()
+    if editorFrame then return editorFrame end
+
+    local f = CreateFrame("Frame", "DragonUI_CDMSpellEditor", UIParent)
+    f:SetSize(420, 420)
+    f:SetPoint("CENTER", UIParent, "CENTER", 0, 20)
+    f:SetFrameStrata("DIALOG")
+    f:SetMovable(true)
+    f:EnableMouse(true)
+    f:RegisterForDrag("LeftButton")
+    f:SetScript("OnDragStart", f.StartMoving)
+    f:SetScript("OnDragStop", f.StopMovingOrSizing)
+    f:SetBackdrop({
+        bgFile = "Interface\\Buttons\\WHITE8x8",
+        edgeFile = "Interface\\Buttons\\WHITE8x8",
+        edgeSize = 1,
+    })
+    f:SetBackdropColor(0.07, 0.07, 0.08, 0.96)
+    f:SetBackdropBorderColor(0.45, 0.39, 0.28, 1)
+    f:Hide()
+
+    local title = f:CreateFontString(nil, "OVERLAY")
+    title:SetFont(FONT, 14, "OUTLINE")
+    title:SetPoint("TOP", f, "TOP", 0, -10)
+    title:SetTextColor(1, 0.84, 0.2)
+    title:SetText(localized("Cooldown Manager") .. " - " .. localized("Edit Spells"))
+
+    local closeBtn = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+    closeBtn:SetPoint("TOPRIGHT", f, "TOPRIGHT", -2, -2)
+
+    local cats = {
+        { key = "essential", label = localized("CDMEssential") },
+        { key = "utility",   label = localized("CDMUtility") },
+        { key = "buffs",     label = localized("CDMBuffs") },
+    }
+    f.catTabs = {}
+    for idx, c in ipairs(cats) do
+        local tb = CreateFrame("Button", nil, f)
+        tb:SetSize(126, 24)
+        tb:SetPoint("TOPLEFT", f, "TOPLEFT", 14 + (idx - 1) * 133, -34)
+        tb:SetBackdrop({
+            bgFile = "Interface\\Buttons\\WHITE8x8",
+            edgeFile = "Interface\\Buttons\\WHITE8x8",
+            edgeSize = 1,
+        })
+        tb:SetBackdropColor(0.13, 0.13, 0.15, 0.95)
+        tb:SetBackdropBorderColor(0.32, 0.28, 0.22, 0.8)
+        local tfs = tb:CreateFontString(nil, "OVERLAY")
+        tfs:SetFont(FONT, 11, "OUTLINE")
+        tfs:SetPoint("CENTER", 0, 0)
+        tfs:SetText(c.label)
+        tb.text = tfs
+        tb._cat = c.key
+        tb:SetScript("OnClick", function()
+            editorCategory = c.key
+            refreshEditorList()
+        end)
+        f.catTabs[idx] = tb
+    end
+
+    local scroll = CreateFrame("ScrollFrame", "DragonUI_CDMEditorScroll", f, "UIPanelScrollFrameTemplate")
+    scroll:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -66)
+    scroll:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -34, 96)
+
+    local scrollChild = CreateFrame("Frame", nil, scroll)
+    scrollChild:SetSize(372, 220)
+    scroll:SetScrollChild(scrollChild)
+    f.scrollChild = scrollChild
+
+    local hint = f:CreateFontString(nil, "OVERLAY")
+    hint:SetFont(FONT, 11, "OUTLINE")
+    hint:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 14, 72)
+    hint:SetTextColor(0.75, 0.75, 0.75)
+    hint:SetText(localized("Enter a Spell ID or Name, or drag a spell from your Spellbook:"))
+
+    local editBox = CreateFrame("EditBox", nil, f, "InputBoxTemplate")
+    editBox:SetSize(215, 22)
+    editBox:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 18, 44)
+    editBox:SetAutoFocus(false)
+
+    local function handleDropOrAdd()
+        local cursorType, slot, bookType, spellID = GetCursorInfo()
+        if cursorType == "spell" then
+            if not spellID and slot and GetSpellBookItemInfo then
+                local _, sid = GetSpellBookItemInfo(slot, bookType or BOOKTYPE_SPELL)
+                spellID = sid
+            end
+            ClearCursor()
+            if spellID then
+                addSpellFromEditor(spellID)
+            end
+            return true
+        end
+        return false
+    end
+
+    editBox:SetScript("OnReceiveDrag", handleDropOrAdd)
+    editBox:SetScript("OnMouseUp", function()
+        if GetCursorInfo() == "spell" then handleDropOrAdd() end
+    end)
+    editBox:SetScript("OnEnterPressed", function(self)
+        local sid = resolveSpellInput(self:GetText())
+        if sid then
+            addSpellFromEditor(sid)
+            self:SetText("")
+        end
+        self:ClearFocus()
+    end)
+    f:SetScript("OnReceiveDrag", handleDropOrAdd)
+
+    local addBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    addBtn:SetSize(72, 22)
+    addBtn:SetPoint("LEFT", editBox, "RIGHT", 6, 0)
+    addBtn:SetText(localized("Add"))
+    addBtn:SetScript("OnClick", function()
+        if handleDropOrAdd() then return end
+        local sid = resolveSpellInput(editBox:GetText())
+        if sid then
+            addSpellFromEditor(sid)
+            editBox:SetText("")
+        end
+    end)
+
+    local targetCheck = CreateFrame("CheckButton", "DragonUI_CDMTargetDebuffCheck", f, "UICheckButtonTemplate")
+    targetCheck:SetSize(22, 22)
+    targetCheck:SetPoint("LEFT", addBtn, "RIGHT", 6, 0)
+    local tcLabel = _G[targetCheck:GetName() .. "Text"]
+    if tcLabel then
+        tcLabel:SetText(localized("Target"))
+        tcLabel:SetFont(FONT, 11, "OUTLINE")
+    end
+    targetCheck:Hide()
+    f.targetCheck = targetCheck
+
+    local resetBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    resetBtn:SetSize(160, 22)
+    resetBtn:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 14, 12)
+    resetBtn:SetText(localized("Reset Spec Defaults"))
+    resetBtn:SetScript("OnClick", function()
+        local _, specKey = getActiveSpecLists(false)
+        local cfg = ensureCfg()
+        if cfg.customSpecs then
+            cfg.customSpecs[specKey] = nil
+        end
+        rebuildSpecEntries()
+        CDM.RefreshAll()
+        refreshEditorList()
+    end)
+
+    editorFrame = f
+    return f
+end
+
+function CDM.OpenSpellEditor()
+    local f = ensureEditorFrame()
+    if f:IsShown() then
+        f:Hide()
+    else
+        f:Show()
+        refreshEditorList()
+    end
+end
+
+-- ============================================================================
+-- PUBLIC LIFECYCLE
+-- ============================================================================
+
 function CDM.RefreshAll()
     if not CDM.applied then return end
     ensureBars()
@@ -565,6 +979,7 @@ evFrame:SetScript("OnEvent", function(_, event, arg1)
     if event == "SPELLS_CHANGED" or event == "PLAYER_SPECIALIZATION_CHANGED" or event == "ACTIVE_TALENT_GROUP_CHANGED" or event == "PLAYER_TALENT_UPDATE" then
         rebuildSpecEntries()
         CDM.RefreshAll()
+        refreshEditorList()
     elseif event == "UNIT_AURA" then
         if arg1 == "player" or arg1 == "target" then
             if bars.buffs then updateBuffBar(bars.buffs) end
@@ -626,8 +1041,11 @@ SlashCmdList["DRAGONUICDM"] = function(msg)
     msg = (msg or ""):lower():match("^%s*(.-)%s*$")
     if msg == "test" then
         CDM.RunTest()
+    elseif msg == "edit" or msg == "config" or msg == "spells" then
+        CDM.OpenSpellEditor()
     else
         addon:Print("/duicdm test - " .. localized("Toggle Cooldown Manager preview mode."))
+        addon:Print("/duicdm edit - " .. localized("Edit Spells"))
     end
 end
 

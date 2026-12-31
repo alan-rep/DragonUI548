@@ -1245,3 +1245,9 @@ L["Enable Cooldown Manager first in DragonUI Options > Enhancements."] = "Activa
 L["Cooldown Manager test mode enabled (run /duicdm test again to stop)."] = "Modo de prueba del Gestor de tiempos de reutilización activado (usa /duicdm test de nuevo para detener)."
 L["Cooldown Manager test mode disabled."] = "Modo de prueba del Gestor de tiempos de reutilización desactivado."
 L["Toggle Cooldown Manager preview mode."] = "Alternar el modo de vista previa del Gestor de tiempos de reutilización."
+
+L["Edit Spells"] = "Editar hechizos"
+L["Target"] = "Objetivo"
+L["Enter a Spell ID or Name, or drag a spell from your Spellbook:"] = "Introduce un ID o nombre de hechizo, o arrástralo del libro de hechizos:"
+L["Add"] = "Añadir"
+L["Reset Spec Defaults"] = "Restablecer valores de esp."
