@@ -227,6 +227,26 @@ local defaults = {
                 anchor = "BOTTOM",
                 posX = 0,
                 posY = 235
+            },
+            bossmods = {
+                anchor = "RIGHT",
+                posX = -240,
+                posY = 40
+            },
+            bossmods_warn_critical = {
+                anchor = "TOP",
+                posX = 0,
+                posY = -90
+            },
+            bossmods_warn_medium = {
+                anchor = "TOP",
+                posX = 0,
+                posY = -142
+            },
+            bossmods_warn_minor = {
+                anchor = "TOP",
+                posX = 0,
+                posY = -184
             }
         },
         -- Personal Resource Display: settings (the enable flag is modules.personalresource.enabled)
@@ -1588,6 +1608,32 @@ local defaults = {
             dressupframe = {
                 enabled = true, -- Retail-style frame for the dressing room
                 backdrop = "wotlk", -- "wotlk" = race art with the dressing room's own lifts, "retail" = class art
+            },
+            detailsskin = {
+                chosen = false, -- Re-apply the DragonUI skin to Details! Damage Meter after reload
+            },
+            bossmods = {
+                enabled = false, -- Retail-style encounter timeline & boss warnings powered by DBM
+                viewType = "timeline", -- "timeline" (rail) | "bars" (CDM bars)
+                orientation = "vertical", -- "vertical" | "horizontal"
+                iconDirection = "right", -- "right" (down/right) | "left" (up/left)
+                flipHorizontal = false, -- Bars view: icon on the right
+                tooltipAnchor = "cursor", -- "cursor" | "default" | "hidden"
+                iconSize = 100,
+                opacity = 100,
+                background = 0,
+                padding = 2,
+                barWidth = 100,
+                visibility = "incombat", -- "incombat" | "always"
+                showTimer = true,
+                showSpellName = false,
+                showGlow = true,
+                scale = 100,
+                length = 426,
+                showWarnings = true,
+                warningScale = 100,
+                warningShowIcons = true,
+                suppressDBM = true, -- Hide DBM's own timer bars while Boss Timers is active
             },
         },
 

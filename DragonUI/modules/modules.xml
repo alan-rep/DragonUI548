@@ -155,4 +155,10 @@
     <!-- Addon Manager module -->
     <Script file="addonmanager_icons.lua"/>
     <Script file="addonmanager.lua"/>
+
+    <!-- Retail-style skin for Details! Damage Meter -->
+    <Script file="detailsskin.lua"/>
+
+    <!-- Retail-style Boss Timers & Encounter Warnings (DBM 5.4.10) -->
+    <Include file="bossmods\bossmods.xml"/>
 </Ui>
