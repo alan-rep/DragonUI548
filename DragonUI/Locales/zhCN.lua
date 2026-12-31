@@ -1215,3 +1215,9 @@ L["BossModsTimeline"] = "首领计时器"
 L["BossModsWarnCritical"] = "首领警报 - 危急"
 L["BossModsWarnMedium"] = "首领警报 - 中等"
 L["BossModsWarnMinor"] = "首领警报 - 轻微"
+
+-- Auction House & Group Finder (Lot 3a)
+L["Auction House"] = "拍卖行"
+L["Retail-style frame, tabs, and buttons for the Auction House window"] = "为拍卖行窗口应用正式服风格的边框、标签页和按钮"
+L["Group Finder"] = "地下城查找器"
+L["Retail-style frame, tabs, and buttons for the Group Finder (Dungeons, Raids, Scenarios, and PvP)"] = "为团队与地下城查找器（地下城、团队、场景战役和 PvP）应用正式服风格的边框、标签页和按钮"

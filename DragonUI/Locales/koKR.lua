@@ -1220,3 +1220,9 @@ L["BossModsTimeline"] = "우두머리 타이머"
 L["BossModsWarnCritical"] = "우두머리 경고 - 치명적"
 L["BossModsWarnMedium"] = "우두머리 경고 - 보통"
 L["BossModsWarnMinor"] = "우두머리 경고 - 낮음"
+
+-- Auction House & Group Finder (Lot 3a)
+L["Auction House"] = "경매장"
+L["Retail-style frame, tabs, and buttons for the Auction House window"] = "경매장 창에 리테일 스타일 프레임, 탭, 버튼을 적용합니다"
+L["Group Finder"] = "파티 찾기"
+L["Retail-style frame, tabs, and buttons for the Group Finder (Dungeons, Raids, Scenarios, and PvP)"] = "파티 찾기 창(던전, 공격대, 시나리오, PvP)에 리테일 스타일 프레임, 탭, 버튼을 적용합니다"

@@ -1,0 +1,284 @@
+-- Copyright (c) 2026 NeticSoul. Licensed under the MIT License; see LICENSE.
+
+local addon = select(2, ...)
+if not addon then return end
+
+local _G = _G
+local ipairs = ipairs
+local math_floor = math.floor
+local math_max = math.max
+local pcall = pcall
+local type = type
+local CreateFrame = CreateFrame
+local InCombatLockdown = InCombatLockdown
+local UpdateUIPanelPositions = UpdateUIPanelPositions
+
+local CP = addon.CharacterPanel
+
+local AuctionHouseModule = {
+    initialized = false,
+    applied = false,
+}
+
+local function localized(key)
+    local strings = addon.L
+    local text = strings and strings[key]
+    if type(text) ~= "string" or text == "" then
+        return key
+    end
+    return text
+end
+
+if addon.RegisterModule then
+    addon:RegisterModule("auctionhouse", AuctionHouseModule,
+        localized("Auction House"),
+        localized("Retail-style frame, tabs, and buttons for the Auction House window"),
+        { lifecyclePrefix = "AuctionHouse", loadOnce = true })
+end
+
+local PANEL_X_NUDGE = 6
+
+-- MoP 5.4.8 Blizzard_AuctionUI classic 6-tile frame art.
+local STOCK_REGIONS = {
+    "AuctionFrameTopLeft",
+    "AuctionFrameTop",
+    "AuctionFrameTopRight",
+    "AuctionFrameBotLeft",
+    "AuctionFrameBot",
+    "AuctionFrameBotRight",
+}
+
+local ACTION_BUTTONS = {
+    -- Browse tab
+    "BrowseSearchButton",
+    "BrowseResetButton",
+    "BrowseBidButton",
+    "BrowseBuyoutButton",
+    "BrowseCloseButton",
+    -- Bids tab
+    "BidBidButton",
+    "BidBuyoutButton",
+    "BidCloseButton",
+    -- Auctions tab
+    "AuctionsCreateAuctionButton",
+    "AuctionsCancelAuctionButton",
+    "AuctionsCloseButton",
+    "AuctionsStackSizeMaxButton",
+    "AuctionsNumStacksMaxButton",
+}
+
+local TITLE_LABELS = {
+    "BrowseTitle",
+    "BidTitle",
+    "AuctionsTitle",
+}
+
+local chrome
+
+local function IsModuleEnabled()
+    if addon.IsModuleEnabled then
+        return addon:IsModuleEnabled("auctionhouse")
+    end
+    return true
+end
+
+local function neuterTexture(tex)
+    if not tex or tex._duiAHHidden then return end
+    tex._duiAHHidden = true
+    tex:SetAlpha(0)
+    tex:Hide()
+    tex.Show = tex.Hide
+end
+
+local function hideStockArt()
+    for _, name in ipairs(STOCK_REGIONS) do
+        neuterTexture(_G[name])
+    end
+end
+
+local function tintBody()
+    if chrome and CP and CP.TintWindowChrome then
+        CP.TintWindowChrome(chrome)
+    end
+end
+
+local function nudgePanel(frame)
+    if not frame or not frame.SetAttribute or (InCombatLockdown and InCombatLockdown()) then return end
+    if frame:GetAttribute("UIPanelLayout-xoffset") == PANEL_X_NUDGE then return end
+    frame:SetAttribute("UIPanelLayout-xoffset", PANEL_X_NUDGE)
+    if frame:IsShown() and UpdateUIPanelPositions then
+        UpdateUIPanelPositions(frame)
+    end
+end
+
+local function dressPortrait()
+    local portrait = _G.AuctionPortraitTexture
+    if not (portrait and chrome) then return end
+    if CP and CP.FitWindowPortrait then
+        CP.FitWindowPortrait(portrait, chrome)
+    end
+    if portrait.SetDrawLayer then
+        portrait:SetDrawLayer("ARTWORK", 1)
+    end
+end
+
+local function dressTitles()
+    if not chrome then return end
+    for _, name in ipairs(TITLE_LABELS) do
+        local label = _G[name]
+        if label then
+            label:ClearAllPoints()
+            label:SetPoint("TOP", chrome, "TOP", 0, -6)
+        end
+    end
+end
+
+local function skinActionButtons()
+    if not addon.SkinRedButton then return end
+    for _, name in ipairs(ACTION_BUTTONS) do
+        local btn = _G[name]
+        if btn and not btn._duiAHBtnSkinned then
+            btn._duiAHBtnSkinned = true
+            addon.SkinRedButton(btn)
+        end
+    end
+end
+
+local function chainTabs()
+    local frame = _G.AuctionFrame
+    if not (frame and chrome and CP and CP.ReskinTab) then return end
+
+    local numTabs = math_max(frame.numTabs or 3, 3)
+    local visible = {}
+    for i = 1, numTabs do
+        local tab = _G["AuctionFrameTab" .. i]
+        if tab and tab:IsShown() then
+            if not tab._duiAHTabHooked then
+                tab._duiAHTabHooked = true
+                tab:HookScript("OnShow", chainTabs)
+                tab:HookScript("OnHide", chainTabs)
+            end
+            tab._duiRelayout = chainTabs
+            CP.ReskinTab(tab)
+            visible[#visible + 1] = tab
+        end
+    end
+    if #visible == 0 then return end
+
+    local startX = CP.TAB_START_X or 11
+    local gap = CP.TAB_GAP or 1
+    local maxStrip = (chrome:GetWidth() or 816) - startX - 8
+    local total = 0
+    for i, tab in ipairs(visible) do
+        total = total + (tab:GetWidth() or 62) + (i > 1 and gap or 0)
+    end
+    if total > maxStrip and #visible > 0 then
+        local scale = maxStrip / total
+        for _, tab in ipairs(visible) do
+            local newW = math_max(54, math_floor((tab:GetWidth() or 62) * scale))
+            tab:SetWidth(newW)
+            local text = _G[tab:GetName() .. "Text"]
+            if text then
+                text:SetWidth(math_max(28, newW - 16))
+            end
+        end
+    end
+
+    local prev
+    for _, tab in ipairs(visible) do
+        tab:ClearAllPoints()
+        if prev then
+            tab:SetPoint("TOPLEFT", prev, "TOPRIGHT", gap, 0)
+        else
+            tab:SetPoint("TOPLEFT", chrome, "BOTTOMLEFT", startX, 2)
+        end
+        prev = tab
+    end
+end
+
+local function build()
+    local frame = _G.AuctionFrame
+    if not frame or frame._duiAHSkinned then return end
+    if not (CP and CP.BuildWindowChrome) then return end
+    frame._duiAHSkinned = true
+
+    nudgePanel(frame)
+    hideStockArt()
+
+    -- Classic/MoP AuctionFrame (832x447) has slight outer art margins around its visible frame rect.
+    chrome = CP.BuildWindowChrome(frame, 12, -11, -4, 8)
+    tintBody()
+    dressPortrait()
+    dressTitles()
+
+    if _G.AuctionFrameCloseButton and CP.ModernizeCloseButton then
+        CP.ModernizeCloseButton(_G.AuctionFrameCloseButton, chrome)
+        _G.AuctionFrameCloseButton:SetFrameLevel((frame:GetFrameLevel() or 1) + 22)
+    end
+
+    if _G.AuctionFrameMoneyFrame and addon.RegisterBlizzardMoneyFrame then
+        addon.RegisterBlizzardMoneyFrame(_G.AuctionFrameMoneyFrame)
+    end
+
+    skinActionButtons()
+    chainTabs()
+
+    frame:HookScript("OnShow", function()
+        if not IsModuleEnabled() then return end
+        hideStockArt()
+        tintBody()
+        dressPortrait()
+        dressTitles()
+        skinActionButtons()
+        chainTabs()
+    end)
+
+    if _G.AuctionFrameTab_OnClick and not frame._duiAHTabClickHooked then
+        frame._duiAHTabClickHooked = true
+        hooksecurefunc("AuctionFrameTab_OnClick", function()
+            if not IsModuleEnabled() then return end
+            skinActionButtons()
+            chainTabs()
+        end)
+    end
+end
+
+local function safeBuild()
+    local ok, err = pcall(build)
+    if not ok and addon.Error then
+        addon:Error("Auction House reskin failed: " .. tostring(err))
+    end
+end
+
+function addon.ApplyAuctionHouseSystem()
+    if not IsModuleEnabled() then return end
+    AuctionHouseModule.initialized = true
+    AuctionHouseModule.applied = true
+    if InCombatLockdown and InCombatLockdown() and addon.CombatQueue then
+        addon.CombatQueue:Add("auctionhouse_apply", safeBuild)
+        return
+    end
+    safeBuild()
+end
+
+function addon.RestoreAuctionHouseSystem()
+    AuctionHouseModule.applied = false
+end
+
+function addon.RefreshAuctionHouseSystem()
+    if IsModuleEnabled() then
+        addon.ApplyAuctionHouseSystem()
+    else
+        addon.RestoreAuctionHouseSystem()
+    end
+end
+
+-- Blizzard_AuctionUI loads on demand the first time the player talks to an Auctioneer.
+local boot = CreateFrame("Frame")
+boot:RegisterEvent("PLAYER_LOGIN")
+boot:RegisterEvent("ADDON_LOADED")
+boot:SetScript("OnEvent", function(_, event, name)
+    if event == "ADDON_LOADED" and name ~= "Blizzard_AuctionUI" then return end
+    if not IsModuleEnabled() then return end
+    addon.ApplyAuctionHouseSystem()
+end)

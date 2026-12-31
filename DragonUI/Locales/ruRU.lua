@@ -1222,3 +1222,9 @@ L["BossModsTimeline"] = "Таймеры боссов"
 L["BossModsWarnCritical"] = "Предупреждение босса - Критическое"
 L["BossModsWarnMedium"] = "Предупреждение босса - Среднее"
 L["BossModsWarnMinor"] = "Предупреждение босса - Низкое"
+
+-- Auction House & Group Finder (Lot 3a)
+L["Auction House"] = "Аукцион"
+L["Retail-style frame, tabs, and buttons for the Auction House window"] = "Рамка, вкладки и кнопки в стиле Retail для окна аукциона"
+L["Group Finder"] = "Поиск группы"
+L["Retail-style frame, tabs, and buttons for the Group Finder (Dungeons, Raids, Scenarios, and PvP)"] = "Рамка, вкладки и кнопки в стиле Retail для поиска группы (подземелья, рейды, сценарии и PvP)"

@@ -1615,6 +1615,12 @@ local defaults = {
             guild = {
                 enabled = true, -- Retail-style frame, tabs, and buttons for the Guild window
             },
+            auctionhouse = {
+                enabled = true, -- Retail-style frame, tabs, and buttons for the Auction House window
+            },
+            lfg = {
+                enabled = true, -- Retail-style frame, tabs, and buttons for the Group Finder (PVEFrame)
+            },
             detailsskin = {
                 chosen = false, -- Re-apply the DragonUI skin to Details! Damage Meter after reload
             },

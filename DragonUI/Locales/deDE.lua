@@ -1222,3 +1222,9 @@ L["BossModsTimeline"] = "Boss-Timer"
 L["BossModsWarnCritical"] = "Boss-Warnung - Kritisch"
 L["BossModsWarnMedium"] = "Boss-Warnung - Mittel"
 L["BossModsWarnMinor"] = "Boss-Warnung - Gering"
+
+-- Auction House & Group Finder (Lot 3a)
+L["Auction House"] = "Auktionshaus"
+L["Retail-style frame, tabs, and buttons for the Auction House window"] = "Fensterrahmen, Reiter und Schaltflächen im Retail-Stil für das Auktionshaus"
+L["Group Finder"] = "Gruppensuche"
+L["Retail-style frame, tabs, and buttons for the Group Finder (Dungeons, Raids, Scenarios, and PvP)"] = "Fensterrahmen, Reiter und Schaltflächen im Retail-Stil für die Gruppensuche (Dungeons, Schlachtzüge, Szenarien und PvP)"
