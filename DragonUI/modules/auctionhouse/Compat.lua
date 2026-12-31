@@ -31,14 +31,25 @@ addon._AHCompat = NE
 NE.ah = {}
 NE.dragon = addon
 
-local rawget = rawget
+-- Localized string lookup backed by DragonUI's AceLocale (silent mode so dynamic keys never warn).
+local silentL
+local function getSilentLocale()
+    if silentL then return silentL end
+    local AceLocale = _G.LibStub and _G.LibStub("AceLocale-3.0", true)
+    if AceLocale and AceLocale.GetLocale then
+        local ok, tbl = pcall(AceLocale.GetLocale, AceLocale, "DragonUI", nil, true)
+        if ok and type(tbl) == "table" then
+            silentL = tbl
+            return silentL
+        end
+    end
+    return addon.L
+end
 
--- Localized string lookup backed by DragonUI's AceLocale table with silent key fallback
--- (uses rawget so AceLocale-3.0 never throws a Missing entry warning on dynamic keys).
 NE.L = setmetatable({}, {
     __index = function(_, key)
-        local strings = addon.L
-        local val = strings and rawget(strings, key)
+        local strings = getSilentLocale()
+        local val = strings and strings[key]
         if type(val) == "string" and val ~= "" then
             return val
         end
@@ -124,7 +135,11 @@ end
 -- Texture & Atlas Registry (local AH sheets + DragonUI548 SetAtlasTexture fallback)
 -- ============================================================================
 NE.tex = {
-    localFiles = {},
+    localFiles = {
+        -- FDID 374155 = ui-background-rock (Window.lua body background; avoids SetTexture(374155)
+        -- being interpreted as RGBA solid red on MoP 5.4.8).
+        [374155] = (addon._dir or "Interface\\AddOns\\DragonUI\\Textures\\") .. "UI\\ui-background-rock",
+    },
     atlases = {},
 }
 
