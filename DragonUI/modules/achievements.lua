@@ -243,6 +243,25 @@ local function isRedSkinnableButton(btn)
 end
 
 local headerBadge
+local repositioningFilterDD
+
+local function anchorFilterDropDown()
+    local filterDD = _G.AchievementFrameFilterDropDown
+    local frame = _G.AchievementFrame
+    if not (filterDD and chrome and frame) then return end
+    if repositioningFilterDD then return end
+    repositioningFilterDD = true
+    filterDD:SetHeight(22)
+    filterDD:ClearAllPoints()
+    filterDD:SetPoint("TOPRIGHT", chrome, "TOPRIGHT", -14, 1)
+    filterDD:SetFrameLevel((frame:GetFrameLevel() or 1) + 16)
+    if filterDD._duiAchDropBg then
+        filterDD._duiAchDropBg:ClearAllPoints()
+        filterDD._duiAchDropBg:SetPoint("TOPLEFT", filterDD, "TOPLEFT", 16, -2)
+        filterDD._duiAchDropBg:SetPoint("BOTTOMRIGHT", filterDD, "BOTTOMRIGHT", -16, 2)
+    end
+    repositioningFilterDD = false
+end
 
 local function updateHeaderBadgeLayout()
     if not (chrome and headerBadge) then return end
@@ -251,17 +270,17 @@ local function updateHeaderBadgeLayout()
     if not (title and points) then return end
 
     local ptsW = points:GetStringWidth() or 24
-    local badgeW = math_max(40, math_floor(ptsW + 28))
+    local badgeW = math_max(40, math_floor(ptsW + 26))
     headerBadge:SetWidth(badgeW)
 
-    -- Center title + score badge together on the top header bar
-    local shiftX = -math_floor((badgeW + 8) / 2)
+    -- Center title + score badge vertically inside the 21px header bar, balanced against the right dropdown
+    local shiftX = -math_floor((badgeW + 6) / 2) - 10
     title:ClearAllPoints()
-    title:SetPoint("TOP", chrome, "TOP", shiftX, -5)
+    title:SetPoint("TOP", chrome, "TOP", shiftX, -6)
     title:SetJustifyH("CENTER")
 
     headerBadge:ClearAllPoints()
-    headerBadge:SetPoint("LEFT", title, "RIGHT", 8, 0)
+    headerBadge:SetPoint("LEFT", title, "RIGHT", 6, 0)
 end
 
 local function dressHeader()
@@ -281,7 +300,7 @@ local function dressHeader()
     if points and frame then
         if not headerBadge then
             headerBadge = CreateFrame("Frame", nil, frame)
-            headerBadge:SetHeight(18)
+            headerBadge:SetHeight(17)
             headerBadge:SetFrameLevel((frame:GetFrameLevel() or 1) + 14)
             headerBadge:SetBackdrop({
                 bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
@@ -293,7 +312,7 @@ local function dressHeader()
             headerBadge:SetBackdropBorderColor(0.85, 0.68, 0.25, 0.95)
 
             local icon = headerBadge:CreateTexture(nil, "ARTWORK")
-            icon:SetSize(14, 14)
+            icon:SetSize(13, 13)
             icon:SetPoint("LEFT", headerBadge, "LEFT", 5, 0)
             icon:SetTexture("Interface\\AchievementFrame\\UI-Achievement-TinyShield")
             icon:SetTexCoord(0, 0.625, 0, 0.625)
@@ -322,16 +341,21 @@ local function dressHeader()
         updateHeaderBadgeLayout()
     elseif title then
         title:ClearAllPoints()
-        title:SetPoint("TOP", chrome, "TOP", 0, -5)
+        title:SetPoint("TOP", chrome, "TOP", 0, -6)
         title:SetJustifyH("CENTER")
     end
 
     local filterDD = _G.AchievementFrameFilterDropDown
     if filterDD and frame then
-        filterDD:SetHeight(24)
-        filterDD:ClearAllPoints()
-        filterDD:SetPoint("TOPRIGHT", chrome, "TOPRIGHT", -14, -1)
-        filterDD:SetFrameLevel((frame:GetFrameLevel() or 1) + 16)
+        if not filterDD._duiAchPointHooked then
+            filterDD._duiAchPointHooked = true
+            hooksecurefunc(filterDD, "SetPoint", function()
+                if IsModuleEnabled() and not repositioningFilterDD then
+                    anchorFilterDropDown()
+                end
+            end)
+        end
+        anchorFilterDropDown()
     end
 end
 

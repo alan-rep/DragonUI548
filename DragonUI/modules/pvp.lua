@@ -138,6 +138,9 @@ local function skinDropDown(dd)
             neuterTexture(_G[name .. suffix])
         end
     end
+    for _, key in ipairs({ "Left", "Middle", "Right" }) do
+        neuterTexture(dd[key])
+    end
 
     local bg = CreateFrame("Frame", nil, dd)
     bg:EnableMouse(false)
@@ -149,7 +152,7 @@ local function skinDropDown(dd)
     bg:SetBackdropBorderColor(0.4, 0.4, 0.4, 0.9)
     dd._duiPVPDropBg = bg
 
-    local btn = name and _G[name .. "Button"]
+    local btn = (name and _G[name .. "Button"]) or dd.Button
     if btn then
         btn:ClearAllPoints()
         btn:SetPoint("RIGHT", bg, "RIGHT", -2, 0)
@@ -175,7 +178,7 @@ local function skinDropDown(dd)
         btn:HookScript("OnLeave", function() bg:SetBackdropBorderColor(0.4, 0.4, 0.4, 0.9) end)
     end
 
-    local text = name and _G[name .. "Text"]
+    local text = (name and _G[name .. "Text"]) or dd.Text
     if text then
         text:ClearAllPoints()
         text:SetPoint("LEFT", bg, "LEFT", 8, 0)
@@ -206,13 +209,17 @@ local function isRedSkinnableButton(btn)
 end
 
 local function isDropDownFrame(frame)
-    local name = frame and frame.GetName and frame:GetName()
+    if not frame then return false end
+    if frame.Left and frame.Middle and frame.Right and frame.Button then
+        return true
+    end
+    local name = frame.GetName and frame:GetName()
     if not name or name == "" then return false end
     return (_G[name .. "Left"] and _G[name .. "Middle"] and _G[name .. "Right"] and _G[name .. "Button"]) and true or false
 end
 
 local function walkAndSkinControls(root, depth)
-    if not root or (depth or 0) > 6 then return end
+    if not root or (depth or 0) > 8 then return end
     local ot = root.GetObjectType and root:GetObjectType()
     if ot == "Button" then
         if addon.SkinRedButton and isRedSkinnableButton(root) then
@@ -266,6 +273,9 @@ local function polishPVPContents(frame)
     end
 
     walkAndSkinControls(frame, 0)
+    if _G.HonorFrame then walkAndSkinControls(_G.HonorFrame, 0) end
+    if _G.ConquestFrame then walkAndSkinControls(_G.ConquestFrame, 0) end
+    if _G.WarGamesFrame then walkAndSkinControls(_G.WarGamesFrame, 0) end
 end
 
 local function build()

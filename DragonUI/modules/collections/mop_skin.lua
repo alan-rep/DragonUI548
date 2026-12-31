@@ -392,6 +392,7 @@ local function chainPetJournalTabs()
         return (a:GetLeft() or 0) < (b:GetLeft() or 0)
     end)
 
+    local tabTexLower = strlower(addon._dir .. "UI\\uiframetabs")
     for _, tab in ipairs(visible) do
         if not tab._duiColTabHooked then
             tab._duiColTabHooked = true
@@ -400,11 +401,28 @@ local function chainPetJournalTabs()
             tab:HookScript("OnClick", function()
                 if IsModuleEnabled() and polishPetJournalContents then
                     polishPetJournalContents()
+                    -- Re-run on next frame so server-added tabs (Toy Box, Heirlooms, Appearances)
+                    -- that overwrite tab textures or show sub-panel chrome after OnClick get re-skinned.
+                    if not frame._duiColDefer then
+                        frame._duiColDefer = CreateFrame("Frame", nil, frame)
+                    end
+                    frame._duiColDefer:SetScript("OnUpdate", function(self)
+                        self:SetScript("OnUpdate", nil)
+                        if IsModuleEnabled() and frame:IsShown() then
+                            polishPetJournalContents()
+                        end
+                    end)
                 end
             end)
         end
         tab._duiRelayout = chainPetJournalTabs
         if ensureNamedTabPieces(tab) then
+            local tName = tab.GetName and tab:GetName()
+            local leftTex = (tName and _G[tName .. "Left"]) or tab.Left
+            local curTex = leftTex and leftTex.GetTexture and leftTex:GetTexture()
+            if type(curTex) ~= "string" or strlower(curTex) ~= tabTexLower then
+                tab._duiReskinned = nil
+            end
             cp.ReskinTab(tab)
             stripStockTabHighlights(tab)
         end
@@ -445,6 +463,20 @@ end
 polishPetJournalContents = function()
     local frame = _G.PetJournalParent
     if not frame then return end
+
+    hideStockChrome(frame, "PetJournalParent")
+    if frame.GetChildren then
+        local children = { frame:GetChildren() }
+        for i = 1, #children do
+            local child = children[i]
+            if child and child ~= pjChrome and child.IsShown and child:IsShown() then
+                local cName = child.GetName and child:GetName()
+                if cName and (cName:find("ToyBox") or cName:find("Heirloom") or cName:find("Wardrobe") or cName:find("Collection")) then
+                    hideStockChrome(child, cName)
+                end
+            end
+        end
+    end
 
     local cp = CP()
     if pjChrome and cp and cp.TintWindowChrome then
