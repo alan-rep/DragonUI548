@@ -1,0 +1,10 @@
+<Ui xmlns="http://www.blizzard.com/wow/ui/">
+    <Script file="Compat.lua"/>
+    <Script file="Assets.lua"/>
+    <Script file="Window.lua"/>
+    <Script file="TabBridge.lua"/>
+    <Script file="Browse.lua"/>
+    <Script file="Sell.lua"/>
+    <Script file="Auctions.lua"/>
+    <Script file="AuctionatorEmbed.lua"/>
+</Ui>

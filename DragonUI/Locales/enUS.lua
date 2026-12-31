@@ -1244,3 +1244,22 @@ L["Target"] = true
 L["Enter a Spell ID or Name, or drag a spell from your Spellbook:"] = true
 L["Add"] = true
 L["Reset Spec Defaults"] = true
+
+-- Retail Auction House
+L[" -- partial scan"] = " -- partial scan"
+L["Auction query is throttled. Try again in a moment."] = "Auction query is throttled. Try again in a moment."
+L["Buy out this auction for %s?"] = "Buy out this auction for %s?"
+L["Loading results..."] = "Loading results..."
+L["Lvl"] = "Lvl"
+L["Modern visual shell for Buy/Sell/Auctions with optional Auctionator tab embedding."] = "Modern visual shell for Buy/Sell/Auctions with optional Auctionator tab embedding."
+L["No listings."] = "No listings."
+L["No results. Adjust filters and search again."] = "No results. Adjust filters and search again."
+L["Page %d of %d  (items %d-%d of %d, from %d auction)%s"] = "Page %d of %d  (items %d-%d of %d, from %d auction)%s"
+L["Page %d of %d  (items %d-%d of %d, from %d auctions)%s"] = "Page %d of %d  (items %d-%d of %d, from %d auctions)%s"
+L["Page 1 of 1"] = "Page 1 of 1"
+L["Per Item"] = "Per Item"
+L["Place a bid of %s?"] = "Place a bid of %s?"
+L["Scanning page %d of %d..."] = "Scanning page %d of %d..."
+L["Searching..."] = "Searching..."
+L["Sort Per Item"] = "Sort Per Item"
+L["You have no auctions."] = "You have no auctions."

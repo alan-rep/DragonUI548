@@ -105,8 +105,8 @@
     <Script file="social.lua"/>
     <Script file="guild.lua"/>
 
-    <!-- Retail-style Auction House and Group Finder (PVEFrame) reskins -->
-    <Script file="auctionhouse.lua"/>
+    <!-- Retail-style Auction House (full Retail UI) and Group Finder (PVEFrame) reskin -->
+    <Include file="auctionhouse\auctionhouse.xml"/>
     <Script file="lfg.lua"/>
 
     <!-- Spellbook module (own window; takes over the book's keys, micro button and Blizzard's frame after login) -->
