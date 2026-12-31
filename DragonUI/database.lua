@@ -1636,6 +1636,18 @@ local defaults = {
             lfg = {
                 enabled = true, -- Retail-style frame, tabs, and buttons for the Group Finder (PVEFrame)
             },
+            pvp = {
+                enabled = true, -- Retail-style frame, dropdowns, and buttons for the PvP window
+            },
+            questlog = {
+                enabled = true, -- Retail-style frame and buttons for the Quest Log and Quest Detail windows
+            },
+            encounterjournal = {
+                enabled = true, -- Retail-style frame, search bar, dropdowns, and buttons for the Dungeon Journal
+            },
+            achievements = {
+                enabled = true, -- Retail-style frame, tabs, and dropdowns for the Achievements window
+            },
             detailsskin = {
                 chosen = false, -- Re-apply the DragonUI skin to Details! Damage Meter after reload
             },
