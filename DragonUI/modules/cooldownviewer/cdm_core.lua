@@ -116,7 +116,7 @@ local function createIconButton(parent)
     local cd = CreateFrame("Cooldown", nil, btn, "CooldownFrameTemplate")
     cd:SetPoint("TOPLEFT", icon, "TOPLEFT", 0, 0)
     cd:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", 0, 0)
-    cd:SetDrawEdge(true)
+    if cd.SetDrawEdge then cd:SetDrawEdge(true) end
     cd.noCooldownCount = true -- avoid double numbers with OmniCC / DragonUI cooldowns
     btn.cd = cd
 
