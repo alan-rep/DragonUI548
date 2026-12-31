@@ -1311,3 +1311,13 @@ L["Total Price"] = "총 가격"
 L["Usable Items Only"] = "사용 가능한 아이템만"
 L["Very Long Duration"] = "매우 긴 시간"
 L["You have no bids."] = "입찰한 물품이 없습니다."
+
+-- MoP 5.4.8 Window Skins (PvP, Quest Log, Dungeon Journal, Achievements)
+L["Player vs. Player"] = "플레이어 간 전투"
+L["Retail-style frame, dropdowns, and buttons for the PvP window"] = "플레이어 간 전투 창용 본섭 스타일 프레임, 드롭다운 및 버튼"
+L["Quest Log"] = "퀘스트 목록"
+L["Retail-style frame and buttons for the Quest Log and Quest Detail windows"] = "퀘스트 목록 및 상세 창용 본섭 스타일 프레임과 버튼"
+L["Dungeon Journal"] = "던전 도감"
+L["Retail-style frame, search bar, dropdowns, and buttons for the Dungeon Journal"] = "던전 도감용 본섭 스타일 프레임, 검색창, 드롭다운 및 버튼"
+L["Achievements"] = "업적"
+L["Retail-style frame, tabs, and dropdowns for the Achievements window"] = "업적 창용 본섭 스타일 프레임, 탭 및 드롭다운"

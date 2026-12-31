@@ -1244,3 +1244,13 @@ L["Total Price"] = "Preço total"
 L["Usable Items Only"] = "Apenas itens utilizáveis"
 L["Very Long Duration"] = "Muito longo"
 L["You have no bids."] = "Você não tem lances."
+
+-- MoP 5.4.8 Window Skins (PvP, Quest Log, Dungeon Journal, Achievements)
+L["Player vs. Player"] = "Jogador x Jogador"
+L["Retail-style frame, dropdowns, and buttons for the PvP window"] = "Moldura, menus suspensos e botões estilo Retail para a janela JxJ"
+L["Quest Log"] = "Registro de Missões"
+L["Retail-style frame and buttons for the Quest Log and Quest Detail windows"] = "Moldura e botões estilo Retail para o Registro de Missões e os detalhes de missão"
+L["Dungeon Journal"] = "Almanaque de Masmorras"
+L["Retail-style frame, search bar, dropdowns, and buttons for the Dungeon Journal"] = "Moldura, barra de busca, menus suspensos e botões estilo Retail para o Almanaque de Masmorras"
+L["Achievements"] = "Conquistas"
+L["Retail-style frame, tabs, and dropdowns for the Achievements window"] = "Moldura, abas e menus suspensos estilo Retail para a janela de Conquistas"

@@ -1306,3 +1306,13 @@ L["Total Price"] = "总价"
 L["Usable Items Only"] = "仅限可用物品"
 L["Very Long Duration"] = "非常长"
 L["You have no bids."] = "你目前没有竞标。"
+
+-- MoP 5.4.8 Window Skins (PvP, Quest Log, Dungeon Journal, Achievements)
+L["Player vs. Player"] = "玩家对战"
+L["Retail-style frame, dropdowns, and buttons for the PvP window"] = "正式服风格的 PvP 窗口边框、下拉菜单和按钮"
+L["Quest Log"] = "任务日志"
+L["Retail-style frame and buttons for the Quest Log and Quest Detail windows"] = "正式服风格的任务日志和任务详情窗口边框与按钮"
+L["Dungeon Journal"] = "地下城手册"
+L["Retail-style frame, search bar, dropdowns, and buttons for the Dungeon Journal"] = "正式服风格的地下城手册边框、搜索栏、下拉菜单和按钮"
+L["Achievements"] = "成就"
+L["Retail-style frame, tabs, and dropdowns for the Achievements window"] = "正式服风格的成就窗口边框、标签页和下拉菜单"
