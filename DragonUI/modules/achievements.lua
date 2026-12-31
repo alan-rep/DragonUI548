@@ -190,7 +190,7 @@ local function skinDropDown(dd)
     if btn then
         btn:ClearAllPoints()
         btn:SetPoint("RIGHT", bg, "RIGHT", -2, 0)
-        btn:SetSize(20, 20)
+        btn:SetSize(18, 18)
         local fAtlas = addon.ForeverAtlas
         if addon.ForeverUI and fAtlas and fAtlas["common-dropdown-a-button"] then
             local function setBtnTex(kind, atlasName, blend)
@@ -324,6 +324,14 @@ local function dressHeader()
         title:ClearAllPoints()
         title:SetPoint("TOP", chrome, "TOP", 0, -5)
         title:SetJustifyH("CENTER")
+    end
+
+    local filterDD = _G.AchievementFrameFilterDropDown
+    if filterDD and frame then
+        filterDD:SetHeight(24)
+        filterDD:ClearAllPoints()
+        filterDD:SetPoint("TOPRIGHT", chrome, "TOPRIGHT", -14, -1)
+        filterDD:SetFrameLevel((frame:GetFrameLevel() or 1) + 16)
     end
 end
 

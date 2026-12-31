@@ -226,48 +226,42 @@ local function newPrimary(parent)
 end
 
 local function buildGenericSecondaryBg(card)
-    -- Compose a seamless blank secondary card (zero profession drawing) from banner-left + banner-right
-    -- so Archaeology shares the exact rounded border, bevel, and smooth vertical parchment gradient
-    -- of the other secondary cards without any center seam or square icon box.
-    local leftInfo = P.Atlas["banner-left"]
-    local rightInfo = P.Atlas["banner-right"]
+    -- Build Archaeology's blank secondary card from 3 vertical slices of small-Cooking (225x275):
+    -- top 110px (blank parchment + top corners/borders), middle stretched from the clean y=45..110 band,
+    -- and bottom 20px (bottom corners/border). Using the exact same secondary-card atlas and horizontal
+    -- scale (169/225) guarantees pixel-identical corners, border width, shadow padding, and gaps.
+    local info = P.Atlas["small-Cooking"]
     local pieces = {}
-    if leftInfo and rightInfo then
-        local cap = 24
-        local function addSide(info, isRight)
-            local l, r, t, b = info[4], info[5], info[6], info[7]
-            local w, h = info[2], info[3]
-            local halfW = SEC_CARD_W / 2
-            local uSpan = (halfW / w) * (r - l)
-            local u1, u2
-            if isRight then
-                u1, u2 = r - uSpan, r
-            else
-                u1, u2 = l, l + uSpan
-            end
-            local vCap = (cap / h) * (b - t)
-            local shade = P.SheetShade[info[1]] or 1
-            local function mk(v1, v2)
-                local tex = card:CreateTexture(nil, "BACKGROUND")
-                tex:SetTexture(info[1])
-                tex:SetVertexColor(shade, shade, shade)
-                tex:SetTexCoord(u1, u2, v1, v2)
-                pieces[#pieces + 1] = tex
-                return tex
-            end
-            local top = mk(t, t + vCap)
-            local mid = mk(t + vCap, b - vCap)
-            local bot = mk(b - vCap, b)
-            local xOff = isRight and halfW or 0
-            top:SetSize(halfW, cap)
-            top:SetPoint("TOPLEFT", card, "TOPLEFT", xOff, 0)
-            bot:SetSize(halfW, cap)
-            bot:SetPoint("BOTTOMLEFT", card, "BOTTOMLEFT", xOff, 0)
-            mid:SetPoint("TOPLEFT", top, "BOTTOMLEFT", 0, 0)
-            mid:SetPoint("BOTTOMRIGHT", bot, "TOPRIGHT", 0, 0)
+    if info then
+        local l, r, t, b = info[4], info[5], info[6], info[7]
+        local h = info[3] or 275
+        local vSpan = b - t
+        local shade = P.SheetShade[info[1]] or 1
+        local topH, midTop, botH = 110, 45, 20
+
+        local function mk(v1, v2)
+            local tex = card:CreateTexture(nil, "BACKGROUND")
+            tex:SetTexture(info[1])
+            tex:SetVertexColor(shade, shade, shade)
+            tex:SetTexCoord(l, r, v1, v2)
+            pieces[#pieces + 1] = tex
+            return tex
         end
-        addSide(leftInfo, false)
-        addSide(rightInfo, true)
+
+        local top = mk(t, t + (topH / h) * vSpan)
+        local mid = mk(t + (midTop / h) * vSpan, t + (topH / h) * vSpan)
+        local bot = mk(b - (botH / h) * vSpan, b)
+
+        top:SetHeight(topH)
+        top:SetPoint("TOPLEFT", card, "TOPLEFT", 0, 0)
+        top:SetPoint("TOPRIGHT", card, "TOPRIGHT", 0, 0)
+
+        bot:SetHeight(botH)
+        bot:SetPoint("BOTTOMLEFT", card, "BOTTOMLEFT", 0, 0)
+        bot:SetPoint("BOTTOMRIGHT", card, "BOTTOMRIGHT", 0, 0)
+
+        mid:SetPoint("TOPLEFT", top, "BOTTOMLEFT", 0, 0)
+        mid:SetPoint("BOTTOMRIGHT", bot, "TOPRIGHT", 0, 0)
     end
     for _, tex in ipairs(pieces) do tex:Hide() end
     card.genericBg = pieces
