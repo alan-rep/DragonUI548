@@ -67,7 +67,6 @@ local POPUP_CLOSE_BUTTONS = {
 }
 
 local chrome
-local crestHolder
 
 local function IsModuleEnabled()
     if addon.IsModuleEnabled then
@@ -105,34 +104,38 @@ local function nudgePanel(frame)
     end
 end
 
--- Keep MoP's native Guild Tabard crest (Background + Border + Emblem) cleanly visible above
--- the PortraitFrameTemplate top-left ring.
-local function liftGuildCrest(frame)
+-- Fit MoP's native Guild Tabard crest (Background + Border + Emblem) cleanly INSIDE the
+-- PortraitFrameTemplate metal ring (ARTWORK under OVERLAY), and keep GuildLevelFrame (level badge)
+-- above the ring so it is never covered.
+local function fitGuildCrest(frame)
+    if not chrome then return end
     local bg = _G.GuildFrameTabardBackground
     local border = _G.GuildFrameTabardBorder
     local emblem = _G.GuildFrameTabardEmblem
-    if not (bg or border or emblem) then return end
 
-    if not crestHolder then
-        crestHolder = CreateFrame("Frame", nil, frame)
-        crestHolder:SetAllPoints(frame)
-        crestHolder:EnableMouse(false)
+    if bg then
+        bg:ClearAllPoints()
+        bg:SetSize(56, 56)
+        bg:SetPoint("TOPLEFT", chrome, "TOPLEFT", -2, 4)
+        if bg.SetDrawLayer then bg:SetDrawLayer("ARTWORK", 1) end
     end
-    crestHolder:SetFrameLevel((frame:GetFrameLevel() or 1) + 12)
-
-    local function attach(tex, sublevel)
-        if not tex then return end
-        if tex.SetParent and tex:GetParent() ~= crestHolder then
-            tex:SetParent(crestHolder)
-        end
-        if tex.SetDrawLayer then
-            tex:SetDrawLayer("OVERLAY", sublevel)
-        end
+    if border then
+        border:ClearAllPoints()
+        border:SetSize(56, 56)
+        border:SetPoint("TOPLEFT", chrome, "TOPLEFT", -2, 4)
+        if border.SetDrawLayer then border:SetDrawLayer("ARTWORK", 2) end
+    end
+    if emblem then
+        emblem:ClearAllPoints()
+        emblem:SetSize(44, 44)
+        emblem:SetPoint("CENTER", bg or chrome, bg and "CENTER" or "TOPLEFT", bg and 0 or 26, bg and 0 or -24)
+        if emblem.SetDrawLayer then emblem:SetDrawLayer("ARTWORK", 3) end
     end
 
-    attach(bg, 1)
-    attach(border, 2)
-    attach(emblem, 3)
+    local levelFrame = _G.GuildLevelFrame
+    if levelFrame then
+        levelFrame:SetFrameLevel((frame:GetFrameLevel() or 1) + 15)
+    end
 end
 
 local function dressTitle()
@@ -259,7 +262,7 @@ local function build()
 
     chrome = CP.BuildWindowChrome(frame, 0, 0, 0, 0)
     tintBody()
-    liftGuildCrest(frame)
+    fitGuildCrest(frame)
     dressTitle()
 
     if _G.GuildFrameCloseButton and CP.ModernizeCloseButton then
@@ -275,7 +278,7 @@ local function build()
         if not IsModuleEnabled() then return end
         hideStockArt()
         tintBody()
-        liftGuildCrest(frame)
+        fitGuildCrest(frame)
         skinActionButtons()
         skinPopupCloseButtons()
         chainTabs()
