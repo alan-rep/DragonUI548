@@ -226,35 +226,51 @@ local function newPrimary(parent)
 end
 
 local function buildGenericSecondaryBg(card)
-    -- Slice the exact 24px corners/borders of small-Cooking so Archaeology (and any secondary
-    -- without a dedicated small-* texture) has the identical card shape, bevel, and tone.
-    local pieces = Art.NineSlice(card, "BACKGROUND", "small-Cooking", 24, false)
-    Art.PlaceNineSlice(pieces, card, 24)
-    local info = P.Atlas["small-Cooking"]
-    if info then
-        local fill = card:CreateTexture(nil, "BACKGROUND")
-        fill:SetTexture(info[1])
-        local shade = P.SheetShade[info[1]] or 1
-        fill:SetVertexColor(shade, shade, shade)
-        local l, r, t, b = info[4], info[5], info[6], info[7]
-        -- Plain upper parchment band (zero profession drawing) stretched inside the 24px border.
-        fill:SetTexCoord(l + (r - l) * 0.18, l + (r - l) * 0.82, t + (b - t) * 0.10, t + (b - t) * 0.24)
-        fill:SetPoint("TOPLEFT", card, "TOPLEFT", 24, -24)
-        fill:SetPoint("BOTTOMRIGHT", card, "BOTTOMRIGHT", -24, 24)
-        pieces[5] = fill
+    -- Compose a seamless blank secondary card (zero profession drawing) from banner-left + banner-right
+    -- so Archaeology shares the exact rounded border, bevel, and smooth vertical parchment gradient
+    -- of the other secondary cards without any center seam or square icon box.
+    local leftInfo = P.Atlas["banner-left"]
+    local rightInfo = P.Atlas["banner-right"]
+    local pieces = {}
+    if leftInfo and rightInfo then
+        local cap = 24
+        local function addSide(info, isRight)
+            local l, r, t, b = info[4], info[5], info[6], info[7]
+            local w, h = info[2], info[3]
+            local halfW = SEC_CARD_W / 2
+            local uSpan = (halfW / w) * (r - l)
+            local u1, u2
+            if isRight then
+                u1, u2 = r - uSpan, r
+            else
+                u1, u2 = l, l + uSpan
+            end
+            local vCap = (cap / h) * (b - t)
+            local shade = P.SheetShade[info[1]] or 1
+            local function mk(v1, v2)
+                local tex = card:CreateTexture(nil, "BACKGROUND")
+                tex:SetTexture(info[1])
+                tex:SetVertexColor(shade, shade, shade)
+                tex:SetTexCoord(u1, u2, v1, v2)
+                pieces[#pieces + 1] = tex
+                return tex
+            end
+            local top = mk(t, t + vCap)
+            local mid = mk(t + vCap, b - vCap)
+            local bot = mk(b - vCap, b)
+            local xOff = isRight and halfW or 0
+            top:SetSize(halfW, cap)
+            top:SetPoint("TOPLEFT", card, "TOPLEFT", xOff, 0)
+            bot:SetSize(halfW, cap)
+            bot:SetPoint("BOTTOMLEFT", card, "BOTTOMLEFT", xOff, 0)
+            mid:SetPoint("TOPLEFT", top, "BOTTOMLEFT", 0, 0)
+            mid:SetPoint("BOTTOMRIGHT", bot, "TOPRIGHT", 0, 0)
+        end
+        addSide(leftInfo, false)
+        addSide(rightInfo, true)
     end
-    for _, tex in pairs(pieces) do tex:Hide() end
+    for _, tex in ipairs(pieces) do tex:Hide() end
     card.genericBg = pieces
-
-    local watermark = card:CreateTexture(nil, "BORDER")
-    watermark:SetSize(64, 64)
-    watermark:SetPoint("BOTTOMRIGHT", card, "BOTTOMRIGHT", -14, 18)
-    watermark:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-    watermark:SetDesaturated(true)
-    watermark:SetVertexColor(0.82, 0.72, 0.56)
-    watermark:SetAlpha(0.22)
-    watermark:Hide()
-    card.watermark = watermark
 end
 
 local function newSecondary(parent)
@@ -412,18 +428,12 @@ local function fillSecondary(card, key, p)
         Art.Set(card.bg, smallKey)
         card.bg:Show()
         if card.genericBg then
-            for _, tex in pairs(card.genericBg) do tex:Hide() end
+            for _, tex in ipairs(card.genericBg) do tex:Hide() end
         end
-        if card.watermark then card.watermark:Hide() end
     else
         card.bg:Hide()
         if card.genericBg then
-            for _, tex in pairs(card.genericBg) do tex:Show() end
-        end
-        if card.watermark then
-            local icon = (p and p.icon) or (entry and select(3, GetSpellInfo(entry.ranks[1]))) or "Interface\\Icons\\Trade_Archaeology"
-            card.watermark:SetTexture(icon)
-            card.watermark:Show()
+            for _, tex in ipairs(card.genericBg) do tex:Show() end
         end
     end
     card.missing:SetText(learned and "" or MISSING[key] or "")

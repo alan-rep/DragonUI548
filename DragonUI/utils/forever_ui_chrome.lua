@@ -484,14 +484,16 @@ end
 
 local function HideNativeArt(button)
     local name = button:GetName()
-    for _, part in ipairs({ "Left", "Middle", "Right" }) do
+    for _, part in ipairs({ "Left", "Middle", "Right", "LeftSeparator", "RightSeparator" }) do
         local region = button[part]
         if region and region ~= button._fuLeft and region.Hide then
             region:Hide()
+            if region.SetAlpha then region:SetAlpha(0) end
         end
         region = name and _G[name .. part]
         if region and region.Hide then
             region:Hide()
+            if region.SetAlpha then region:SetAlpha(0) end
         end
     end
     for _, getter in ipairs({ "GetNormalTexture", "GetPushedTexture", "GetDisabledTexture" }) do
