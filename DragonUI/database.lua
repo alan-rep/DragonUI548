@@ -1609,6 +1609,12 @@ local defaults = {
                 enabled = true, -- Retail-style frame for the dressing room
                 backdrop = "wotlk", -- "wotlk" = race art with the dressing room's own lifts, "retail" = class art
             },
+            social = {
+                enabled = true, -- Retail-style frame, tabs, and buttons for the Friends and Social window
+            },
+            guild = {
+                enabled = true, -- Retail-style frame, tabs, and buttons for the Guild window
+            },
             detailsskin = {
                 chosen = false, -- Re-apply the DragonUI skin to Details! Damage Meter after reload
             },

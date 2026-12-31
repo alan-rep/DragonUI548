@@ -1210,3 +1210,9 @@ L["Boss Warning - Minor"] = "Предупреждение босса - Обыч�
 L["Boss Timers"] = "Таймеры боссов"
 L["Retail-style encounter timeline and boss warnings powered by DBM."] = "Шкала времени боя и предупреждения боссов в стиле Retail на базе DBM."
 L["Enable Boss Timers first in DragonUI Options -> Enhancements."] = "Сначала включите «Таймеры боссов» в настройках DragonUI -> Улучшения."
+
+-- Social & Guild Windows (Lot 2)
+L["Social Window"] = "Окно общения"
+L["Retail-style frame, tabs, and buttons for the Friends and Social window"] = "Рамка, вкладки и кнопки в стиле Retail для окна друзей и общения"
+L["Guild Window"] = "Окно гильдии"
+L["Retail-style frame, tabs, and buttons for the Guild window"] = "Рамка, вкладки и кнопки в стиле Retail для окна гильдии"

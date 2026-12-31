@@ -1141,3 +1141,9 @@ L["Boss Warning - Minor"] = "首領警報 - 輕微"
 L["Boss Timers"] = "首領計時器"
 L["Retail-style encounter timeline and boss warnings powered by DBM."] = "由 DBM 驅動的正式服風格戰鬥時間軸與首領警報。"
 L["Enable Boss Timers first in DragonUI Options -> Enhancements."] = "請先在 DragonUI 選項 -> 增強功能中啟用首領計時器。"
+
+-- Social & Guild Windows (Lot 2)
+L["Social Window"] = "社交視窗"
+L["Retail-style frame, tabs, and buttons for the Friends and Social window"] = "為好友與社交視窗套用正式服風格的邊框、標籤頁與按鈕"
+L["Guild Window"] = "公會視窗"
+L["Retail-style frame, tabs, and buttons for the Guild window"] = "為公會視窗套用正式服風格的邊框、標籤頁與按鈕"

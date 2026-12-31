@@ -1209,3 +1209,9 @@ L["Boss Warning - Minor"] = true
 L["Boss Timers"] = true
 L["Retail-style encounter timeline and boss warnings powered by DBM."] = true
 L["Enable Boss Timers first in DragonUI Options -> Enhancements."] = true
+
+-- Social & Guild Windows (Lot 2)
+L["Social Window"] = true
+L["Retail-style frame, tabs, and buttons for the Friends and Social window"] = true
+L["Guild Window"] = true
+L["Retail-style frame, tabs, and buttons for the Guild window"] = true

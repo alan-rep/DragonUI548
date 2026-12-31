@@ -1208,3 +1208,9 @@ L["Boss Warning - Minor"] = "보스 경고 - 낮음"
 L["Boss Timers"] = "보스 타이머"
 L["Retail-style encounter timeline and boss warnings powered by DBM."] = "DBM 기반의 리테일 스타일 전투 타임라인 및 보스 경고입니다."
 L["Enable Boss Timers first in DragonUI Options -> Enhancements."] = "먼저 DragonUI 옵션 -> 기능 향상에서 보스 타이머를 활성화하세요."
+
+-- Social & Guild Windows (Lot 2)
+L["Social Window"] = "커뮤니티 창"
+L["Retail-style frame, tabs, and buttons for the Friends and Social window"] = "친구 및 커뮤니티 창에 리테일 스타일 프레임, 탭, 버튼을 적용합니다"
+L["Guild Window"] = "길드 창"
+L["Retail-style frame, tabs, and buttons for the Guild window"] = "길드 창에 리테일 스타일 프레임, 탭, 버튼을 적용합니다"
