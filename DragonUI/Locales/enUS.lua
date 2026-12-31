@@ -1198,3 +1198,14 @@ L["Done"] = true
 L["Single clean row above nameplates — lightweight and distraction-free."] = true
 L["Multi-row engine: your debuffs on top, CC & interrupts on the right, immunities & defensives on the left."] = true
 L["Cannot open Quick Setup during combat."] = true
+
+-- Details! Skin & Boss Timers (Lot 1)
+L["Details! is not installed."] = true
+L["Details! DragonUI skin applied."] = true
+L["Could not apply the skin — Details! is not ready yet."] = true
+L["Boss Warning - Critical"] = true
+L["Boss Warning - Medium"] = true
+L["Boss Warning - Minor"] = true
+L["Boss Timers"] = true
+L["Retail-style encounter timeline and boss warnings powered by DBM."] = true
+L["Enable Boss Timers first in DragonUI Options -> Enhancements."] = true
