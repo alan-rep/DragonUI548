@@ -1264,3 +1264,4 @@ L["Scanning page %d of %d..."] = "Сканирование стр. %d из %d...
 L["Searching..."] = "Поиск..."
 L["Sort Per Item"] = "Сортировать за шт."
 L["You have no auctions."] = "У вас нет аукционов."
+L["Choose search criteria and press \"Search\""] = "Выберите критерии поиска и нажмите «Поиск»"

@@ -31,11 +31,14 @@ addon._AHCompat = NE
 NE.ah = {}
 NE.dragon = addon
 
--- Localized string lookup backed by DragonUI's AceLocale table with key fallback.
+local rawget = rawget
+
+-- Localized string lookup backed by DragonUI's AceLocale table with silent key fallback
+-- (uses rawget so AceLocale-3.0 never throws a Missing entry warning on dynamic keys).
 NE.L = setmetatable({}, {
     __index = function(_, key)
         local strings = addon.L
-        local val = strings and strings[key]
+        local val = strings and rawget(strings, key)
         if type(val) == "string" and val ~= "" then
             return val
         end
