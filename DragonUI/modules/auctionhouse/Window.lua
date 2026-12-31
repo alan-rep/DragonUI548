@@ -141,6 +141,11 @@ end
 local function suppressLegacyAuctionFrame()
   local f = _G.AuctionFrame
   if not f then return end
+  -- MoP 5.4.8 Blizzard_AuctionUI UpdateDeposit() reads AuctionFrameAuctions.duration on
+  -- NEW_AUCTION_UPDATE; seed a default so dropping an item never throws CalculateAuctionDeposit(nil).
+  if _G.AuctionFrameAuctions and not _G.AuctionFrameAuctions.duration then
+    _G.AuctionFrameAuctions.duration = 2
+  end
   cloakFrame(f)
 
   if not f._neAHCloakHooked then

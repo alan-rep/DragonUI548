@@ -34,14 +34,22 @@ local DURATIONS = {
   { code = 3, label = AUCTION_DURATION_THREE or "48 Hours" },
 }
 
--- Deposit lookup: this server's real signature takes (duration, minBid, buyoutPrice, stackSize,
--- numStacks); fall back to the older 1-arg form (duration only) if that call shape errors.
+-- Deposit lookup: MoP 5.4.8 uses CalculateAuctionDeposit(runTime, minBid, buyoutPrice, stackSize, numStacks);
+-- fall back to 3.3.5a GetAuctionDeposit if CalculateAuctionDeposit is unavailable.
 local function computeDeposit(durationCode, minBid, buyoutPrice, stack, numStacks)
-  if not GetAuctionDeposit then return 0 end
-  local ok, d = pcall(GetAuctionDeposit, durationCode, minBid, buyoutPrice, stack, numStacks)
-  if ok and type(d) == "number" then return d end
-  ok, d = pcall(GetAuctionDeposit, durationCode)
-  if ok and type(d) == "number" then return d end
+  local runTime = durationCode or 2
+  if CalculateAuctionDeposit then
+    local ok, d = pcall(CalculateAuctionDeposit, runTime, minBid or 0, buyoutPrice or 0, stack or 1, numStacks or 1)
+    if ok and type(d) == "number" then return d end
+    ok, d = pcall(CalculateAuctionDeposit, runTime)
+    if ok and type(d) == "number" then return d end
+  end
+  if GetAuctionDeposit then
+    local ok, d = pcall(GetAuctionDeposit, runTime, minBid, buyoutPrice, stack, numStacks)
+    if ok and type(d) == "number" then return d end
+    ok, d = pcall(GetAuctionDeposit, runTime)
+    if ok and type(d) == "number" then return d end
+  end
   return 0
 end
 
@@ -286,10 +294,20 @@ function AH.BuildSellPane(parent)
   itemName:SetText("")
   pane.ItemName = itemName
 
+  -- Ensure Blizzard's hidden AuctionFrameAuctions has a valid .duration before
+  -- ClickAuctionSellItemButton fires NEW_AUCTION_UPDATE -> Blizzard's UpdateDeposit()
+  -- which calls CalculateAuctionDeposit(AuctionFrameAuctions.duration) and errors if nil.
+  local function ensureBlizzAuctionDuration()
+    if _G.AuctionFrameAuctions and not _G.AuctionFrameAuctions.duration then
+      _G.AuctionFrameAuctions.duration = DURATIONS[SF.durationIndex].code or 2
+    end
+  end
+
   -- Click/drag places from the cursor; right-click an occupied slot returns the item to the
   -- bag. Tooltip anchors to the SLOT (not the wide row) so it never lands off to the side.
   local function doPlace(mouseButton)
     if not ClickAuctionSellItemButton then return end
+    ensureBlizzAuctionDuration()
     if mouseButton == "RightButton" then
       if GetAuctionSellItemInfo and GetAuctionSellItemInfo() then
         ClickAuctionSellItemButton()
@@ -324,6 +342,7 @@ function AH.BuildSellPane(parent)
     b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     b:SetScript("OnClick", function(_, mouseButton) doPlace(mouseButton) end)
     b:SetScript("OnReceiveDrag", function()
+      ensureBlizzAuctionDuration()
       if ClickAuctionSellItemButton then ClickAuctionSellItemButton() end
     end)
     b:SetScript("OnEnter", slotEnter)

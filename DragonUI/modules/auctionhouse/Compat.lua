@@ -219,8 +219,17 @@ NE.panelchrome = {}
 function NE.panelchrome.EnsureTitle(f, text)
     if not f then return nil end
     if not f._duiAHTitle then
-        local fs = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-        fs:SetPoint("TOP", f, "TOP", 0, -6)
+        -- Parent to a high-level overlay frame so the title always draws ABOVE f.NineSlice.
+        local host = f._duiAHTitleHost
+        if not host then
+            host = CreateFrame("Frame", nil, f)
+            host:SetAllPoints(f)
+            host:EnableMouse(false)
+            host:SetFrameLevel((f:GetFrameLevel() or 1) + 20)
+            f._duiAHTitleHost = host
+        end
+        local fs = host:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        fs:SetPoint("TOP", host, "TOP", 0, -5)
         f._duiAHTitle = fs
     end
     if text ~= nil then
@@ -243,6 +252,10 @@ function NE.panelchrome.ModernizeCloseButton(target, opts)
     local owner = opts.parent or target:GetParent()
     if CP and CP.ModernizeCloseButton then
         CP.ModernizeCloseButton(target, owner, opts.x or 1, opts.y or 0)
+    end
+    local bump = opts.frameLevelBump or 20
+    if owner and target.SetFrameLevel then
+        target:SetFrameLevel((owner:GetFrameLevel() or 1) + bump + 15)
     end
 end
 
