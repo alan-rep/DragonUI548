@@ -619,6 +619,152 @@ local function buildTransmogFrame()
     end)
 end
 
+-- ============================================================================
+-- 3. Whitemane RebuffedCollectionsFrame (Toy Box, Heirlooms, Appearances)
+-- ============================================================================
+local rcChrome
+local polishRebuffedCollections
+
+local function chainRebuffedTabs()
+    local cp = CP()
+    local frame = _G.RebuffedCollectionsFrame
+    if not (frame and rcChrome and cp and cp.ReskinTab) then return end
+
+    local visible = {}
+    local seen = {}
+    for i = 1, 8 do
+        local tab = _G["RebuffedCollectionsFrameTab" .. i]
+        if tab and tab:IsShown() and not seen[tab] then
+            seen[tab] = true
+            visible[#visible + 1] = tab
+        end
+    end
+    if #visible == 0 then return end
+
+    table.sort(visible, function(a, b)
+        local idA = (a.GetID and a:GetID()) or 0
+        local idB = (b.GetID and b:GetID()) or 0
+        if idA > 0 and idB > 0 and idA ~= idB then
+            return idA < idB
+        end
+        return (a:GetLeft() or 0) < (b:GetLeft() or 0)
+    end)
+
+    for _, tab in ipairs(visible) do
+        if not tab._duiRebTabHooked then
+            tab._duiRebTabHooked = true
+            tab:HookScript("OnShow", chainRebuffedTabs)
+            tab:HookScript("OnHide", chainRebuffedTabs)
+            tab:HookScript("OnClick", function()
+                if IsModuleEnabled() and polishRebuffedCollections then
+                    polishRebuffedCollections()
+                end
+            end)
+        end
+        tab._duiRelayout = chainRebuffedTabs
+        if ensureNamedTabPieces(tab) then
+            cp.ReskinTab(tab)
+            stripStockTabHighlights(tab)
+        end
+    end
+
+    local startX = cp.TAB_START_X or 11
+    local gap = cp.TAB_GAP or 1
+    local maxStrip = (frame:GetWidth() or 703) - startX - 8
+    local total = 0
+    for i, tab in ipairs(visible) do
+        total = total + (tab:GetWidth() or 62) + (i > 1 and gap or 0)
+    end
+    if total > maxStrip and #visible > 0 then
+        local scale = maxStrip / total
+        for _, tab in ipairs(visible) do
+            local newW = math_max(54, math_floor((tab:GetWidth() or 62) * scale))
+            tab:SetWidth(newW)
+            local tName = tab.GetName and tab:GetName()
+            local text = (tName and _G[tName .. "Text"]) or tab.Text
+            if text then
+                text:SetWidth(math_max(28, newW - 16))
+            end
+        end
+    end
+
+    local prev
+    for _, tab in ipairs(visible) do
+        tab:ClearAllPoints()
+        if prev then
+            tab:SetPoint("TOPLEFT", prev, "TOPRIGHT", gap, 0)
+        else
+            tab:SetPoint("TOPLEFT", rcChrome, "BOTTOMLEFT", startX, 2)
+        end
+        prev = tab
+    end
+end
+
+polishRebuffedCollections = function()
+    local frame = _G.RebuffedCollectionsFrame
+    if not frame then return end
+
+    hideStockChrome(frame, "RebuffedCollectionsFrame")
+    local cp = CP()
+    if rcChrome and cp and cp.TintWindowChrome then
+        cp.TintWindowChrome(rcChrome)
+    end
+
+    local portrait = _G.RebuffedCollectionsFramePortrait or frame.portrait
+    if portrait and rcChrome and cp and cp.FitWindowPortrait then
+        cp.FitWindowPortrait(portrait, rcChrome)
+        if portrait.SetDrawLayer then portrait:SetDrawLayer("ARTWORK", 1) end
+    end
+    dressTitle(_G.RebuffedCollectionsFrameTitleText or frame.TitleText, rcChrome)
+
+    if frame.ToyBox and frame.ToyBox.SearchBox then
+        styleInputBox(frame.ToyBox.SearchBox)
+    end
+    if frame.Heirlooms and frame.Heirlooms.SearchBox then
+        styleInputBox(frame.Heirlooms.SearchBox)
+    end
+
+    walkAndSkinControls(frame, 0)
+    if _G.RebuffedWardrobe then
+        walkAndSkinControls(_G.RebuffedWardrobe, 0)
+    end
+    chainRebuffedTabs()
+end
+
+local function buildRebuffedCollections()
+    local frame = _G.RebuffedCollectionsFrame
+    local cp = CP()
+    if not frame or frame._duiRebSkinned then return end
+    if not (cp and cp.BuildWindowChrome) then return end
+    frame._duiRebSkinned = true
+
+    nudgePanel(frame)
+    hideStockChrome(frame, "RebuffedCollectionsFrame")
+    rcChrome = cp.BuildWindowChrome(frame, 0, 0, 0, 0)
+
+    local closeBtn = _G.RebuffedCollectionsFrameCloseButton or frame.CloseButton
+    if closeBtn and cp.ModernizeCloseButton then
+        cp.ModernizeCloseButton(closeBtn, rcChrome)
+        closeBtn:SetFrameLevel((frame:GetFrameLevel() or 1) + 22)
+    end
+
+    polishRebuffedCollections()
+
+    frame:HookScript("OnShow", function()
+        if not IsModuleEnabled() then return end
+        polishRebuffedCollections()
+    end)
+
+    if frame.SetTab and not frame._duiRebSetTabHooked then
+        frame._duiRebSetTabHooked = true
+        hooksecurefunc(frame, "SetTab", function()
+            if IsModuleEnabled() then
+                polishRebuffedCollections()
+            end
+        end)
+    end
+end
+
 local function safeRun(label, fn)
     local ok, err = pcall(fn)
     if not ok and addon.Error then
@@ -638,12 +784,19 @@ boot:SetScript("OnEvent", function(_, event, name)
         if IsAddOnLoaded("Blizzard_ItemAlterationUI") then
             safeRun("Transmogrify", buildTransmogFrame)
         end
+        if _G.RebuffedCollectionsFrame then
+            safeRun("RebuffedCollections", buildRebuffedCollections)
+        end
     elseif event == "ADDON_LOADED" then
         if name == "Blizzard_PetJournal" then
             safeRun("PetJournal", buildPetJournal)
         elseif name == "Blizzard_ItemAlterationUI" then
             safeRun("Transmogrify", buildTransmogFrame)
-        elseif pjChrome and type(name) == "string" then
+        end
+        if _G.RebuffedCollectionsFrame and not _G.RebuffedCollectionsFrame._duiRebSkinned then
+            safeRun("RebuffedCollections", buildRebuffedCollections)
+        end
+        if pjChrome and type(name) == "string" then
             local lower = strlower(name)
             if lower:find("collection") or lower:find("toy") or lower:find("heirloom") or lower:find("wardrobe") then
                 safeRun("PetJournalExtra", polishPetJournalContents)

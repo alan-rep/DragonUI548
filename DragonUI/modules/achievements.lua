@@ -165,7 +165,7 @@ local function styleSearchBox(eb)
     end
 end
 
-local function skinDropDown(dd)
+local function skinDropDown(dd, isCompact)
     if not dd or dd._duiAchDropSkinned then return end
     dd._duiAchDropSkinned = true
 
@@ -179,8 +179,12 @@ local function skinDropDown(dd)
     local bg = CreateFrame("Frame", nil, dd)
     bg:EnableMouse(false)
     bg:SetFrameLevel(math_max(0, (dd:GetFrameLevel() or 1) - 1))
-    bg:SetPoint("TOPLEFT", dd, "TOPLEFT", 16, -2)
-    bg:SetPoint("BOTTOMRIGHT", dd, "BOTTOMRIGHT", -16, 4)
+    if isCompact then
+        bg:SetAllPoints(dd)
+    else
+        bg:SetPoint("TOPLEFT", dd, "TOPLEFT", 16, -2)
+        bg:SetPoint("BOTTOMRIGHT", dd, "BOTTOMRIGHT", -16, 4)
+    end
     bg:SetBackdrop(INPUT_BACKDROP)
     bg:SetBackdropColor(0, 0, 0, 0.55)
     bg:SetBackdropBorderColor(0.4, 0.4, 0.4, 0.9)
@@ -189,8 +193,8 @@ local function skinDropDown(dd)
     local btn = name and _G[name .. "Button"]
     if btn then
         btn:ClearAllPoints()
-        btn:SetPoint("RIGHT", bg, "RIGHT", -2, 0)
-        btn:SetSize(18, 18)
+        btn:SetPoint("RIGHT", bg, "RIGHT", -1, 0)
+        btn:SetSize(isCompact and 16 or 18, isCompact and 16 or 18)
         local fAtlas = addon.ForeverAtlas
         if addon.ForeverUI and fAtlas and fAtlas["common-dropdown-a-button"] then
             local function setBtnTex(kind, atlasName, blend)
@@ -199,6 +203,9 @@ local function skinDropDown(dd)
                 btn["Set" .. kind .. "Texture"](btn, info[1])
                 local t = btn["Get" .. kind .. "Texture"](btn)
                 if t then
+                    -- XML defines 24x24 RIGHT-anchored state textures; pin all states to btn so clicks never jump.
+                    t:ClearAllPoints()
+                    t:SetAllPoints(btn)
                     t:SetTexCoord(info[4], info[5], info[6], info[7])
                     if blend then t:SetBlendMode(blend) end
                 end
@@ -215,8 +222,12 @@ local function skinDropDown(dd)
     local text = name and _G[name .. "Text"]
     if text then
         text:ClearAllPoints()
-        text:SetPoint("LEFT", bg, "LEFT", 8, 0)
-        text:SetPoint("RIGHT", bg, "RIGHT", -24, 0)
+        text:SetPoint("LEFT", bg, "LEFT", 6, 0)
+        if btn then
+            text:SetPoint("RIGHT", btn, "LEFT", -2, 0)
+        else
+            text:SetPoint("RIGHT", bg, "RIGHT", -20, 0)
+        end
         text:SetJustifyH("LEFT")
     end
 end
@@ -244,6 +255,7 @@ end
 
 local headerBadge
 local repositioningFilterDD
+local filterMenuHooked
 
 local function anchorFilterDropDown()
     local filterDD = _G.AchievementFrameFilterDropDown
@@ -251,16 +263,36 @@ local function anchorFilterDropDown()
     if not (filterDD and chrome and frame) then return end
     if repositioningFilterDD then return end
     repositioningFilterDD = true
-    filterDD:SetHeight(22)
+    filterDD:SetSize(116, 18)
     filterDD:ClearAllPoints()
-    filterDD:SetPoint("TOPRIGHT", chrome, "TOPRIGHT", -14, 1)
+    filterDD:SetPoint("TOPRIGHT", chrome, "TOPRIGHT", -28, -2)
     filterDD:SetFrameLevel((frame:GetFrameLevel() or 1) + 16)
     if filterDD._duiAchDropBg then
         filterDD._duiAchDropBg:ClearAllPoints()
-        filterDD._duiAchDropBg:SetPoint("TOPLEFT", filterDD, "TOPLEFT", 16, -2)
-        filterDD._duiAchDropBg:SetPoint("BOTTOMRIGHT", filterDD, "BOTTOMRIGHT", -16, 2)
+        filterDD._duiAchDropBg:SetAllPoints(filterDD)
+    end
+    local mouseOver = _G.AchievementFrameFilterDropDownMouseOver
+    if mouseOver then
+        mouseOver:ClearAllPoints()
+        mouseOver:SetAllPoints(filterDD)
     end
     repositioningFilterDD = false
+end
+
+local function hookFilterMenuAnchor()
+    if filterMenuHooked or not _G.ToggleDropDownMenu then return end
+    filterMenuHooked = true
+    hooksecurefunc("ToggleDropDownMenu", function(level, _, dropDownFrame)
+        if not IsModuleEnabled() then return end
+        if (level or 1) ~= 1 then return end
+        local filterDD = _G.AchievementFrameFilterDropDown
+        if dropDownFrame ~= filterDD or not (filterDD and filterDD._duiAchDropBg) then return end
+        local list = _G.DropDownList1
+        if list and list:IsShown() then
+            list:ClearAllPoints()
+            list:SetPoint("TOPLEFT", filterDD._duiAchDropBg, "BOTTOMLEFT", 0, -2)
+        end
+    end)
 end
 
 local function updateHeaderBadgeLayout()
@@ -270,17 +302,17 @@ local function updateHeaderBadgeLayout()
     if not (title and points) then return end
 
     local ptsW = points:GetStringWidth() or 24
-    local badgeW = math_max(40, math_floor(ptsW + 26))
+    local badgeW = math_max(40, math_floor(ptsW + 24))
     headerBadge:SetWidth(badgeW)
 
-    -- Center title + score badge vertically inside the 21px header bar, balanced against the right dropdown
-    local shiftX = -math_floor((badgeW + 6) / 2) - 10
+    -- Center title + score badge dead-center vertically (y=-11 inside 21px top bar) and horizontally
+    local shiftX = -math_floor((badgeW + 8) / 2)
     title:ClearAllPoints()
-    title:SetPoint("TOP", chrome, "TOP", shiftX, -6)
+    title:SetPoint("CENTER", chrome, "TOP", shiftX, -11)
     title:SetJustifyH("CENTER")
 
     headerBadge:ClearAllPoints()
-    headerBadge:SetPoint("LEFT", title, "RIGHT", 6, 0)
+    headerBadge:SetPoint("LEFT", title, "RIGHT", 8, 0)
 end
 
 local function dressHeader()
@@ -300,7 +332,7 @@ local function dressHeader()
     if points and frame then
         if not headerBadge then
             headerBadge = CreateFrame("Frame", nil, frame)
-            headerBadge:SetHeight(17)
+            headerBadge:SetHeight(16)
             headerBadge:SetFrameLevel((frame:GetFrameLevel() or 1) + 14)
             headerBadge:SetBackdrop({
                 bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
@@ -312,7 +344,7 @@ local function dressHeader()
             headerBadge:SetBackdropBorderColor(0.85, 0.68, 0.25, 0.95)
 
             local icon = headerBadge:CreateTexture(nil, "ARTWORK")
-            icon:SetSize(13, 13)
+            icon:SetSize(12, 12)
             icon:SetPoint("LEFT", headerBadge, "LEFT", 5, 0)
             icon:SetTexture("Interface\\AchievementFrame\\UI-Achievement-TinyShield")
             icon:SetTexCoord(0, 0.625, 0, 0.625)
@@ -341,7 +373,7 @@ local function dressHeader()
         updateHeaderBadgeLayout()
     elseif title then
         title:ClearAllPoints()
-        title:SetPoint("TOP", chrome, "TOP", 0, -6)
+        title:SetPoint("CENTER", chrome, "TOP", 0, -11)
         title:SetJustifyH("CENTER")
     end
 
@@ -355,6 +387,7 @@ local function dressHeader()
                 end
             end)
         end
+        hookFilterMenuAnchor()
         anchorFilterDropDown()
     end
 end
@@ -450,10 +483,10 @@ local function polishAchievements(frame)
     if chrome and cp and cp.TintWindowChrome then
         cp.TintWindowChrome(chrome)
     end
-    dressHeader()
     if _G.AchievementFrameFilterDropDown then
-        skinDropDown(_G.AchievementFrameFilterDropDown)
+        skinDropDown(_G.AchievementFrameFilterDropDown, true)
     end
+    dressHeader()
     if _G.AchievementFrameSearchBox then
         styleSearchBox(_G.AchievementFrameSearchBox)
     end

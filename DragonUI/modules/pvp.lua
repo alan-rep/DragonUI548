@@ -210,12 +210,45 @@ end
 
 local function isDropDownFrame(frame)
     if not frame then return false end
+    -- Skip invisible popup-only MENU dropdowns (e.g. IncludedBattlegroundsDropDown, ArenaInviteMenu)
+    if frame.displayMode == "MENU" then return false end
+    if frame.IsShown and not frame:IsShown() then return false end
+    local name = frame.GetName and frame:GetName()
+    if name and (name == "IncludedBattlegroundsDropDown" or name == "ArenaTeamMemberDropDown" or name:find("Menu")) then
+        return false
+    end
     if frame.Left and frame.Middle and frame.Right and frame.Button then
         return true
     end
-    local name = frame.GetName and frame:GetName()
     if not name or name == "" then return false end
     return (_G[name .. "Left"] and _G[name .. "Middle"] and _G[name .. "Right"] and _G[name .. "Button"]) and true or false
+end
+
+local function hideMenuDropDown(dd)
+    if not dd then return end
+    local name = dd.GetName and dd:GetName()
+    if name then
+        for _, suffix in ipairs({ "Left", "Middle", "Right" }) do
+            neuterTexture(_G[name .. suffix])
+        end
+        local btn = _G[name .. "Button"]
+        if btn and btn.Hide then
+            btn:SetAlpha(0)
+            btn:Hide()
+            btn:EnableMouse(false)
+        end
+    end
+    for _, key in ipairs({ "Left", "Middle", "Right" }) do
+        neuterTexture(dd[key])
+    end
+    if dd.Button and dd.Button.Hide then
+        dd.Button:SetAlpha(0)
+        dd.Button:Hide()
+        dd.Button:EnableMouse(false)
+    end
+    if dd._duiPVPDropBg then
+        dd._duiPVPDropBg:Hide()
+    end
 end
 
 local function walkAndSkinControls(root, depth)
@@ -267,6 +300,9 @@ local function polishPVPContents(frame)
             end
         end
     end
+
+    -- IncludedBattlegroundsDropDown is a hidden MENU anchor next to DiceButton; keep its stock arrow/cap hidden.
+    hideMenuDropDown(_G.IncludedBattlegroundsDropDown)
 
     if _G.HonorFrameTypeDropDown then
         skinDropDown(_G.HonorFrameTypeDropDown)
