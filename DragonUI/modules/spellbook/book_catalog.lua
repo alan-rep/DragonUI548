@@ -262,7 +262,7 @@ end
 -- Reads what the window lists now (its filters and folded headers decide); never touches them.
 function Book.ReadTrainer()
     if isMoP then return end
-    if not (addon:IsModuleEnabled("spellbook") or addon:IsModuleEnabled("levelupenhance")) then return end
+    if not addon:IsModuleEnabled("spellbook") then return end
     if IsTradeskillTrainer() then return end
     local levels = serverLevels(true)
     if not levels then return end

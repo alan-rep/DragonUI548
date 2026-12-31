@@ -190,6 +190,20 @@ do
         return nextID
     end
 
+    -- Copy ItemSlot methods directly onto the button instead of replacing its
+    -- metatable via self:Bind(). Replacing a ContainerFrameItemButtonTemplate's
+    -- metatable with an addon table forces Blizzard's secure ContainerFrameItemButton_OnClick
+    -- to resolve GetParent/GetID through a tainted __index table, tainting UseContainerItem()
+    -- and causing ADDON_ACTION_FORBIDDEN ('UNKNOWN()') on protected item uses.
+    local function MixinItemSlot(button)
+        for k, v in pairs(ItemSlot) do
+            if type(v) == "function" and k ~= "New" and k ~= "Bind" then
+                button[k] = v
+            end
+        end
+        return button
+    end
+
     function ItemSlot:New()
         local item = next(unused)
         if item then
@@ -198,7 +212,7 @@ do
         end
 
         local itemID = self:GetNextItemSlotID()
-        local item = self:Bind(CreateFrame("Button", format("DragonUI_BagsterItem%d", itemID), nil, "ContainerFrameItemButtonTemplate"))
+        local item = MixinItemSlot(CreateFrame("Button", format("DragonUI_BagsterItem%d", itemID), nil, "ContainerFrameItemButtonTemplate"))
 
         local name = item:GetName()
         item:SetID(itemID)

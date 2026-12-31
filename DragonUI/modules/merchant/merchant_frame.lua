@@ -818,7 +818,15 @@ local function onFirstMerchantShow(listener)
         -- Retexturing the anvils dropped the grey OnShow gave them; these put it back.
         if _G.MerchantFrame_UpdateCanRepairAll then MerchantFrame_UpdateCanRepairAll() end
         if _G.MerchantFrame_UpdateGuildBankRepair then MerchantFrame_UpdateGuildBankRepair() end
-        if _G.MerchantFrame_Update then MerchantFrame_Update() end
+        -- Sync DragonUI visuals directly instead of calling Blizzard's MerchantFrame_Update(),
+        -- which would taint MerchantFrame state read by ContainerFrameItemButton_OnClick.
+        syncWindow()
+        if _G.MerchantFrame.selectedTab == 2 then
+            afterBuybackInfo()
+        else
+            afterMerchantInfo()
+        end
+        arrangeRepairCluster()
     else
         syncWindow()
     end

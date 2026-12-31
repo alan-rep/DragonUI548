@@ -208,11 +208,6 @@ local defaults = {
                 relativePoint = "CENTER",
                 custom_position = false
             },
-            levelupenhance = {
-                anchor = "TOP",
-                posX = 0,
-                posY = -180
-            },
             personalresource = {
                 anchor = "CENTER",
                 posX = 0,
@@ -248,15 +243,6 @@ local defaults = {
             hide_alt_power = false, -- Druid mana while shapeshifted
             class_color = false,  -- Health bar in the class colour
             bar_text = false,     -- Percentage and value on the bars
-        },
-        -- Level-up banner (the enable flag is modules.levelupenhance.enabled; position in widgets.levelupenhance)
-        levelupenhance = {
-            scale = 1,            -- Banner and list scale (0.6-1.6)
-            show_unlocks = true,  -- Show what the level unlocks (abilities, features, dungeons, raids, battlegrounds)
-            auto_expand = true,   -- Open the list on its own, as retail shows the unlocks without a click
-            unlock_style = "banner", -- banner: one at a time inside the banner, as retail | list: a list under it
-            chat_unlocks = true,  -- Print the unlocks in the windows that get the level-up message
-            pet_levelup = true,   -- Banner when a hunter pet levels up
         },
         -- Combo points (the enable flag is modules.combopoints.enabled)
         combopoints = {
@@ -1060,9 +1046,6 @@ local defaults = {
             },
             keypress = {
                 enabled = false -- Fire action-bar abilities on key down instead of key release (inspired by SnowfallKeyPress)
-            },
-            levelupenhance = {
-                enabled = true, -- Enhanced level-up notification with animated frame
             },
             personalresource = {
                 enabled = false, -- Small health and power bar under the character (settings in editor mode)
