@@ -109,6 +109,12 @@
     <Include file="auctionhouse\auctionhouse.xml"/>
     <Script file="lfg.lua"/>
 
+    <!-- Retail-style MoP 5.4.8 window reskins: PvP, Quest Log, Dungeon Journal, Achievements -->
+    <Script file="pvp.lua"/>
+    <Script file="questlog.lua"/>
+    <Script file="encounterjournal.lua"/>
+    <Script file="achievements.lua"/>
+
     <!-- Spellbook module (own window; takes over the book's keys, micro button and Blizzard's frame after login) -->
     <Include file="spellbook\spellbook.xml"/>
     <!-- Professions module (Forever professions window built on Blizzard's TradeSkillFrame) -->
