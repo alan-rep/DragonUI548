@@ -247,6 +247,21 @@ local defaults = {
                 anchor = "TOP",
                 posX = 0,
                 posY = -184
+            },
+            cdm_essential = {
+                anchor = "CENTER",
+                posX = 0,
+                posY = -145
+            },
+            cdm_utility = {
+                anchor = "CENTER",
+                posX = 0,
+                posY = -195
+            },
+            cdm_buffs = {
+                anchor = "CENTER",
+                posX = 0,
+                posY = -98
             }
         },
         -- Personal Resource Display: settings (the enable flag is modules.personalresource.enabled)
@@ -1646,6 +1661,17 @@ local defaults = {
                 warningScale = 100,
                 warningShowIcons = true,
                 suppressDBM = true, -- Hide DBM's own timer bars while Boss Timers is active
+            },
+            cooldownviewer = {
+                enabled = false, -- Retail-style Cooldown Manager (Essential, Utility, Tracked Buffs)
+                showEssential = true,
+                showUtility = true,
+                showBuffs = true,
+                visibility = "always", -- "always" | "incombat" | "target"
+                iconSize = 40,
+                spacing = 4,
+                showTimer = true,
+                desaturate = true,
             },
         },
 

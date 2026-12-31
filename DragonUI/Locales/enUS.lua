@@ -1227,3 +1227,14 @@ L["Auction House"] = true
 L["Retail-style frame, tabs, and buttons for the Auction House window"] = true
 L["Group Finder"] = true
 L["Retail-style frame, tabs, and buttons for the Group Finder (Dungeons, Raids, Scenarios, and PvP)"] = true
+
+-- Cooldown Manager (MoP 5.4.8)
+L["Cooldown Manager"] = true
+L["Retail-style Essential Cooldowns, Utility Cooldowns, and Tracked Buffs for MoP 5.4.8"] = true
+L["CDMEssential"] = "Essential Cooldowns"
+L["CDMUtility"] = "Utility Cooldowns"
+L["CDMBuffs"] = "Tracked Buffs"
+L["Enable Cooldown Manager first in DragonUI Options > Enhancements."] = true
+L["Cooldown Manager test mode enabled (run /duicdm test again to stop)."] = true
+L["Cooldown Manager test mode disabled."] = true
+L["Toggle Cooldown Manager preview mode."] = true

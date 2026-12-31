@@ -1049,6 +1049,140 @@ local function BuildEnhancementsTab(scroll)
         end,
         disabled = function() return not IsBossModsEnabled() end,
     })
+
+    -- ====================================================================
+    -- COOLDOWN MANAGER
+    -- ====================================================================
+    C:AddSpacer(scroll)
+    local cdmSection = C:AddSection(scroll, LO["Cooldown Manager"] or "Cooldown Manager")
+
+    C:AddDescription(cdmSection, LO["Retail-style Essential Cooldowns, Utility Cooldowns, and Tracked Buffs for all 11 MoP classes and 34 specializations. Position the 3 bars in DragonUI Edit Mode, or run /duicdm test."]
+        or "Retail-style Essential Cooldowns, Utility Cooldowns, and Tracked Buffs for all 11 MoP classes and 34 specializations. Position the 3 bars in DragonUI Edit Mode, or run /duicdm test.")
+
+    local function IsCDMEnabled() return IsEnabled("cooldownviewer") end
+    local function ApplyCDM()
+        if addon.CooldownViewer and addon.CooldownViewer.ApplyConfig then
+            addon.CooldownViewer.ApplyConfig()
+        end
+    end
+
+    C:AddToggle(cdmSection, {
+        label = LO["Enable Cooldown Manager"] or "Enable Cooldown Manager",
+        desc = LO["Display Retail-style Essential, Utility, and Buff cooldown bars tailored to your MoP specialization."]
+            or "Display Retail-style Essential, Utility, and Buff cooldown bars tailored to your MoP specialization.",
+        getFunc = IsCDMEnabled,
+        setFunc = function(val)
+            EnsureModuleTable("cooldownviewer").enabled = val
+            if addon.RefreshCooldownViewerSystem then addon.RefreshCooldownViewerSystem() end
+            Panel:SelectTab("enhancements")
+        end,
+        requiresReload = false,
+    })
+
+    C:AddToggle(cdmSection, {
+        label = LO["Show Essential Cooldowns"] or "Show Essential Cooldowns",
+        getFunc = function() return GetModuleField("cooldownviewer", "showEssential") ~= false end,
+        setFunc = function(val)
+            EnsureModuleTable("cooldownviewer").showEssential = val
+            ApplyCDM()
+        end,
+        disabled = function() return not IsCDMEnabled() end,
+        requiresReload = false,
+    })
+
+    C:AddToggle(cdmSection, {
+        label = LO["Show Utility Cooldowns"] or "Show Utility Cooldowns",
+        getFunc = function() return GetModuleField("cooldownviewer", "showUtility") ~= false end,
+        setFunc = function(val)
+            EnsureModuleTable("cooldownviewer").showUtility = val
+            ApplyCDM()
+        end,
+        disabled = function() return not IsCDMEnabled() end,
+        requiresReload = false,
+    })
+
+    C:AddToggle(cdmSection, {
+        label = LO["Show Tracked Buffs"] or "Show Tracked Buffs",
+        getFunc = function() return GetModuleField("cooldownviewer", "showBuffs") ~= false end,
+        setFunc = function(val)
+            EnsureModuleTable("cooldownviewer").showBuffs = val
+            ApplyCDM()
+        end,
+        disabled = function() return not IsCDMEnabled() end,
+        requiresReload = false,
+    })
+
+    C:AddDropdown(cdmSection, {
+        label = LO["Visibility"] or "Visibility",
+        values = {
+            ["always"]   = LO["Always"] or "Always",
+            ["incombat"] = LO["In Combat"] or "In Combat",
+            ["target"]   = LO["Combat or Target"] or "Combat or Target",
+        },
+        getFunc = function() return GetModuleField("cooldownviewer", "visibility") or "always" end,
+        setFunc = function(val)
+            EnsureModuleTable("cooldownviewer").visibility = val
+            ApplyCDM()
+        end,
+        disabled = function() return not IsCDMEnabled() end,
+        width = 200,
+    })
+
+    C:AddSlider(cdmSection, {
+        label = LO["Icon Size (px)"] or "Icon Size (px)",
+        min = 24, max = 64, step = 2,
+        getFunc = function() return tonumber(GetModuleField("cooldownviewer", "iconSize")) or 40 end,
+        setFunc = function(val)
+            EnsureModuleTable("cooldownviewer").iconSize = val
+            ApplyCDM()
+        end,
+        disabled = function() return not IsCDMEnabled() end,
+    })
+
+    C:AddSlider(cdmSection, {
+        label = LO["Icon Spacing (px)"] or "Icon Spacing (px)",
+        min = 0, max = 16, step = 1,
+        getFunc = function() return tonumber(GetModuleField("cooldownviewer", "spacing")) or 4 end,
+        setFunc = function(val)
+            EnsureModuleTable("cooldownviewer").spacing = val
+            ApplyCDM()
+        end,
+        disabled = function() return not IsCDMEnabled() end,
+    })
+
+    C:AddToggle(cdmSection, {
+        label = LO["Show Countdown Numbers"] or "Show Countdown Numbers",
+        getFunc = function() return GetModuleField("cooldownviewer", "showTimer") ~= false end,
+        setFunc = function(val)
+            EnsureModuleTable("cooldownviewer").showTimer = val
+            ApplyCDM()
+        end,
+        disabled = function() return not IsCDMEnabled() end,
+        requiresReload = false,
+    })
+
+    C:AddToggle(cdmSection, {
+        label = LO["Desaturate on Cooldown"] or "Desaturate on Cooldown",
+        getFunc = function() return GetModuleField("cooldownviewer", "desaturate") ~= false end,
+        setFunc = function(val)
+            EnsureModuleTable("cooldownviewer").desaturate = val
+            ApplyCDM()
+        end,
+        disabled = function() return not IsCDMEnabled() end,
+        requiresReload = false,
+    })
+
+    C:AddButton(cdmSection, {
+        label = LO["Test Cooldown Manager"] or "Test Cooldown Manager",
+        desc = LO["Toggles preview icons with sample cooldowns and buffs to help you position the bars."]
+            or "Toggles preview icons with sample cooldowns and buffs to help you position the bars.",
+        callback = function()
+            if addon.CooldownViewer and addon.CooldownViewer.RunTest then
+                addon.CooldownViewer.RunTest()
+            end
+        end,
+        disabled = function() return not IsCDMEnabled() end,
+    })
 end
 
 -- Register the tab (order 11 = after Quest Tracker, before Profiles)

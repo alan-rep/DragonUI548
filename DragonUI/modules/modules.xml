@@ -169,4 +169,7 @@
 
     <!-- Retail-style Boss Timers & Encounter Warnings (DBM 5.4.10) -->
     <Include file="bossmods\bossmods.xml"/>
+
+    <!-- Retail-style Cooldown Manager (MoP 5.4.8, 11 classes / 34 specs) -->
+    <Include file="cooldownviewer\cooldownviewer.xml"/>
 </Ui>

@@ -1,0 +1,4 @@
+<Ui xmlns="http://www.blizzard.com/wow/ui/">
+    <Script file="cdm_mop_db.lua"/>
+    <Script file="cdm_core.lua"/>
+</Ui>

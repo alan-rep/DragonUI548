@@ -2038,3 +2038,20 @@ L["Icon Size (%)"] = true
 L["Rail Length (px)"] = true
 L["Test Boss Timers & Warnings"] = true
 L["Spawns sample encounter timers and warning banners to test your layout."] = true
+
+-- Cooldown Manager (MoP 5.4.8)
+L["Cooldown Manager"] = true
+L["Retail-style Essential Cooldowns, Utility Cooldowns, and Tracked Buffs for all 11 MoP classes and 34 specializations. Position the 3 bars in DragonUI Edit Mode, or run /duicdm test."] = true
+L["Enable Cooldown Manager"] = true
+L["Display Retail-style Essential, Utility, and Buff cooldown bars tailored to your MoP specialization."] = true
+L["Show Essential Cooldowns"] = true
+L["Show Utility Cooldowns"] = true
+L["Show Tracked Buffs"] = true
+L["In Combat"] = true
+L["Combat or Target"] = true
+L["Icon Size (px)"] = true
+L["Icon Spacing (px)"] = true
+L["Show Countdown Numbers"] = true
+L["Desaturate on Cooldown"] = true
+L["Test Cooldown Manager"] = true
+L["Toggles preview icons with sample cooldowns and buffs to help you position the bars."] = true
