@@ -187,6 +187,70 @@ local function refresh()
     paintArt()
 end
 
+local IS_MOP = (select(4, GetBuildInfo()) or 0) >= 50000
+
+local MOP_STOCK_KEYS = {
+    "Bg", "TitleBg", "TopTileStreaks", "PortraitFrame",
+    "TopBorder", "BottomBorder", "LeftBorder", "RightBorder",
+    "TopLeftCorner", "TopRightCorner", "BotLeftCorner", "BotRightCorner",
+    "BtnCornerLeft", "BtnCornerRight", "ButtonBottomBorder",
+}
+
+local function neuterMoPTexture(tex)
+    if not tex or tex._duiDressUpHidden then return end
+    if tex.GetObjectType and tex:GetObjectType() ~= "Texture" then return end
+    tex._duiDressUpHidden = true
+    tex:SetAlpha(0)
+    tex:Hide()
+    tex.Show = tex.Hide
+end
+
+local function buildMoP(frame)
+    if not (CP and CP.BuildWindowChrome) then return end
+    for _, key in ipairs(MOP_STOCK_KEYS) do
+        neuterMoPTexture(_G["DressUpFrame" .. key])
+        neuterMoPTexture(frame[key])
+    end
+
+    chrome = CP.BuildWindowChrome(frame, 0, 0, 0, 0)
+    CP.TintWindowChrome(chrome)
+
+    local portrait = _G.DressUpFramePortrait or frame.portrait
+    if portrait then
+        if portrait.SetDrawLayer then portrait:SetDrawLayer("ARTWORK", 1) end
+        if CP.FitWindowPortrait then CP.FitWindowPortrait(portrait, chrome) end
+    end
+
+    local title = _G.DressUpFrameTitleText or frame.TitleText
+    if title then
+        title:ClearAllPoints()
+        title:SetPoint("TOPLEFT", chrome, "TOPLEFT", 58, -5)
+        title:SetPoint("TOPRIGHT", chrome, "TOPRIGHT", -26, -5)
+        title:SetHeight(16)
+        title:SetJustifyH("CENTER")
+    end
+
+    local closeBtn = _G.DressUpFrameCloseButton or frame.CloseButton
+    if closeBtn and CP.ModernizeCloseButton then
+        CP.ModernizeCloseButton(closeBtn, chrome)
+        closeBtn:SetFrameLevel((frame:GetFrameLevel() or 1) + 22)
+    end
+
+    if addon.SkinRedButton then
+        if _G.DressUpFrameResetButton then addon.SkinRedButton(_G.DressUpFrameResetButton) end
+        if _G.DressUpFrameCancelButton then addon.SkinRedButton(_G.DressUpFrameCancelButton) end
+    end
+
+    if CP.StyleModelButton then
+        if _G.DressUpModelRotateLeftButton then CP.StyleModelButton(_G.DressUpModelRotateLeftButton, "common-icon-rotateright") end
+        if _G.DressUpModelRotateRightButton then CP.StyleModelButton(_G.DressUpModelRotateRightButton, "common-icon-rotateleft") end
+    end
+
+    frame:HookScript("OnShow", function()
+        if chrome and CP.TintWindowChrome then CP.TintWindowChrome(chrome) end
+    end)
+end
+
 -- ezCollections swaps in its own 450x545 retail window under the same global names.
 local function isStockFrame(frame)
     return math.abs(frame:GetWidth() - STOCK_W) < 1 and math.abs(frame:GetHeight() - STOCK_H) < 1
@@ -194,7 +258,13 @@ end
 
 local function build()
     local frame = _G.DressUpFrame
-    if not frame or frame._duiSkinned or not isStockFrame(frame) then return end
+    if not frame or frame._duiSkinned then return end
+    if IS_MOP then
+        frame._duiSkinned = true
+        buildMoP(frame)
+        return
+    end
+    if not isStockFrame(frame) then return end
     frame._duiSkinned = true
 
     hideStockArt(frame)
