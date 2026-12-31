@@ -339,6 +339,21 @@ local function build()
             end)
         end
     end
+
+    if _G.ToggleDropDownMenu and not frame._duiEJDropMenuHooked then
+        frame._duiEJDropMenuHooked = true
+        hooksecurefunc("ToggleDropDownMenu", function(level, _, dropDownFrame)
+            if not IsModuleEnabled() then return end
+            if (level or 1) ~= 1 then return end
+            local tierDD = _G.EncounterJournalInstanceSelectTierDropDown
+            if not tierDD or dropDownFrame ~= tierDD then return end
+            local list = _G.DropDownList1
+            if list and list:IsShown() then
+                list:ClearAllPoints()
+                list:SetPoint("TOPLEFT", tierDD._duiEJDropBg or tierDD, "BOTTOMLEFT", 0, -2)
+            end
+        end)
+    end
 end
 
 local function safeBuild()

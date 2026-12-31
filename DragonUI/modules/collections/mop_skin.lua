@@ -271,31 +271,144 @@ local function styleRotatePair(leftBtn, rightBtn)
 end
 
 -- ============================================================================
--- 1. Blizzard_PetJournal (PetJournalParent: Mounts, Pets, Appearances/Wardrobe)
+-- 1. Blizzard_PetJournal (PetJournalParent: Mounts, Pets, ToyBox, Heirlooms, Appearances)
 -- ============================================================================
 local pjChrome
+local polishPetJournalContents
+
+local function isBottomTabCandidate(btn)
+    if not (btn and btn.GetObjectType and btn:GetObjectType() == "Button") then return false end
+    if not btn:IsShown() then return false end
+    local name = btn.GetName and btn:GetName() or ""
+    local lower = strlower(name)
+    if lower:find("close") or lower:find("portrait") or lower:find("rotate") or lower:find("filter") then
+        return false
+    end
+    if name ~= "" and _G[name .. "Left"] and _G[name .. "Middle"] and _G[name .. "Right"] then
+        return true
+    end
+    if btn.Left and btn.Middle and btn.Right then
+        return true
+    end
+    if lower:find("tab%d*$") then
+        return true
+    end
+    return false
+end
+
+local function ensureNamedTabPieces(tab)
+    -- CP.ReskinTab expects _G[name .. key]; if a server-added tab only stores tab.Left etc.
+    -- without global names, expose its regions under its global name so ReskinTab styles it identically.
+    local name = tab.GetName and tab:GetName()
+    if name and name ~= "" and _G[name .. "Left"] then
+        return true
+    end
+    if not (name and name ~= "") then
+        return false
+    end
+    for _, key in ipairs({ "Left", "Middle", "Right", "LeftDisabled", "MiddleDisabled", "RightDisabled", "Text" }) do
+        if not _G[name .. key] and tab[key] then
+            _G[name .. key] = tab[key]
+        end
+    end
+    return _G[name .. "Left"] ~= nil
+end
+
+local function stripStockTabHighlights(tab)
+    if not tab then return end
+    local name = tab.GetName and tab:GetName()
+    if name and name ~= "" then
+        for _, suffix in ipairs({ "LeftHighlight", "MiddleHighlight", "RightHighlight", "HighlightTexture" }) do
+            neuterTexture(_G[name .. suffix])
+        end
+    end
+    for _, key in ipairs({ "LeftHighlight", "MiddleHighlight", "RightHighlight" }) do
+        neuterTexture(tab[key])
+    end
+    local keep = {}
+    if tab._duiHighlight then
+        for _, tex in ipairs(tab._duiHighlight) do
+            keep[tex] = true
+        end
+    end
+    if tab.GetRegions then
+        local regions = { tab:GetRegions() }
+        for i = 1, #regions do
+            local reg = regions[i]
+            if reg and not keep[reg] and reg.GetObjectType and reg:GetObjectType() == "Texture" then
+                local layer = reg.GetDrawLayer and reg:GetDrawLayer()
+                if layer == "HIGHLIGHT" then
+                    neuterTexture(reg)
+                end
+            end
+        end
+    end
+end
 
 local function chainPetJournalTabs()
     local cp = CP()
     local frame = _G.PetJournalParent
     if not (frame and pjChrome and cp and cp.ReskinTab) then return end
 
-    local numTabs = math_max(frame.numTabs or 2, 5)
     local visible = {}
+    local seen = {}
+    local function addTab(tab)
+        if not (tab and tab:IsShown()) or seen[tab] then return end
+        seen[tab] = true
+        visible[#visible + 1] = tab
+    end
+
+    local numTabs = math_max(frame.numTabs or 2, 10)
     for i = 1, numTabs do
-        local tab = _G["PetJournalParentTab" .. i]
-        if tab and tab:IsShown() then
-            if not tab._duiColTabHooked then
-                tab._duiColTabHooked = true
-                tab:HookScript("OnShow", chainPetJournalTabs)
-                tab:HookScript("OnHide", chainPetJournalTabs)
-            end
-            tab._duiRelayout = chainPetJournalTabs
-            cp.ReskinTab(tab)
-            visible[#visible + 1] = tab
+        addTab(_G["PetJournalParentTab" .. i])
+    end
+    for i = 1, 10 do
+        local cTab = _G["CollectionsJournalTab" .. i]
+        if cTab and cTab:GetParent() == frame then
+            addTab(cTab)
         end
     end
+
+    -- Discover any custom server-added tabs (Toy Box, Heirlooms, Appearances/Wardrobe)
+    if frame.GetChildren then
+        local children = { frame:GetChildren() }
+        for i = 1, #children do
+            local child = children[i]
+            if not seen[child] and isBottomTabCandidate(child) then
+                addTab(child)
+            end
+        end
+    end
+
     if #visible == 0 then return end
+
+    -- Preserve left-to-right tab order (ID first if assigned, otherwise visual X coordinate)
+    table.sort(visible, function(a, b)
+        local idA = (a.GetID and a:GetID()) or 0
+        local idB = (b.GetID and b:GetID()) or 0
+        if idA > 0 and idB > 0 and idA ~= idB then
+            return idA < idB
+        end
+        return (a:GetLeft() or 0) < (b:GetLeft() or 0)
+    end)
+
+    for _, tab in ipairs(visible) do
+        if not tab._duiColTabHooked then
+            tab._duiColTabHooked = true
+            tab:HookScript("OnShow", chainPetJournalTabs)
+            tab:HookScript("OnHide", chainPetJournalTabs)
+            tab:HookScript("OnClick", function()
+                if IsModuleEnabled() and polishPetJournalContents then
+                    polishPetJournalContents()
+                end
+            end)
+        end
+        tab._duiRelayout = chainPetJournalTabs
+        if ensureNamedTabPieces(tab) then
+            cp.ReskinTab(tab)
+            stripStockTabHighlights(tab)
+        end
+    end
 
     local startX = cp.TAB_START_X or 11
     local gap = cp.TAB_GAP or 1
@@ -309,7 +422,8 @@ local function chainPetJournalTabs()
         for _, tab in ipairs(visible) do
             local newW = math_max(54, math_floor((tab:GetWidth() or 62) * scale))
             tab:SetWidth(newW)
-            local text = _G[tab:GetName() .. "Text"]
+            local tName = tab.GetName and tab:GetName()
+            local text = (tName and _G[tName .. "Text"]) or tab.Text
             if text then
                 text:SetWidth(math_max(28, newW - 16))
             end
@@ -328,7 +442,7 @@ local function chainPetJournalTabs()
     end
 end
 
-local function polishPetJournalContents()
+polishPetJournalContents = function()
     local frame = _G.PetJournalParent
     if not frame then return end
 
@@ -374,8 +488,14 @@ local function polishPetJournalContents()
     styleRotatePair(_G.PetJournalPetCardModelFrameRotateLeftButton, _G.PetJournalPetCardModelFrameRotateRightButton)
 
     -- Dynamic pass picks up all remaining buttons, search boxes, and dropdowns across every tab
-    -- (including any custom Appearances/Wardrobe tab added to PetJournalParent).
+    -- (including server-added Toy Box, Heirlooms, and Appearances/Wardrobe tabs).
     walkAndSkinControls(frame, 0)
+    for _, extraName in ipairs({ "ToyBox", "HeirloomsJournal", "WardrobeCollectionFrame", "CollectionsJournal" }) do
+        local extra = _G[extraName]
+        if extra and extra ~= frame then
+            walkAndSkinControls(extra, 0)
+        end
+    end
     chainPetJournalTabs()
 end
 
@@ -491,6 +611,11 @@ boot:SetScript("OnEvent", function(_, event, name)
             safeRun("PetJournal", buildPetJournal)
         elseif name == "Blizzard_ItemAlterationUI" then
             safeRun("Transmogrify", buildTransmogFrame)
+        elseif pjChrome and type(name) == "string" then
+            local lower = strlower(name)
+            if lower:find("collection") or lower:find("toy") or lower:find("heirloom") or lower:find("wardrobe") then
+                safeRun("PetJournalExtra", polishPetJournalContents)
+            end
         end
     end
 end)

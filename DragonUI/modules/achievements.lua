@@ -242,25 +242,120 @@ local function isRedSkinnableButton(btn)
     return false
 end
 
+local headerBadge
+
+local function updateHeaderBadgeLayout()
+    if not (chrome and headerBadge) then return end
+    local title = _G.AchievementFrameHeaderTitle
+    local points = _G.AchievementFrameHeaderPoints
+    if not (title and points) then return end
+
+    local ptsW = points:GetStringWidth() or 24
+    local badgeW = math_max(40, math_floor(ptsW + 28))
+    headerBadge:SetWidth(badgeW)
+
+    -- Center title + score badge together on the top header bar
+    local shiftX = -math_floor((badgeW + 8) / 2)
+    title:ClearAllPoints()
+    title:SetPoint("TOP", chrome, "TOP", shiftX, -5)
+    title:SetJustifyH("CENTER")
+
+    headerBadge:ClearAllPoints()
+    headerBadge:SetPoint("LEFT", title, "RIGHT", 8, 0)
+end
+
 local function dressHeader()
     if not chrome then return end
+    local frame = _G.AchievementFrame
     local title = _G.AchievementFrameHeaderTitle
     if title then
-        title:ClearAllPoints()
-        title:SetPoint("TOP", chrome, "TOP", 0, -5)
-        title:SetJustifyH("CENTER")
         if title.SetDrawLayer then title:SetDrawLayer("OVERLAY", 6) end
     end
-    local points = _G.AchievementFrameHeaderPoints
-    if points then
-        points:ClearAllPoints()
-        points:SetPoint("TOPLEFT", chrome, "TOPLEFT", 16, -5)
-        points:SetJustifyH("LEFT")
-        if points.SetDrawLayer then points:SetDrawLayer("OVERLAY", 6) end
-    end
+
     local shield = _G.AchievementFrameHeaderShieldStatusIcon
     if shield then
         neuterTexture(shield)
+    end
+
+    local points = _G.AchievementFrameHeaderPoints
+    if points and frame then
+        if not headerBadge then
+            headerBadge = CreateFrame("Frame", nil, frame)
+            headerBadge:SetHeight(18)
+            headerBadge:SetFrameLevel((frame:GetFrameLevel() or 1) + 14)
+            headerBadge:SetBackdrop({
+                bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
+                edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+                tile = true, tileSize = 16, edgeSize = 10,
+                insets = { left = 2, right = 2, top = 2, bottom = 2 },
+            })
+            headerBadge:SetBackdropColor(0.08, 0.06, 0.02, 0.88)
+            headerBadge:SetBackdropBorderColor(0.85, 0.68, 0.25, 0.95)
+
+            local icon = headerBadge:CreateTexture(nil, "ARTWORK")
+            icon:SetSize(14, 14)
+            icon:SetPoint("LEFT", headerBadge, "LEFT", 5, 0)
+            icon:SetTexture("Interface\\AchievementFrame\\UI-Achievement-TinyShield")
+            icon:SetTexCoord(0, 0.625, 0, 0.625)
+            headerBadge.icon = icon
+        end
+
+        points:SetParent(headerBadge)
+        points:ClearAllPoints()
+        points:SetPoint("LEFT", headerBadge.icon, "RIGHT", 3, 0)
+        points:SetJustifyH("LEFT")
+        if points.SetTextColor then
+            points:SetTextColor(1.0, 0.86, 0.25)
+        end
+        if points.SetDrawLayer then points:SetDrawLayer("OVERLAY", 7) end
+
+        if not points._duiAchSetTextHooked then
+            points._duiAchSetTextHooked = true
+            hooksecurefunc(points, "SetText", function()
+                if IsModuleEnabled() then
+                    updateHeaderBadgeLayout()
+                end
+            end)
+        end
+
+        headerBadge:Show()
+        updateHeaderBadgeLayout()
+    elseif title then
+        title:ClearAllPoints()
+        title:SetPoint("TOP", chrome, "TOP", 0, -5)
+        title:SetJustifyH("CENTER")
+    end
+end
+
+local function stripStockTabHighlights(tab)
+    if not tab then return end
+    local name = tab.GetName and tab:GetName()
+    if name then
+        for _, suffix in ipairs({ "LeftHighlight", "MiddleHighlight", "RightHighlight", "HighlightTexture" }) do
+            neuterTexture(_G[name .. suffix])
+        end
+    end
+    for _, key in ipairs({ "LeftHighlight", "MiddleHighlight", "RightHighlight" }) do
+        neuterTexture(tab[key])
+    end
+
+    local keep = {}
+    if tab._duiHighlight then
+        for _, tex in ipairs(tab._duiHighlight) do
+            keep[tex] = true
+        end
+    end
+    if tab.GetRegions then
+        local regions = { tab:GetRegions() }
+        for i = 1, #regions do
+            local reg = regions[i]
+            if reg and not keep[reg] and reg.GetObjectType and reg:GetObjectType() == "Texture" then
+                local layer = reg.GetDrawLayer and reg:GetDrawLayer()
+                if layer == "HIGHLIGHT" then
+                    neuterTexture(reg)
+                end
+            end
+        end
     end
 end
 
@@ -280,6 +375,7 @@ local function chainTabs()
             end
             tab._duiRelayout = chainTabs
             cp.ReskinTab(tab)
+            stripStockTabHighlights(tab)
             visible[#visible + 1] = tab
         end
     end
