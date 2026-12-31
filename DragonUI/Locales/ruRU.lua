@@ -1216,3 +1216,9 @@ L["Social Window"] = "Окно общения"
 L["Retail-style frame, tabs, and buttons for the Friends and Social window"] = "Рамка, вкладки и кнопки в стиле Retail для окна друзей и общения"
 L["Guild Window"] = "Окно гильдии"
 L["Retail-style frame, tabs, and buttons for the Guild window"] = "Рамка, вкладки и кнопки в стиле Retail для окна гильдии"
+
+-- Boss Timers Edit Mode Labels
+L["BossModsTimeline"] = "Таймеры боссов"
+L["BossModsWarnCritical"] = "Предупреждение босса - Критическое"
+L["BossModsWarnMedium"] = "Предупреждение босса - Среднее"
+L["BossModsWarnMinor"] = "Предупреждение босса - Низкое"

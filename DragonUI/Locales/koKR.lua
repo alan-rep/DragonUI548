@@ -1214,3 +1214,9 @@ L["Social Window"] = "커뮤니티 창"
 L["Retail-style frame, tabs, and buttons for the Friends and Social window"] = "친구 및 커뮤니티 창에 리테일 스타일 프레임, 탭, 버튼을 적용합니다"
 L["Guild Window"] = "길드 창"
 L["Retail-style frame, tabs, and buttons for the Guild window"] = "길드 창에 리테일 스타일 프레임, 탭, 버튼을 적용합니다"
+
+-- Boss Timers Edit Mode Labels
+L["BossModsTimeline"] = "우두머리 타이머"
+L["BossModsWarnCritical"] = "우두머리 경고 - 치명적"
+L["BossModsWarnMedium"] = "우두머리 경고 - 보통"
+L["BossModsWarnMinor"] = "우두머리 경고 - 낮음"

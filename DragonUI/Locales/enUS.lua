@@ -1215,3 +1215,9 @@ L["Social Window"] = true
 L["Retail-style frame, tabs, and buttons for the Friends and Social window"] = true
 L["Guild Window"] = true
 L["Retail-style frame, tabs, and buttons for the Guild window"] = true
+
+-- Boss Timers Edit Mode Labels
+L["BossModsTimeline"] = "Boss Timers"
+L["BossModsWarnCritical"] = "Boss Warning - Critical"
+L["BossModsWarnMedium"] = "Boss Warning - Medium"
+L["BossModsWarnMinor"] = "Boss Warning - Minor"

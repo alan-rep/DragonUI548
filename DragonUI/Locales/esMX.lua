@@ -1216,3 +1216,9 @@ L["Social Window"] = "Ventana Social"
 L["Retail-style frame, tabs, and buttons for the Friends and Social window"] = "Marco, pestañas y botones de estilo Retail para la ventana de Amigos y Social"
 L["Guild Window"] = "Ventana de Hermandad"
 L["Retail-style frame, tabs, and buttons for the Guild window"] = "Marco, pestañas y botones de estilo Retail para la ventana de Hermandad"
+
+-- Boss Timers Edit Mode Labels
+L["BossModsTimeline"] = "Temporizadores de jefe"
+L["BossModsWarnCritical"] = "Aviso de jefe - Crítico"
+L["BossModsWarnMedium"] = "Aviso de jefe - Medio"
+L["BossModsWarnMinor"] = "Aviso de jefe - Menor"

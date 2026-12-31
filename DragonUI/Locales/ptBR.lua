@@ -1147,3 +1147,9 @@ L["Social Window"] = "Janela Social"
 L["Retail-style frame, tabs, and buttons for the Friends and Social window"] = "Moldura, abas e botões no estilo Retail para a janela de Amigos e Social"
 L["Guild Window"] = "Janela de Guilda"
 L["Retail-style frame, tabs, and buttons for the Guild window"] = "Moldura, abas e botões no estilo Retail para a janela de Guilda"
+
+-- Boss Timers Edit Mode Labels
+L["BossModsTimeline"] = "Temporizadores de chefe"
+L["BossModsWarnCritical"] = "Aviso de chefe - Crítico"
+L["BossModsWarnMedium"] = "Aviso de chefe - Médio"
+L["BossModsWarnMinor"] = "Aviso de chefe - Menor"

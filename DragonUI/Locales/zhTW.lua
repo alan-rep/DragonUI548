@@ -1147,3 +1147,9 @@ L["Social Window"] = "社交視窗"
 L["Retail-style frame, tabs, and buttons for the Friends and Social window"] = "為好友與社交視窗套用正式服風格的邊框、標籤頁與按鈕"
 L["Guild Window"] = "公會視窗"
 L["Retail-style frame, tabs, and buttons for the Guild window"] = "為公會視窗套用正式服風格的邊框、標籤頁與按鈕"
+
+-- Boss Timers Edit Mode Labels
+L["BossModsTimeline"] = "首領計時器"
+L["BossModsWarnCritical"] = "首領警報 - 危急"
+L["BossModsWarnMedium"] = "首領警報 - 中等"
+L["BossModsWarnMinor"] = "首領警報 - 輕微"

@@ -1216,3 +1216,9 @@ L["Social Window"] = "Soziales-Fenster"
 L["Retail-style frame, tabs, and buttons for the Friends and Social window"] = "Fensterrahmen, Reiter und Schaltflächen im Retail-Stil für das Freunde- und Soziales-Fenster"
 L["Guild Window"] = "Gildenfenster"
 L["Retail-style frame, tabs, and buttons for the Guild window"] = "Fensterrahmen, Reiter und Schaltflächen im Retail-Stil für das Gildenfenster"
+
+-- Boss Timers Edit Mode Labels
+L["BossModsTimeline"] = "Boss-Timer"
+L["BossModsWarnCritical"] = "Boss-Warnung - Kritisch"
+L["BossModsWarnMedium"] = "Boss-Warnung - Mittel"
+L["BossModsWarnMinor"] = "Boss-Warnung - Gering"
