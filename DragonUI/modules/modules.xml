@@ -137,9 +137,6 @@
     <Script file="versioncheck_signature.lua"/>
     <Script file="versioncheck.lua"/>
 
-    <!-- Level Up Enhance (level-up banner with the unlocks list; reads spellbook\trainerdata.lua) -->
-    <Include file="levelupenhance\levelupenhance.xml"/>
-
     <!-- Low HP Alert (screen-edge flash and sound on low health) -->
     <Script file="hp_low_alert.lua"/>
 
