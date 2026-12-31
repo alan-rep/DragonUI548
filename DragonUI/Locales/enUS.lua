@@ -1312,3 +1312,13 @@ L["Total Price"] = true
 L["Usable Items Only"] = true
 L["Very Long Duration"] = true
 L["You have no bids."] = true
+
+-- MoP 5.4.8 Window Skins (PvP, Quest Log, Dungeon Journal, Achievements)
+L["Player vs. Player"] = true
+L["Retail-style frame, dropdowns, and buttons for the PvP window"] = true
+L["Quest Log"] = true
+L["Retail-style frame and buttons for the Quest Log and Quest Detail windows"] = true
+L["Dungeon Journal"] = true
+L["Retail-style frame, search bar, dropdowns, and buttons for the Dungeon Journal"] = true
+L["Achievements"] = true
+L["Retail-style frame, tabs, and dropdowns for the Achievements window"] = true

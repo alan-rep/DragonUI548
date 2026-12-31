@@ -10,6 +10,7 @@ if (select(4, GetBuildInfo()) or 0) < 50000 then return end
 local _G = _G
 local ipairs = ipairs
 local pcall = pcall
+local rawget = rawget
 local strlower = string.lower
 local type = type
 local CreateFrame = CreateFrame
@@ -20,7 +21,7 @@ local QuestLogModule = { initialized = false, applied = false }
 
 local function localized(key)
     local strings = addon.L
-    local text = strings and strings[key]
+    local text = type(strings) == "table" and rawget(strings, key)
     if type(text) ~= "string" or text == "" then return key end
     return text
 end

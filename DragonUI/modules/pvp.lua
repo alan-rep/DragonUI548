@@ -11,6 +11,7 @@ local _G = _G
 local ipairs = ipairs
 local math_max = math.max
 local pcall = pcall
+local rawget = rawget
 local strlower = string.lower
 local type = type
 local CreateFrame = CreateFrame
@@ -23,7 +24,7 @@ local PVPModule = { initialized = false, applied = false }
 
 local function localized(key)
     local strings = addon.L
-    local text = strings and strings[key]
+    local text = type(strings) == "table" and rawget(strings, key)
     if type(text) ~= "string" or text == "" then return key end
     return text
 end

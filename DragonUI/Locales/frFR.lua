@@ -1244,3 +1244,13 @@ L["Total Price"] = "Prix total"
 L["Usable Items Only"] = "Objets utilisables uniquement"
 L["Very Long Duration"] = "Très long"
 L["You have no bids."] = "Vous n'avez aucune offre."
+
+-- MoP 5.4.8 Window Skins (PvP, Quest Log, Dungeon Journal, Achievements)
+L["Player vs. Player"] = "Joueur contre Joueur"
+L["Retail-style frame, dropdowns, and buttons for the PvP window"] = "Cadre, menus déroulants et boutons style Retail pour la fenêtre JcJ"
+L["Quest Log"] = "Journal des quêtes"
+L["Retail-style frame and buttons for the Quest Log and Quest Detail windows"] = "Cadre et boutons style Retail pour le Journal des quêtes et le détail des quêtes"
+L["Dungeon Journal"] = "Codex des donjons"
+L["Retail-style frame, search bar, dropdowns, and buttons for the Dungeon Journal"] = "Cadre, barre de recherche, menus déroulants et boutons style Retail pour le Codex des donjons"
+L["Achievements"] = "Hauts faits"
+L["Retail-style frame, tabs, and dropdowns for the Achievements window"] = "Cadre, onglets et menus déroulants style Retail pour la fenêtre des Hauts faits"
