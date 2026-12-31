@@ -18,7 +18,7 @@ local FRAME_NAME = "DragonUI_AuctionHouseFrame"
 -- Buy / Sell / Auctions. 3.3.5a has no AUCTION_HOUSE global; BUTTON_LAG_AUCTIONHOUSE is the only
 -- GlobalStrings entry whose value is exactly "Auction House", and it IS localized per client, so
 -- it beats hardcoding English. Literal fallback in case a locale ever drops it.
-local AH_WINDOW_TITLE = BUTTON_LAG_AUCTIONHOUSE or "Auction House"
+local AH_WINDOW_TITLE = BUTTON_LAG_AUCTIONHOUSE or L["Auction House"]
 
 -- Ctrl-click dress-up preview. In WoW 3.3.5a the dressup function is DressUpItemLink(link);
 -- DressUpLink is the retail/modern name and does not exist in this client. The legacy
@@ -445,9 +445,9 @@ end
 
 local function buildMainTabs(f)
   local labels = {
-    AUCTION_HOUSE_BUY_TAB or "Buy",
-    AUCTION_HOUSE_SELL_TAB or "Sell",
-    AUCTION_HOUSE_AUCTIONS_SUB_TAB or "Auctions",
+    AUCTION_HOUSE_BUY_TAB or L["Buy"],
+    AUCTION_HOUSE_SELL_TAB or L["Sell"],
+    AUCTION_HOUSE_AUCTIONS_SUB_TAB or AUCTIONS or L["Auctions"],
   }
 
   f._tabIds = {}
@@ -739,7 +739,7 @@ local function onLogin()
   if NE.RegisterPanel then
     NE.RegisterPanel({
       id = MODULE,
-      title = AUCTION_HOUSE or "Auction House",
+      title = AUCTION_HOUSE or L["Auction House"],
       desc = L["Modern visual shell for Buy/Sell/Auctions with optional Auctionator tab embedding."],
       frame = AH.frame,
       openFn = AH.Show,

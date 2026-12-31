@@ -54,10 +54,10 @@ end
 -- "_DETAIL" globals ("Greater than 12 hours") -- the DETAIL variants are meant for tooltips and
 -- are too wide for this column, wrapping onto a second line that bled into the Buyout column.
 local function timeLeftText(code)
-  if code == 1 then return AUCTION_TIME_LEFT1 or "Short" end
-  if code == 2 then return AUCTION_TIME_LEFT2 or "Medium" end
-  if code == 3 then return AUCTION_TIME_LEFT3 or "Long" end
-  if code == 4 then return AUCTION_TIME_LEFT4 or "Very Long" end
+  if code == 1 then return AUCTION_TIME_LEFT1 or L["Short Duration"] end
+  if code == 2 then return AUCTION_TIME_LEFT2 or L["Medium Duration"] end
+  if code == 3 then return AUCTION_TIME_LEFT3 or L["Long Duration"] end
+  if code == 4 then return AUCTION_TIME_LEFT4 or L["Very Long Duration"] end
   return "-"
 end
 
@@ -75,26 +75,21 @@ function AH.BuildAuctionsPane(parent)
   -- separate "active" pieces the way the classic tab template does), so selection is conveyed by
   -- dimming the inactive pill (alpha + grey text) rather than swapping art.
   ----------------------------------------------------------------------
-  local PILL_H = 23
+  local PILL_H = 24
   local SUBTABS = {
-    { id = 1, text = AUCTION_HOUSE_AUCTIONS_SUB_TAB or AUCTIONS or "Auctions" },
-    { id = 2, text = AUCTION_HOUSE_BIDS_SUB_TAB or BIDS or "Bids" },
+    { id = 1, text = AUCTION_HOUSE_AUCTIONS_SUB_TAB or AUCTIONS or L["Auctions"] },
+    { id = 2, text = AUCTION_HOUSE_BIDS_SUB_TAB or BIDS or L["Bids"] },
   }
 
-  -- Explicit SetWidth/SetHeight on btn FIRST, then anchor the art pieces off btn's own corners --
-  -- NOT the other way around (anchoring btn's own rect off its children's positions would be a
-  -- circular reference: btn's rect has to be fully resolved before any anchor point on it, TOP/
-  -- BOTTOM/LEFT/RIGHT/CENTER, can be used as a reference by something else).
   local function buildPillTab(text)
     local btn = CreateFrame("Button", nil, pane)
     btn:SetHeight(PILL_H)
     btn:EnableMouse(true)
-    btn:SetFrameLevel((pane:GetFrameLevel() or 0) + 20)   -- draws above the panels' nineslice borders
+    btn:SetFrameLevel((pane:GetFrameLevel() or 0) + 20)
 
     local tabText = btn:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     tabText:SetText(text)
-    -- 9 (left cap) + 12+textWidth+12 (middle, padded like Sell's plate) + 9 (right cap).
-    btn:SetWidth((tabText:GetStringWidth() or 40) + 42)
+    btn:SetWidth(math.max(76, (tabText:GetStringWidth() or 40) + 38))
 
     local tabL = btn:CreateTexture(nil, "ARTWORK")
     if NE.tex and NE.tex.SetAtlas then NE.tex.SetAtlas(tabL, "auctionhouse-selltab-left", true) end
@@ -111,6 +106,29 @@ function AH.BuildAuctionsPane(parent)
     tabM:SetPoint("TOPLEFT", tabL, "TOPRIGHT", 0, 0)
     tabM:SetPoint("BOTTOMRIGHT", tabR, "BOTTOMLEFT", 0, 0)
 
+    -- Subtle warm-gold top accent on the active pill + hover glow.
+    local accent = btn:CreateTexture(nil, "OVERLAY")
+    accent:SetTexture("Interface\\Buttons\\WHITE8X8")
+    accent:SetVertexColor(0.95, 0.78, 0.25, 0.85)
+    accent:SetHeight(2)
+    accent:SetPoint("TOPLEFT", btn, "TOPLEFT", 8, -2)
+    accent:SetPoint("TOPRIGHT", btn, "TOPRIGHT", -8, -2)
+    accent:Hide()
+    btn.ActiveAccent = accent
+
+    btn:SetScript("OnEnter", function(s)
+      if not s._selected then
+        s:SetAlpha(0.92)
+        if s.Text then s.Text:SetTextColor(1, 0.92, 0.65) end
+      end
+    end)
+    btn:SetScript("OnLeave", function(s)
+      if not s._selected then
+        s:SetAlpha(0.75)
+        if s.Text then s.Text:SetTextColor(0.78, 0.78, 0.78) end
+      end
+    end)
+
     tabText:ClearAllPoints()
     tabText:SetPoint("CENTER", btn, "CENTER", 0, 0)
     btn.Text = tabText
@@ -125,26 +143,27 @@ function AH.BuildAuctionsPane(parent)
       local btn = buildPillTab(d.text)
       btn:SetID(d.id)
       if prev then
-        btn:SetPoint("BOTTOMLEFT", prev, "BOTTOMRIGHT", 6, 0)
+        btn:SetPoint("BOTTOMLEFT", prev, "BOTTOMRIGHT", 4, 0)
       else
-        -- x=80 matches the horizontal start every earlier tab attempt used here (proven clear of
-        -- the window's portrait). y=-81 = the panels' own -78 top offset (below) minus a further
-        -- 3px, so the pill's bottom edge overlaps 3px DOWN into the panel's top border -- same
-        -- straddle convention Sell.lua's "Create Auction" plate uses against its own form.
-        btn:SetPoint("BOTTOMLEFT", pane, "TOPLEFT", 80, -81)
+        -- Flush on the panel top edge (-78) with 1px overlap so the pill merges cleanly into
+        -- the top border without leaving a dark seam or cutting across the header strip.
+        btn:SetPoint("BOTTOMLEFT", pane, "TOPLEFT", 72, -79)
       end
       subButtons[d.id] = btn
       prev = btn
     end
   end
 
-  -- Selection: dim the inactive pill (there's only one art style, no separate "active" atlas).
   local function setTabArt(id, selected)
     local btn = subButtons[id]
     if not btn then return end
-    btn:SetAlpha(selected and 1 or 0.55)
+    btn._selected = selected and true or false
+    btn:SetAlpha(selected and 1 or 0.75)
+    if btn.ActiveAccent then
+      if selected then btn.ActiveAccent:Show() else btn.ActiveAccent:Hide() end
+    end
     if btn.Text and btn.Text.SetTextColor then
-      if selected then btn.Text:SetTextColor(1, 0.82, 0) else btn.Text:SetTextColor(0.6, 0.6, 0.6) end
+      if selected then btn.Text:SetTextColor(1, 0.85, 0.15) else btn.Text:SetTextColor(0.78, 0.78, 0.78) end
     end
   end
 
@@ -307,7 +326,7 @@ function AH.BuildAuctionsPane(parent)
       setTabArt(SUBTABS[i].id, SUBTABS[i].id == id)
     end
     if pane.EmptyText then
-      pane.EmptyText:SetText((id == 1) and "You have no auctions." or "You have no bids.")
+      pane.EmptyText:SetText((id == 1) and L["You have no auctions."] or L["You have no bids."])
     end
     if cancelBtn then NE.FrameUtil.SetShown(cancelBtn, id == 1) end
     requestActiveList()
@@ -425,8 +444,8 @@ function AH.BuildAuctionsPane(parent)
           row.Text:ClearAllPoints()
           row.Text:SetPoint("LEFT", row, "LEFT", 6, 0)
           row.Text:SetPoint("RIGHT", row, "RIGHT", -4, 0)
-          row.Text:SetText((selectedSub == 1) and (AUCTION_HOUSE_ALL_AUCTIONS or "All Auctions")
-                                                or (AUCTION_HOUSE_ALL_BIDS or "All Bids"))
+          row.Text:SetText((selectedSub == 1) and (AUCTION_HOUSE_ALL_AUCTIONS or L["All Auctions"])
+                                                or (AUCTION_HOUSE_ALL_BIDS or L["All Bids"]))
         else
           row.Icon:Show()
           row.Icon:SetTexture(e.texture or "Interface\\Icons\\INV_Misc_QuestionMark")
@@ -453,29 +472,32 @@ function AH.BuildAuctionsPane(parent)
   end)
 
   ----------------------------------------------------------------------
-  -- Right list: column headers + faux-scroll rows.
+  -- Right list: dark header strip (matching Browse & Sell) + column headers.
   ----------------------------------------------------------------------
+  local headerStrip = right:CreateTexture(nil, "BORDER")
+  headerStrip:SetTexture("Interface\\Buttons\\WHITE8X8")
+  headerStrip:SetVertexColor(0.06, 0.06, 0.07, 0.95)
+  headerStrip:SetPoint("TOPLEFT", right, "TOPLEFT", 3, -1)
+  headerStrip:SetPoint("TOPRIGHT", right, "TOPRIGHT", -22, -1)
+  headerStrip:SetHeight(21)
+
   local h1 = right:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-  h1:SetPoint("TOPLEFT", right, "TOPLEFT", 14, -8)
-  h1:SetText(NAME or "Name")
+  h1:SetPoint("TOPLEFT", right, "TOPLEFT", 14, -5)
+  h1:SetText(NAME or L["Name"])
 
   local h2 = right:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-  h2:SetPoint("TOPLEFT", right, "TOPLEFT", 238, -8)
-  h2:SetText(AUCTION_HOUSE_HEADER_CURRENT_BID or "Current Bid")
+  h2:SetPoint("TOPLEFT", right, "TOPLEFT", 238, -5)
+  h2:SetText(AUCTION_HOUSE_HEADER_CURRENT_BID or CURRENT_BID or L["Current Bid"])
 
   local h3 = right:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-  h3:SetPoint("TOPLEFT", right, "TOPLEFT", 340, -8)
-  h3:SetText(AUCTION_BUYOUT_PRICE or BUYOUT or "Buyout")
+  h3:SetPoint("TOPLEFT", right, "TOPLEFT", 340, -5)
+  h3:SetText(AUCTION_BUYOUT_PRICE or BUYOUT or L["Buyout"])
 
-  -- Right-anchored + right-justified from the SAME frame ("right") and the SAME -30 (scrollbar
-  -- gutter) / -8 (row inset) offsets row.Time itself resolves to below -- guarantees this header
-  -- lines up with the actual data column instead of drifting from an unrelated absolute x. Widened
-  -- to 115 (was 88) so "Very Long" / "Greater than..." style strings fit on one line.
   local h4 = right:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-  h4:SetPoint("TOPRIGHT", right, "TOPRIGHT", -38, -8)
+  h4:SetPoint("TOPRIGHT", right, "TOPRIGHT", -38, -5)
   h4:SetWidth(115)
   h4:SetJustifyH("RIGHT")
-  h4:SetText(TIME_LEFT or "Time Left")
+  h4:SetText(TIME_LEFT or CLOSES_IN or L["Time Left"])
 
   local empty = right:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
   empty:SetPoint("CENTER", right, "CENTER", 0, 44)
@@ -646,7 +668,7 @@ function AH.BuildAuctionsPane(parent)
   cancelBtn = CreateFrame("Button", nil, pane, "UIPanelButtonTemplate")
   cancelBtn:SetSize(150, 24)
   cancelBtn:SetPoint("BOTTOMRIGHT", pane, "BOTTOMRIGHT", -27, 3)
-  cancelBtn:SetText(AUCTION_HOUSE_CANCEL_AUCTION_BUTTON or CANCEL_AUCTION or "Cancel Auction")
+  cancelBtn:SetText(AUCTION_HOUSE_CANCEL_AUCTION_BUTTON or CANCEL_AUCTION or L["Cancel Auction"])
   cancelBtn:Disable()
   cancelBtn:SetScript("OnClick", function()
     if selectedSub ~= 1 or not selectedOwnerIndex then return end

@@ -25,42 +25,64 @@ local NE = addon and addon._AHCompat
 if not NE then return end
 if not NE then return end
 
+local L = NE.L
+
 NE.ah = NE.ah or {}
 local AH = NE.ah
 
 local DURATIONS = {
-  { code = 1, label = AUCTION_DURATION_ONE   or "12 Hours" },
-  { code = 2, label = AUCTION_DURATION_TWO   or "24 Hours" },
-  { code = 3, label = AUCTION_DURATION_THREE or "48 Hours" },
+  { code = 1, label = AUCTION_DURATION_ONE   or L["12 Hours"] },
+  { code = 2, label = AUCTION_DURATION_TWO   or L["24 Hours"] },
+  { code = 3, label = AUCTION_DURATION_THREE or L["48 Hours"] },
 }
 
--- Deposit lookup: MoP 5.4.8 uses CalculateAuctionDeposit(runTime, minBid, buyoutPrice, stackSize, numStacks);
--- fall back to 3.3.5a GetAuctionDeposit if CalculateAuctionDeposit is unavailable.
-local function computeDeposit(durationCode, minBid, buyoutPrice, stack, numStacks)
+-- Deposit lookup: on MoP 5.4.8 CalculateAuctionDeposit(runTime) takes ONLY 1 argument
+-- (1=12h, 2=24h, 3=48h) and returns the deposit for the full slotted stack. Passing extra
+-- minBid/buyout args caused MoP to misinterpret them (e.g. showing 60000g deposit).
+-- Scale proportionally when posting a partial stack.
+local function computeDeposit(durationCode, stack, totalCount)
   local runTime = durationCode or 2
+  local dep = 0
   if CalculateAuctionDeposit then
-    local ok, d = pcall(CalculateAuctionDeposit, runTime, minBid or 0, buyoutPrice or 0, stack or 1, numStacks or 1)
-    if ok and type(d) == "number" then return d end
-    ok, d = pcall(CalculateAuctionDeposit, runTime)
-    if ok and type(d) == "number" then return d end
+    local ok, d = pcall(CalculateAuctionDeposit, runTime)
+    if ok and type(d) == "number" and d >= 0 then dep = d end
+  elseif GetAuctionDeposit then
+    local ok, d = pcall(GetAuctionDeposit, runTime)
+    if ok and type(d) == "number" and d >= 0 then dep = d end
   end
-  if GetAuctionDeposit then
-    local ok, d = pcall(GetAuctionDeposit, runTime, minBid, buyoutPrice, stack, numStacks)
-    if ok and type(d) == "number" then return d end
-    ok, d = pcall(GetAuctionDeposit, runTime)
-    if ok and type(d) == "number" then return d end
+  if dep > 0 and totalCount and totalCount > 0 and stack and stack > 0 and stack < totalCount then
+    dep = math.max(1, math.floor(dep * (stack / totalCount) + 0.5))
   end
-  return 0
+  return dep
 end
 
 ----------------------------------------------------------------------
--- Hand-built modern widgets (shared makeInput/makeMoneyInput shapes
--- from the reference, on 3.3.5a primitives).
+-- Clean recessed dark inputs matching Browse/Auctionator chrome.
 ----------------------------------------------------------------------
--- auctionhouse-ui-inputfield is a 2x asset: caps 16x66, middle 356x66. Display at INPUT_H and
--- keep the cap aspect (16:66) so the rounded ends aren't distorted.
-local INPUT_H = 33
-local CAP_W = math.max(6, math.floor(16 * (INPUT_H / 66) + 0.5))
+local INPUT_H = 24
+
+local function styleDarkInputFrame(frame)
+  local bg = frame:CreateTexture(nil, "BACKGROUND", nil, -8)
+  bg:SetTexture("Interface\\Buttons\\WHITE8X8")
+  bg:SetVertexColor(0.04, 0.04, 0.05, 0.90)
+  bg:SetAllPoints(frame)
+  local edges = {}
+  local function edge(p1, p2, isVert)
+    local t = frame:CreateTexture(nil, "BORDER")
+    t:SetTexture("Interface\\Buttons\\WHITE8X8")
+    t:SetVertexColor(0.32, 0.32, 0.36, 0.95)
+    if isVert then t:SetWidth(1) else t:SetHeight(1) end
+    t:SetPoint(p1, frame, p1, 0, 0)
+    t:SetPoint(p2, frame, p2, 0, 0)
+    edges[#edges + 1] = t
+  end
+  edge("TOPLEFT", "TOPRIGHT", false)
+  edge("BOTTOMLEFT", "BOTTOMRIGHT", false)
+  edge("TOPLEFT", "BOTTOMLEFT", true)
+  edge("TOPRIGHT", "BOTTOMRIGHT", true)
+  frame._neInputEdges = edges
+  return edges
+end
 
 -- opts.justify ("RIGHT") + opts.rightInset reserve room inside the box for a trailing coin icon.
 local function makeInput(parent, w, opts)
@@ -69,21 +91,17 @@ local function makeInput(parent, w, opts)
   eb:SetSize(w, INPUT_H)
   eb:SetAutoFocus(false)
   eb:SetFontObject(opts.font or _G.ChatFontNormal or _G.GameFontHighlight)
-  eb:SetTextInsets(CAP_W + 3, (opts.rightInset or CAP_W) + 3, 0, 0)
+  eb:SetTextInsets(7, (opts.rightInset or 7) + 2, 0, 0)
   if opts.justify and eb.SetJustifyH then eb:SetJustifyH(opts.justify) end
   eb:SetScript("OnEscapePressed", function(s) s:ClearFocus() end)
   eb:SetScript("OnEnterPressed", function(s) s:ClearFocus() end)
-  if NE.tex and NE.tex.SetAtlas then
-    local l = eb:CreateTexture(nil, "BACKGROUND")
-    NE.tex.SetAtlas(l, "auctionhouse-ui-inputfield-left", false)
-    l:SetSize(CAP_W, INPUT_H); l:SetPoint("LEFT", eb, "LEFT", 0, 0)
-    local r = eb:CreateTexture(nil, "BACKGROUND")
-    NE.tex.SetAtlas(r, "auctionhouse-ui-inputfield-right", false)
-    r:SetSize(CAP_W, INPUT_H); r:SetPoint("RIGHT", eb, "RIGHT", 0, 0)
-    local m = eb:CreateTexture(nil, "BACKGROUND")
-    NE.tex.SetAtlas(m, "auctionhouse-ui-inputfield-middle", false)
-    m:SetHeight(INPUT_H); m:SetPoint("LEFT", l, "RIGHT", 0, 0); m:SetPoint("RIGHT", r, "LEFT", 0, 0)
-  end
+  local edges = styleDarkInputFrame(eb)
+  eb:HookScript("OnEditFocusGained", function()
+    for i = 1, #edges do edges[i]:SetVertexColor(0.85, 0.68, 0.22, 1) end
+  end)
+  eb:HookScript("OnEditFocusLost", function()
+    for i = 1, #edges do edges[i]:SetVertexColor(0.32, 0.32, 0.36, 0.95) end
+  end)
   return eb
 end
 
@@ -244,7 +262,7 @@ function AH.BuildSellPane(parent)
   if NE.tex and NE.tex.SetAtlas then NE.tex.SetAtlas(tabL, "auctionhouse-selltab-left", true) end
   tabL:SetPoint("BOTTOMLEFT", form, "TOPLEFT", 42, -3)
   local tabText = tabFrame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-  tabText:SetText(AUCTION_CREATE_AUCTION or CREATE_AUCTION or "Create Auction")
+  tabText:SetText(AUCTION_CREATE_AUCTION or CREATE_AUCTION or L["Create Auction"])
   tabText:SetPoint("LEFT", tabL, "RIGHT", 12, 0)
   local tabM = tabFrame:CreateTexture(nil, "ARTWORK")
   if NE.tex and NE.tex.SetAtlas and NE.tex.SetAtlas(tabM, "auctionhouse-selltab-middle", false) then
@@ -324,7 +342,7 @@ function AH.BuildSellPane(parent)
     if GetAuctionSellItemInfo and GetAuctionSellItemInfo() and GameTooltip.SetAuctionSellItem then
       GameTooltip:SetAuctionSellItem()
     else
-      GameTooltip:SetText(AUCTION_ITEM_TEXT or "Auction Item", 1, 1, 1)
+      GameTooltip:SetText(AUCTION_ITEM_TEXT or L["Auction Item"], 1, 1, 1)
     end
     GameTooltip:Show()
     -- Keep refreshing while hovered so pressing SHIFT mid-hover raises the comparison tooltip
@@ -356,11 +374,11 @@ function AH.BuildSellPane(parent)
   local LABEL_W = 93
   local function alignedRow(below, labelText)
     local r = CreateFrame("Frame", nil, form)
-    r:SetSize(330, 30)
+    r:SetSize(330, 26)
     if below then
-      r:SetPoint("TOPLEFT", below, "BOTTOMLEFT", 0, -15)
+      r:SetPoint("TOPLEFT", below, "BOTTOMLEFT", 0, -12)
     else
-      r:SetPoint("TOPLEFT", disp, "BOTTOMLEFT", 0, -10)
+      r:SetPoint("TOPLEFT", disp, "BOTTOMLEFT", 0, -12)
     end
     local l = r:CreateFontString(nil, "ARTWORK", "GameFontNormal")
     l:SetSize(LABEL_W, 0)
@@ -372,7 +390,7 @@ function AH.BuildSellPane(parent)
   end
 
   -- Quantity (+ Max).
-  local qRow = alignedRow(nil, AUCTION_QUANTITY_LABEL or "Quantity")
+  local qRow = alignedRow(nil, AUCTION_QUANTITY_LABEL or L["Quantity"])
   local qty = makeInput(qRow, 134)
   qty:SetNumeric(true)
   qty:SetMaxLetters(5)
@@ -381,12 +399,12 @@ function AH.BuildSellPane(parent)
   pane.Quantity = qty
 
   local maxBtn = CreateFrame("Button", nil, qRow, "UIPanelButtonTemplate")
-  maxBtn:SetSize(50, 20)
-  maxBtn:SetPoint("LEFT", qty, "RIGHT", 10, 0)
-  maxBtn:SetText(MAX or "Max")
+  maxBtn:SetSize(52, 24)
+  maxBtn:SetPoint("LEFT", qty, "RIGHT", 8, 0)
+  maxBtn:SetText(MAX or L["Max"])
 
   -- Buyout price (per item; relabeled "Starting Bid" when Buyout Mode is off).
-  local pRow = alignedRow(qRow, AUCTION_BUYOUT_PRICE or "Buyout Price")
+  local pRow = alignedRow(qRow, AUCTION_BUYOUT_PRICE or L["Buyout Price"])
   local priceLabel = pRow.Label
   local money = makeMoneyInput(pRow)
   money:SetPoint("LEFT", pRow.Label, "RIGHT", 18, 0)
@@ -397,21 +415,17 @@ function AH.BuildSellPane(parent)
   end
 
   -- Duration: dropdown-look button in the same input skin; click cycles the three options.
-  local dRow = alignedRow(pRow, AUCTION_DURATION or "Duration")
+  local dRow = alignedRow(pRow, AUCTION_DURATION or L["Duration"])
   local duration = CreateFrame("Button", nil, dRow)
   duration:SetSize(142, INPUT_H)
   duration:SetPoint("LEFT", dRow.Label, "RIGHT", 18, 0)
-  if NE.tex and NE.tex.SetAtlas then
-    local l = duration:CreateTexture(nil, "BACKGROUND")
-    NE.tex.SetAtlas(l, "auctionhouse-ui-inputfield-left", false)
-    l:SetSize(CAP_W, INPUT_H); l:SetPoint("LEFT", duration, "LEFT", 0, 0)
-    local r = duration:CreateTexture(nil, "BACKGROUND")
-    NE.tex.SetAtlas(r, "auctionhouse-ui-inputfield-right", false)
-    r:SetSize(CAP_W, INPUT_H); r:SetPoint("RIGHT", duration, "RIGHT", 0, 0)
-    local m = duration:CreateTexture(nil, "BACKGROUND")
-    NE.tex.SetAtlas(m, "auctionhouse-ui-inputfield-middle", false)
-    m:SetHeight(INPUT_H); m:SetPoint("LEFT", l, "RIGHT", 0, 0); m:SetPoint("RIGHT", r, "LEFT", 0, 0)
-  end
+  local durEdges = styleDarkInputFrame(duration)
+  duration:HookScript("OnEnter", function()
+    for i = 1, #durEdges do durEdges[i]:SetVertexColor(0.85, 0.68, 0.22, 1) end
+  end)
+  duration:HookScript("OnLeave", function()
+    for i = 1, #durEdges do durEdges[i]:SetVertexColor(0.32, 0.32, 0.36, 0.95) end
+  end)
   local durText = duration:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
   durText:SetPoint("CENTER", duration, "CENTER", -6, 0)
   durText:SetText(DURATIONS[SF.durationIndex].label)
@@ -419,16 +433,16 @@ function AH.BuildSellPane(parent)
   durArrow:SetTexture(ARROW_TEX)
   setArrowDirection(durArrow, true)
   durArrow:SetSize(12, 11)
-  durArrow:SetPoint("RIGHT", duration, "RIGHT", -10, 0)
+  durArrow:SetPoint("RIGHT", duration, "RIGHT", -8, 0)
   pane.DurationButton = duration
 
   -- Deposit / Total Price coin readouts.
-  local depRow = alignedRow(dRow, AUCTION_DEPOSIT_LABEL or DEPOSIT or "Deposit")
+  local depRow = alignedRow(dRow, AUCTION_DEPOSIT_LABEL or DEPOSIT or L["Deposit"])
   local dep = makeMoneyDisplay(depRow)
   dep:SetPoint("LEFT", depRow.Label, "RIGHT", 18, 0)
   pane.Deposit = dep
 
-  local totRow = alignedRow(depRow, AUCTION_TOTAL_VALUE or "Total Price")
+  local totRow = alignedRow(depRow, AUCTION_TOTAL_VALUE or L["Total Price"])
   local total = makeMoneyDisplay(totRow)
   total:SetPoint("LEFT", totRow.Label, "RIGHT", 18, 0)
   pane.Total = total
@@ -437,19 +451,19 @@ function AH.BuildSellPane(parent)
   -- Create Auction + Buyout Mode
   ----------------------------------------------------------------------
   local createBtn = CreateFrame("Button", nil, form, "UIPanelButtonTemplate")
-  createBtn:SetSize(160, 22)
-  createBtn:SetPoint("TOP", totRow, "BOTTOM", 0, -16)
-  createBtn:SetText(AUCTION_CREATE_AUCTION or "Create Auction")
+  createBtn:SetSize(160, 24)
+  createBtn:SetPoint("TOP", totRow, "BOTTOM", 0, -18)
+  createBtn:SetText(AUCTION_CREATE_AUCTION or CREATE_AUCTION or L["Create Auction"])
   createBtn:Disable()
   pane.CreateButton = createBtn
 
   local buyoutMode = CreateFrame("CheckButton", nil, form, "UICheckButtonTemplate")
-  buyoutMode:SetSize(28, 28)
+  buyoutMode:SetSize(26, 26)
   buyoutMode:SetPoint("BOTTOMLEFT", form, "BOTTOMLEFT", 10, 8)
   buyoutMode:SetChecked(true)
   local buyoutLabel = form:CreateFontString(nil, "OVERLAY", "GameFontNormal")
   buyoutLabel:SetPoint("LEFT", buyoutMode, "RIGHT", 4, 0)
-  buyoutLabel:SetText(AUCTION_HOUSE_BUYOUT_MODE or "Buyout Mode")
+  buyoutLabel:SetText(AUCTION_HOUSE_BUYOUT_MODE or L["Buyout Mode"])
 
   ----------------------------------------------------------------------
   -- Market listings (right side): sortable header strip + refresh, rows on a
@@ -466,9 +480,9 @@ function AH.BuildSellPane(parent)
   local refreshMarketRows
 
   local headerDefs = {
-    { key = "buyout", text = AUCTION_BUYOUT_PRICE or "Buyout", x = 8,   w = 130 },
-    { key = "qty",    text = AUCTION_QUANTITY_LABEL or "Qty",  x = 152, w = 48 },
-    { key = "seller", text = AUCTION_SELLER or "Seller",       x = 206, w = 110 },
+    { key = "buyout", text = AUCTION_BUYOUT_PRICE or BUYOUT or L["Buyout"], x = 8,   w = 130 },
+    { key = "qty",    text = AUCTION_QUANTITY_LABEL or L["Qty"],            x = 152, w = 48 },
+    { key = "seller", text = AUCTION_SELLER or L["Seller"],                 x = 206, w = 110 },
   }
   local headerBtns = {}
   local function updateSortArrows()
@@ -514,9 +528,9 @@ function AH.BuildSellPane(parent)
   -- Text refresh button (an icon-texture refresh already proved unreliable on this client --
   -- see Browse.lua's detailRefresh note), sitting at the header strip's right end.
   local refreshBtn = CreateFrame("Button", nil, right, "UIPanelButtonTemplate")
-  refreshBtn:SetSize(64, 18)
-  refreshBtn:SetPoint("TOPRIGHT", right, "TOPRIGHT", -26, -2)
-  refreshBtn:SetText(REFRESH or "Refresh")
+  refreshBtn:SetSize(84, 19)
+  refreshBtn:SetPoint("TOPRIGHT", right, "TOPRIGHT", -25, -2)
+  refreshBtn:SetText(REFRESH or L["Refresh"])
   pane.RefreshButton = refreshBtn
 
   local emptyText = right:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
@@ -709,7 +723,7 @@ function AH.BuildSellPane(parent)
     if AH.IsBrowseScanning and AH.IsBrowseScanning() then
       SF._marketWaits = (SF._marketWaits or 0) + 1
       if SF._marketWaits <= 20 and NE.After then
-        emptyText:SetText(SEARCHING or "Searching...")
+        emptyText:SetText(SEARCHING or L["Searching..."])
         NE.After(0.25, function() queryMarket(true) end)
         return
       end
@@ -718,10 +732,10 @@ function AH.BuildSellPane(parent)
 
     SF.marketName = name
     if not (CanSendAuctionQuery and CanSendAuctionQuery("list")) then
-      emptyText:SetText(AUCTION_HOUSE_THROTTLED or "Auction query is throttled. Try again in a moment.")
+      emptyText:SetText(AUCTION_HOUSE_THROTTLED or L["Auction query is throttled. Try again in a moment."])
       return
     end
-    emptyText:SetText(SEARCHING or "Searching...")
+    emptyText:SetText(SEARCHING or L["Searching..."])
     SF.marketRows = {}
     refreshMarketRows()
     -- ISSUE #31: -1 ("any rarity"), not 0 -- QueryAuctionItems' quality argument is an exact match
@@ -754,7 +768,7 @@ function AH.BuildSellPane(parent)
     local minBid = totalPrice
     local buyoutPrice = SF.buyoutMode and totalPrice or 0
 
-    local depositCopper = computeDeposit(DURATIONS[SF.durationIndex].code, minBid, buyoutPrice, stack, 1)
+    local depositCopper = computeDeposit(DURATIONS[SF.durationIndex].code, stack, SF.currentCount)
     dep:SetAmount(depositCopper)
     total:SetAmount(SF.buyoutMode and buyoutPrice or minBid)
     SF._minBid, SF._buyout, SF._stack, SF._depositCopper = minBid, buyoutPrice, stack, depositCopper
@@ -805,7 +819,7 @@ function AH.BuildSellPane(parent)
 
   buyoutMode:SetScript("OnClick", function(self)
     SF.buyoutMode = self:GetChecked() and true or false
-    priceLabel:SetText(SF.buyoutMode and (AUCTION_BUYOUT_PRICE or "Buyout Price") or (AUCTION_STARTING_PRICE or "Starting Bid"))
+    priceLabel:SetText(SF.buyoutMode and (AUCTION_BUYOUT_PRICE or L["Buyout Price"]) or (AUCTION_STARTING_PRICE or L["Starting Bid"]))
     recalcPrice()
   end)
 
@@ -850,7 +864,7 @@ function AH.BuildSellPane(parent)
       if AH.OwnsListQuery and not AH.OwnsListQuery("sellmarket") then return end
       SF.marketRows = readMarket()
       if #SF.marketRows == 0 then
-        emptyText:SetText(BROWSE_NO_RESULTS_TEXT or "No auctions found for this item.")
+        emptyText:SetText(BROWSE_NO_RESULTS_TEXT or L["No auctions found for this item."])
       end
       applySort()
       updateSortArrows()

@@ -545,51 +545,62 @@ function AH.BuildBrowsePane(parent)
   -- filterButton and searchButton independently off pane:TOPRIGHT with fixed offsets that didn't
   -- account for both widths, so filterButton's right 12px sat underneath searchButton's left edge.
   local searchButton = CreateFrame("Button", nil, pane, "UIPanelButtonTemplate")
-  searchButton:SetSize(120, 22)
-  searchButton:SetPoint("TOPRIGHT", pane, "TOPRIGHT", -8, -38)
-  searchButton:SetText(SEARCH or "Search")
+  searchButton:SetSize(104, 24)
+  searchButton:SetPoint("TOPRIGHT", pane, "TOPRIGHT", -12, -37)
+  searchButton:SetText(SEARCH or L["Search"])
   pane.SearchButton = searchButton
 
   local filterButton = CreateFrame("Button", nil, pane, "UIPanelButtonTemplate")
-  filterButton:SetSize(90, 22)
-  filterButton:SetPoint("RIGHT", searchButton, "LEFT", -10, 0)
-  filterButton:SetText(AUCTION_FILTER_SUBCATEGORY_INVENTORY_TYPE or "Filter")
+  filterButton:SetSize(82, 24)
+  filterButton:SetPoint("RIGHT", searchButton, "LEFT", -6, 0)
+  filterButton:SetText(AUCTION_FILTER_SUBCATEGORY_INVENTORY_TYPE or L["Filter"])
   pane.FilterButton = filterButton
 
-  -- Styled to match the professions crafting search box (modules/professions/RecipeList.lua) --
-  -- plain EditBox + dark tooltip backdrop + left search icon + right clear "x", instead of the
-  -- stock InputBoxTemplate's gold-inset look, for visual consistency across the addon's search
-  -- fields.
+  -- Clean dark recessed search bar aligned flush with the results panel left edge (x=175)
+  -- and vertically centered on the Filter/Search buttons (y=-49, height=24).
   local searchBox = CreateFrame("EditBox", nil, pane)
   searchBox:SetAutoFocus(false)
-  searchBox:SetHeight(20)
-  searchBox:SetWidth(220)
-  searchBox:SetPoint("TOPLEFT", pane, "TOPLEFT", 220, -38)
-  searchBox:SetPoint("RIGHT", filterButton, "LEFT", -10, 0)
+  searchBox:SetHeight(24)
+  searchBox:SetPoint("LEFT", pane, "TOPLEFT", 175, -49)
+  searchBox:SetPoint("RIGHT", filterButton, "LEFT", -8, 0)
   searchBox:SetFontObject(_G.ChatFontNormal or _G.GameFontHighlightSmall)
-  searchBox:SetTextInsets(20, 18, 0, 0)
-  if searchBox.SetBackdrop then
-    searchBox:SetBackdrop({
-      bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
-      edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-      tile = true, tileSize = 16, edgeSize = 12,
-      insets = { left = 4, right = 4, top = 4, bottom = 4 },
-    })
-    searchBox:SetBackdropColor(0, 0, 0, 0.6)
-    searchBox:SetBackdropBorderColor(0.4, 0.4, 0.4, 1)
+  searchBox:SetTextInsets(24, 20, 0, 0)
+  local sbBg = searchBox:CreateTexture(nil, "BACKGROUND")
+  sbBg:SetTexture("Interface\\Buttons\\WHITE8X8")
+  sbBg:SetVertexColor(0.04, 0.04, 0.05, 0.90)
+  sbBg:SetAllPoints(searchBox)
+  local sbEdges = {}
+  local function makeSbEdge(p1, p2, isVert)
+    local t = searchBox:CreateTexture(nil, "BORDER")
+    t:SetTexture("Interface\\Buttons\\WHITE8X8")
+    t:SetVertexColor(0.32, 0.32, 0.36, 0.95)
+    if isVert then t:SetWidth(1) else t:SetHeight(1) end
+    t:SetPoint(p1, searchBox, p1, 0, 0)
+    t:SetPoint(p2, searchBox, p2, 0, 0)
+    sbEdges[#sbEdges + 1] = t
   end
+  makeSbEdge("TOPLEFT", "TOPRIGHT", false)
+  makeSbEdge("BOTTOMLEFT", "BOTTOMRIGHT", false)
+  makeSbEdge("TOPLEFT", "BOTTOMLEFT", true)
+  makeSbEdge("TOPRIGHT", "BOTTOMRIGHT", true)
+  searchBox:HookScript("OnEditFocusGained", function()
+    for i = 1, #sbEdges do sbEdges[i]:SetVertexColor(0.85, 0.68, 0.22, 1) end
+  end)
+  searchBox:HookScript("OnEditFocusLost", function()
+    for i = 1, #sbEdges do sbEdges[i]:SetVertexColor(0.32, 0.32, 0.36, 0.95) end
+  end)
   searchBox:SetText("")
   searchBox:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
   pane.SearchBox = searchBox
 
   local searchIcon = searchBox:CreateTexture(nil, "OVERLAY")
-  searchIcon:SetSize(14, 14)
-  searchIcon:SetPoint("LEFT", searchBox, "LEFT", 4, 0)
+  searchIcon:SetSize(13, 13)
+  searchIcon:SetPoint("LEFT", searchBox, "LEFT", 7, 0)
   searchIcon:SetTexture("Interface\\Common\\UI-Searchbox-Icon")
 
   local searchClear = CreateFrame("Button", nil, searchBox)
   searchClear:SetSize(16, 16)
-  searchClear:SetPoint("RIGHT", searchBox, "RIGHT", -2, 0)
+  searchClear:SetPoint("RIGHT", searchBox, "RIGHT", -4, 0)
   local searchClearTex = searchClear:CreateTexture(nil, "OVERLAY")
   searchClearTex:SetAllPoints(searchClear)
   if not (NE.tex and NE.tex.SetAtlas and NE.tex.SetAtlas(searchClearTex, "common-search-clearbutton", false)) then
@@ -645,7 +656,7 @@ function AH.BuildBrowsePane(parent)
 
   local lvlTitle = filterPanel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
   lvlTitle:SetPoint("TOPLEFT", filterPanel, "TOPLEFT", 14, -14)
-  lvlTitle:SetText(AUCTION_HOUSE_FILTER_DROP_DOWN_LEVEL_RANGE or "Level Range")
+  lvlTitle:SetText(AUCTION_HOUSE_FILTER_DROP_DOWN_LEVEL_RANGE or L["Level Range"])
   lvlTitle:SetTextColor(1, 0.82, 0)
 
   local function lvlBox()
@@ -688,7 +699,7 @@ function AH.BuildBrowsePane(parent)
   usable:SetPoint("TOPLEFT", filterPanel, "TOPLEFT", 10, -72)
   local usableLabel = filterPanel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
   usableLabel:SetPoint("LEFT", usable, "RIGHT", 2, 0)
-  usableLabel:SetText(AUCTION_HOUSE_FILTER_USABLE_ONLY or USABLE_ITEMS or "Usable Items Only")
+  usableLabel:SetText(AUCTION_HOUSE_FILTER_USABLE_ONLY or USABLE_ITEMS or L["Usable Items Only"])
   usable:SetScript("OnClick", function(self)
     pane.Filter.usable = self:GetChecked() and true or false
   end)
@@ -702,7 +713,7 @@ function AH.BuildBrowsePane(parent)
 
   local rarityTitle = filterPanel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
   rarityTitle:SetPoint("TOPLEFT", filterPanel, "TOPLEFT", 14, -114)
-  rarityTitle:SetText(RARITY or "Rarity")
+  rarityTitle:SetText(RARITY or L["Rarity"])
   rarityTitle:SetTextColor(1, 0.82, 0)
 
   -- Rarity radios (All + Poor..Epic). No dedicated radio-button XML template is trusted here --
@@ -728,7 +739,7 @@ function AH.BuildBrowsePane(parent)
     rb:SetScript("OnClick", function() setRarity(val) end)
     rarityBtns[#rarityBtns + 1] = rb
   end
-  rarityRow(-134, ANY_QUALITY, ALL or "All")
+  rarityRow(-134, ANY_QUALITY, ALL or L["All"])
   rarityRow(-153, 0, NE.itembtn and NE.itembtn.WrapTextByQuality(_G.ITEM_QUALITY0_DESC or "Poor", 0) or (_G.ITEM_QUALITY0_DESC or "Poor"))
   rarityRow(-172, 1, NE.itembtn and NE.itembtn.WrapTextByQuality(_G.ITEM_QUALITY1_DESC or "Common", 1) or (_G.ITEM_QUALITY1_DESC or "Common"))
   rarityRow(-191, 2, NE.itembtn and NE.itembtn.WrapTextByQuality(_G.ITEM_QUALITY2_DESC or "Uncommon", 2) or (_G.ITEM_QUALITY2_DESC or "Uncommon"))
@@ -803,13 +814,13 @@ function AH.BuildBrowsePane(parent)
   -- -8 (or -96 for Lvl), so -38 / -126 here. ("Available" previously sat at -80, floating 42px left
   -- of the numbers it labels -- with a Lvl column now next to it that gap reads as a misprint.)
   local headers = {
-    { text = AUCTION_HOUSE_BROWSE_HEADER_PRICE or "Price", x = 10, w = 120, just = "LEFT", key = "price" },
-    { text = AUCTION_HOUSE_BROWSE_HEADER_NAME or NAME or "Name", x = 180, w = 260, just = "LEFT", key = "name" },
+    { text = AUCTION_HOUSE_BROWSE_HEADER_PRICE or L["Price"], x = 10, w = 120, just = "LEFT", key = "price" },
+    { text = AUCTION_HOUSE_BROWSE_HEADER_NAME or NAME or L["Name"], x = 180, w = 260, just = "LEFT", key = "name" },
     -- "Lvl" (the stock AH's own name for the required-level column) rather than a spelled-out
     -- "Req. Level": the same column has to fit the much tighter item-detail header strip below, and
     -- one label across both views beats a wide one here and an abbreviation there.
     { text = L["Lvl"], x = -126, w = 64, just = "RIGHT", right = true, key = "level" },
-    { text = AUCTION_HOUSE_BROWSE_HEADER_QUANTITY or "Available", x = -38, w = 72, just = "RIGHT", right = true, key = "qty" },
+    { text = AUCTION_HOUSE_BROWSE_HEADER_QUANTITY or L["Available"], x = -38, w = 84, just = "RIGHT", right = true, key = "qty" },
   }
 
   for i = 1, #headers do
@@ -1797,20 +1808,12 @@ function AH.BuildBrowsePane(parent)
   local detailBack = CreateFrame("Button", nil, detail, "UIPanelButtonTemplate")
   detailBack:SetSize(90, 22)
   detailBack:SetPoint("TOPLEFT", detail, "TOPLEFT", 8, -8)
-  detailBack:SetText(BACK or "Back")
+  detailBack:SetText(BACK or L["Back"])
 
-  -- Refresh button: plain text, same UIPanelButtonTemplate every other button on this page uses.
-  -- Two prior icon attempts both failed on THIS client build -- a hand-rolled
-  -- Interface\Buttons\UI-RefreshButton texcoord split guessed the sheet layout wrong (rendered as
-  -- a cut-off half-circle), and "RefreshButtonTemplate" (which the reference addon's own
-  -- ItemList.lua assumes) doesn't exist as an inheritable XML template here at all -- CreateFrame
-  -- threw "Couldn't find inherited node", which errored the ENTIRE pane builder (safeBuild's pcall
-  -- caught it) and dropped the whole Buy tab to its fallback screen. A plain text button needs no
-  -- texture asset at all, so it can't hit either failure mode.
   local detailRefresh = CreateFrame("Button", nil, detail, "UIPanelButtonTemplate")
-  detailRefresh:SetSize(70, 20)
+  detailRefresh:SetSize(84, 20)
   detailRefresh:SetPoint("TOPRIGHT", detail, "TOPRIGHT", -6, -10)
-  detailRefresh:SetText(REFRESH or "Refresh")
+  detailRefresh:SetText(REFRESH or L["Refresh"])
 
   local detailCount = detail:CreateFontString(nil, "OVERLAY", "GameFontNormal")
   detailCount:SetPoint("RIGHT", detailRefresh, "LEFT", -8, 0)
@@ -1928,12 +1931,12 @@ function AH.BuildBrowsePane(parent)
   local detailBuyoutBtn = CreateFrame("Button", nil, detailBar, "UIPanelButtonTemplate")
   detailBuyoutBtn:SetSize(110, 22)
   detailBuyoutBtn:SetPoint("RIGHT", detailBar, "RIGHT", 0, 0)
-  detailBuyoutBtn:SetText(AUCTION_HOUSE_BUYOUT_BUTTON or BUYOUT or "Buyout")
+  detailBuyoutBtn:SetText(AUCTION_HOUSE_BUYOUT_BUTTON or BUYOUT or L["Buyout"])
 
   local detailBidBtn = CreateFrame("Button", nil, detailBar, "UIPanelButtonTemplate")
   detailBidBtn:SetSize(110, 22)
   detailBidBtn:SetPoint("RIGHT", detailBuyoutBtn, "LEFT", -6, 0)
-  detailBidBtn:SetText(AUCTION_HOUSE_BID_BUTTON or BID or "Bid")
+  detailBidBtn:SetText(AUCTION_HOUSE_BID_BUTTON or BID or L["Bid"])
 
   -- Per-auction list.
   local detailList = CreateFrame("Frame", nil, detail)
@@ -1981,13 +1984,13 @@ function AH.BuildBrowsePane(parent)
   -- Time Left's right anchor is -38 (rows are inset -30 from detailList, their text another -8),
   -- not the -80 it previously used, which floated the label 42px clear of its own column.
   local detailCols = {
-    { text = L["Per Item"],                                               x = 6,   w = 92, just = "RIGHT" },
-    { text = AUCTION_HOUSE_HEADER_BUYOUT or BUYOUT or "Buyout",        x = 104, w = 92, just = "RIGHT" },
-    { text = AUCTION_HOUSE_HEADER_CURRENT_BID or BID or "Current Bid", x = 202, w = 92, just = "RIGHT" },
-    { text = L["Lvl"],                                                    x = 300, w = 36, just = "RIGHT" },
-    { text = AUCTION_HOUSE_HEADER_QUANTITY or "Quantity",              x = 344, w = 82, just = "LEFT" },
-    { text = AUCTION_HOUSE_HEADER_SELLER or "Seller",                  x = 430, w = 76, just = "LEFT" },
-    { text = AUCTION_HOUSE_HEADER_TIME_LEFT or "Time Left",            x = -38, w = 62, just = "RIGHT", right = true },
+    { text = L["Per Item"],                                                  x = 6,   w = 92, just = "RIGHT" },
+    { text = AUCTION_HOUSE_HEADER_BUYOUT or BUYOUT or L["Buyout"],           x = 104, w = 92, just = "RIGHT" },
+    { text = AUCTION_HOUSE_HEADER_CURRENT_BID or BID or L["Current Bid"],    x = 202, w = 92, just = "RIGHT" },
+    { text = L["Lvl"],                                                       x = 300, w = 36, just = "RIGHT" },
+    { text = AUCTION_HOUSE_HEADER_QUANTITY or L["Quantity"],                 x = 344, w = 82, just = "LEFT" },
+    { text = AUCTION_HOUSE_HEADER_SELLER or L["Seller"],                     x = 430, w = 76, just = "LEFT" },
+    { text = AUCTION_HOUSE_HEADER_TIME_LEFT or L["Time Left"],               x = -38, w = 68, just = "RIGHT", right = true },
   }
   for i = 1, #detailCols do
     local h = detailCols[i]
@@ -2052,8 +2055,8 @@ function AH.BuildBrowsePane(parent)
   local function detailTimeLeftText(v)
     if not v then return "" end
     local TL = {
-      [1] = AUCTION_TIME_LEFT1 or "Short", [2] = AUCTION_TIME_LEFT2 or "Medium",
-      [3] = AUCTION_TIME_LEFT3 or "Long",  [4] = AUCTION_TIME_LEFT4 or "Very Long",
+      [1] = AUCTION_TIME_LEFT1 or L["Short Duration"], [2] = AUCTION_TIME_LEFT2 or L["Medium Duration"],
+      [3] = AUCTION_TIME_LEFT3 or L["Long Duration"],  [4] = AUCTION_TIME_LEFT4 or L["Very Long Duration"],
     }
     if v >= 1 and v <= 4 and TL[v] then return TL[v] end
     return SecondsToTime and SecondsToTime(v) or tostring(v)
@@ -2155,7 +2158,7 @@ function AH.BuildBrowsePane(parent)
       GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
       GameTooltip:ClearLines()
       if (d.num or 1) > 1 then
-        GameTooltip:AddLine(string.format("%d auctions", d.num), 1, 0.82, 0)
+        GameTooltip:AddLine(string.format(L["%d auctions"], d.num), 1, 0.82, 0)
       end
       -- Unique sellers, capped so one mass-poster's wall of alts can't grow a giant tooltip.
       -- owner can be nil on this client until the server fills it in; skip those.
@@ -2170,8 +2173,7 @@ function AH.BuildBrowsePane(parent)
       end
       if #uniq > 0 then
         local MAX_SHOWN = 8
-        local label = (#uniq == 1) and (AUCTION_HOUSE_HEADER_SELLER or "Seller")
-          or ((AUCTION_HOUSE_HEADER_SELLER or "Seller") .. "s")
+        local label = (#uniq == 1) and (AUCTION_HOUSE_HEADER_SELLER or L["Seller"]) or L["Sellers"]
         local names = table.concat(uniq, ", ", 1, math.min(#uniq, MAX_SHOWN))
         if #uniq > MAX_SHOWN then
           names = names .. string.format(" (+%d more)", #uniq - MAX_SHOWN)
@@ -2317,7 +2319,7 @@ function AH.BuildBrowsePane(parent)
         end
       end
       if count == 1 then return last end
-      if count > 1 then return "Multiple" end
+      if count > 1 then return L["Multiple"] end
     end
     return ""
   end
@@ -2377,7 +2379,7 @@ function AH.BuildBrowsePane(parent)
         row.Level:SetText(lvText)
         row.Level:SetTextColor(lr, lg, lb)
         if (data.num or 1) > 1 then
-          row.Qty:SetText(string.format("%d stacks of %d", data.num, data.count or 1))
+          row.Qty:SetText(string.format(L["%d stacks of %d"], data.num, data.count or 1))
         else
           row.Qty:SetText(tostring(data.count or 1))
         end

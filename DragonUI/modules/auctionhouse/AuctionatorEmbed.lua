@@ -250,14 +250,16 @@ end
 local function hideTexturesByFile(frame, ...)
   if not (frame and frame.GetRegions) then return end
   local pats = { ... }
+  for j = 1, #pats do pats[j] = string.lower(pats[j]) end
   local regions = { frame:GetRegions() }
   for i = 1, #regions do
     local r = regions[i]
     if r and r.IsObjectType and r:IsObjectType("Texture") and r.GetTexture then
       local file = r:GetTexture()
       if type(file) == "string" then
+        local lfile = string.lower(file)
         for j = 1, #pats do
-          if string.find(file, pats[j], 1, true) then
+          if string.find(lfile, pats[j], 1, true) then
             r:SetTexture(nil)
             r:Hide()
             break
@@ -294,15 +296,25 @@ local function reskinInput(eb, flat)
   end
   if flat then
     if eb.SetBackdrop then eb:SetBackdrop(nil) end
-    -- Sublevel -8 (BACKGROUND's lowest) so this always draws BEHIND Auctionator's own coin-icon
-    -- texture on the same box: Auctionator creates that icon at BACKGROUND/0 during its own
-    -- frame setup (before this reskin pass ever runs), and WoW draws same-layer/sublevel
-    -- textures in creation order -- our fill, being newer, would otherwise paint OVER the coin
-    -- (exactly what silver/copper showed: the coin half-hidden under the fill's right edge).
+    -- Sublevel -8 so this draws BEHIND Auctionator's own coin-icon texture; inset -3 on the right
+    -- with a subtle 1px frame so Gold/Silver/Copper read as three crisp separated inputs.
     local fill = eb:CreateTexture(nil, "BACKGROUND", nil, -8)
     fill:SetTexture(WHITE)
-    fill:SetVertexColor(0, 0, 0, 0.5)
-    fill:SetAllPoints(eb)
+    fill:SetVertexColor(0.04, 0.04, 0.05, 0.85)
+    fill:SetPoint("TOPLEFT", eb, "TOPLEFT", 0, 0)
+    fill:SetPoint("BOTTOMRIGHT", eb, "BOTTOMRIGHT", -3, 0)
+    local function edge(p1, p2, isVert)
+      local t = eb:CreateTexture(nil, "BACKGROUND", nil, -7)
+      t:SetTexture(WHITE)
+      t:SetVertexColor(0.32, 0.32, 0.36, 0.85)
+      if isVert then t:SetWidth(1) else t:SetHeight(1) end
+      t:SetPoint(p1, fill, p1, 0, 0)
+      t:SetPoint(p2, fill, p2, 0, 0)
+    end
+    edge("TOPLEFT", "TOPRIGHT", false)
+    edge("BOTTOMLEFT", "BOTTOMRIGHT", false)
+    edge("TOPLEFT", "BOTTOMLEFT", true)
+    edge("TOPRIGHT", "BOTTOMRIGHT", true)
     return
   end
   if eb.SetBackdrop then
@@ -455,7 +467,7 @@ local function anchorExtras()
   local tabs = _G.Atr_ListTabs
   if tabs and _G.Atr_HeadingsBar then
     tabs:ClearAllPoints()
-    tabs:SetPoint("BOTTOMRIGHT", _G.Atr_HeadingsBar, "TOPRIGHT", -25, -22)
+    tabs:SetPoint("BOTTOMRIGHT", _G.Atr_HeadingsBar, "TOPRIGHT", -25, -15)
   end
 
   -- Drop-target highlight: XML anchors it 66px past the panel's right edge and code SetSize()s
@@ -607,29 +619,38 @@ local function reskinLists()
     if mid then mid:SetTexture(nil); mid:Hide() end
     local strip = headings:CreateTexture(nil, "BACKGROUND")
     strip:SetTexture(WHITE)
-    strip:SetVertexColor(0.06, 0.06, 0.07, 0.95)
-    strip:SetPoint("TOPLEFT", headings, "TOPLEFT", 0, -14)
-    strip:SetPoint("RIGHT", inset, "RIGHT", -1, 0)
-    strip:SetHeight(32)
+    strip:SetVertexColor(0.05, 0.05, 0.06, 0.55)
+    strip:SetPoint("TOPLEFT", inset, "TOPLEFT", 3, -3)
+    strip:SetPoint("TOPRIGHT", inset, "TOPRIGHT", -3, -3)
+    strip:SetHeight(26)
+    local div = headings:CreateTexture(nil, "BORDER")
+    div:SetTexture(WHITE)
+    div:SetVertexColor(0.28, 0.25, 0.20, 0.45)
+    div:SetPoint("BOTTOMLEFT", strip, "BOTTOMLEFT", 0, 0)
+    div:SetPoint("BOTTOMRIGHT", strip, "BOTTOMRIGHT", 0, 0)
+    div:SetHeight(1)
   end
   for i = 1, 15 do reskinRow(_G["AuctionatorEntry" .. i], i) end
   if _G.AuctionatorScrollFrame then
-    -- x=-12 pushes the bar (and its wider arrows) OUT toward the scroll frame's right edge, closer
-    -- to the results panel's right gold border, over the empty margin past the last column's text.
-    -- x=8 sat noticeably too far left/inward of the border (the 584px rows overhang the 588px
-    -- scroll frame slightly, and the bordered inset sits ~6px further out again, but that left a
-    -- visible gap between the bar and the border).
     buildBar(_G.AuctionatorScrollFrame, { x = -12, alwaysShow = false })
   end
 
-  -- Left column (recent searches / active items / shopping lists). Strip the list's own
-  -- parchment backdrop + tooltip-border divider; the unified column panel below provides the
-  -- background instead.
+  -- Left column (recent searches / active items / shopping lists). Strip ALL texture regions
+  -- on Atr_Hlist (including its unnamed vertical UI-Tooltip-Border divider at x=174).
   local hl = _G.Atr_Hlist
   if hl and not hl._neAtrSkinned then
     hl._neAtrSkinned = true
     if hl.SetBackdrop then hl:SetBackdrop(nil) end
-    hideTexturesByFile(hl, "Tooltip-Border")
+    if hl.GetRegions then
+      local regs = { hl:GetRegions() }
+      for i = 1, #regs do
+        local r = regs[i]
+        if r and r.IsObjectType and r:IsObjectType("Texture") then
+          r:SetTexture(nil)
+          r:Hide()
+        end
+      end
+    end
   end
 
   -- Dark textured backing for the whole left column -- dropdown + list + shopping-list buttons --
@@ -690,6 +711,20 @@ local function reskinSellControls()
   if sc and p and not sc._neAtrSkinned then
     sc._neAtrSkinned = true
     if sc.SetBackdrop then sc:SetBackdrop(nil) end
+    -- Nudge the unnamed "Sell" / "Vendre" header FontString up 4px so it clears wrap's top border.
+    if sc.GetRegions then
+      local regs = { sc:GetRegions() }
+      for i = 1, #regs do
+        local r = regs[i]
+        if r and r.IsObjectType and r:IsObjectType("FontString") and r.GetPoint then
+          local pt, rel, rpt, x, y = r:GetPoint(1)
+          if pt and y and y > 0 then
+            r:ClearAllPoints()
+            r:SetPoint(pt, rel, rpt, x or 0, y + 4)
+          end
+        end
+      end
+    end
     -- Fill + gold inset on a LOW frame parented to the panel (not sc), so it draws BEHIND sc's
     -- own controls (a child of sc created later would paint over the money boxes). Extended
     -- past sc's bottom by 40px so the Deposit line -- which Auctionator anchors just below sc's
