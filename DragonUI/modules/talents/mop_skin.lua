@@ -115,7 +115,7 @@ local function dressTitle(frame)
     title:SetJustifyH("CENTER")
 end
 
-local function styleInputBox(eb)
+local function styleSearchBox(eb)
     if not eb or eb._duiTalentInputSkinned then return end
     eb._duiTalentInputSkinned = true
 
@@ -129,25 +129,115 @@ local function styleInputBox(eb)
         neuterTexture(eb[key])
     end
 
-    if eb.SetBackdrop then
+    -- Match DragonUI's unified Retail search bar (ForeverUI common-search-border 3-slice + gold focus).
+    if addon.ForeverUI and addon.ForeverUI.SkinEditBox then
+        addon.ForeverUI.SkinEditBox(eb, { height = 22 })
+    elseif eb.SetBackdrop then
         eb:SetBackdrop(INPUT_BACKDROP)
         eb:SetBackdropColor(0, 0, 0, 0.55)
         eb:SetBackdropBorderColor(0.4, 0.4, 0.4, 0.9)
+        eb:HookScript("OnEditFocusGained", function(self)
+            if self.SetBackdropBorderColor then self:SetBackdropBorderColor(0.85, 0.68, 0.25, 1) end
+        end)
+        eb:HookScript("OnEditFocusLost", function(self)
+            if self.SetBackdropBorderColor then self:SetBackdropBorderColor(0.4, 0.4, 0.4, 0.9) end
+        end)
     end
+
     if eb.SetTextInsets then
-        eb:SetTextInsets(22, 18, 0, 0)
+        eb:SetTextInsets(18, 20, 0, 0)
     end
+
+    -- Magnifying glass icon on the left
     local searchIcon = (name and _G[name .. "SearchIcon"]) or eb.searchIcon
-    if searchIcon then
-        searchIcon:ClearAllPoints()
-        searchIcon:SetPoint("LEFT", eb, "LEFT", 6, 0)
+    if not searchIcon then
+        searchIcon = eb:CreateTexture(nil, "OVERLAY")
+        local info = addon.ForeverAtlas and addon.ForeverAtlas["common-search-magnifyingglass"]
+        if info then
+            searchIcon:SetTexture(info[1])
+            searchIcon:SetTexCoord(info[4], info[5], info[6], info[7])
+            searchIcon:SetVertexColor(0.75, 0.75, 0.75, 0.9)
+        else
+            searchIcon:SetTexture("Interface\\Common\\UI-Searchbox-Icon")
+            searchIcon:SetVertexColor(0.7, 0.7, 0.7, 0.85)
+        end
+        eb._duiSearchIcon = searchIcon
     end
-    eb:HookScript("OnEditFocusGained", function(self)
-        if self.SetBackdropBorderColor then self:SetBackdropBorderColor(0.85, 0.68, 0.25, 1) end
-    end)
-    eb:HookScript("OnEditFocusLost", function(self)
-        if self.SetBackdropBorderColor then self:SetBackdropBorderColor(0.4, 0.4, 0.4, 0.9) end
-    end)
+    searchIcon:ClearAllPoints()
+    searchIcon:SetSize(13, 13)
+    searchIcon:SetPoint("LEFT", eb, "LEFT", 3, -1)
+
+    -- Non-editable placeholder hint (replaces Blizzard_GlyphUI's literal SEARCH text in the EditBox)
+    local searchLabel = _G.SEARCH or "Search"
+    local hint = (name and _G[name .. "Instructions"]) or eb.Instructions
+    if not hint then
+        hint = eb:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+        hint:SetText(searchLabel)
+        hint:SetTextColor(0.55, 0.55, 0.55, 0.9)
+        eb._duiSearchHint = hint
+    end
+    hint:ClearAllPoints()
+    hint:SetPoint("LEFT", eb, "LEFT", 18, 0)
+
+    -- Clear "X" button on the right
+    local clear = (name and _G[name .. "ClearButton"]) or eb.clearButton
+    if not clear then
+        clear = CreateFrame("Button", nil, eb)
+        clear:SetSize(16, 16)
+        local cTex = clear:CreateTexture(nil, "ARTWORK")
+        cTex:SetAllPoints()
+        local cInfo = addon.ForeverAtlas and addon.ForeverAtlas["common-search-clearbutton"]
+        if cInfo then
+            cTex:SetTexture(cInfo[1])
+            cTex:SetTexCoord(cInfo[4], cInfo[5], cInfo[6], cInfo[7])
+            cTex:SetVertexColor(0.8, 0.8, 0.8, 0.75)
+        else
+            cTex:SetTexture("Interface\\FriendsFrame\\ClearBroadcastIcon")
+            cTex:SetAlpha(0.6)
+        end
+        clear:SetScript("OnEnter", function() cTex:SetVertexColor(1, 1, 1, 1); cTex:SetAlpha(1) end)
+        clear:SetScript("OnLeave", function() cTex:SetVertexColor(0.8, 0.8, 0.8, 0.75); cTex:SetAlpha(0.75) end)
+        clear:SetScript("OnClick", function()
+            eb:SetText("")
+            eb:ClearFocus()
+            if _G.SetGlyphNameFilter then
+                pcall(_G.SetGlyphNameFilter, "")
+            end
+        end)
+        clear:Hide()
+        eb._duiClearBtn = clear
+    end
+    clear:ClearAllPoints()
+    clear:SetPoint("RIGHT", eb, "RIGHT", -3, 0)
+
+    local inSync = false
+    local function syncPlaceholder(self, focused)
+        if inSync then return end
+        inSync = true
+        local text = self:GetText() or ""
+        if text == searchLabel then
+            self:SetText("")
+            text = ""
+        end
+        self:SetTextColor(1, 1, 1)
+        local hasText = (text ~= "")
+        if hasText or focused then
+            hint:Hide()
+        else
+            hint:Show()
+        end
+        if clear then
+            if hasText then clear:Show() else clear:Hide() end
+        end
+        inSync = false
+    end
+
+    eb:HookScript("OnShow", function(self) syncPlaceholder(self, self.HasFocus and self:HasFocus()) end)
+    eb:HookScript("OnEditFocusGained", function(self) syncPlaceholder(self, true) end)
+    eb:HookScript("OnEditFocusLost", function(self) syncPlaceholder(self, false) end)
+    eb:HookScript("OnTextChanged", function(self) syncPlaceholder(self, self.HasFocus and self:HasFocus()) end)
+
+    syncPlaceholder(eb, eb.HasFocus and eb:HasFocus())
 end
 
 local function skinDropDown(dd)
@@ -356,7 +446,7 @@ local function skinGlyphUI()
     if not gf then return end
 
     if _G.GlyphFrameSearchBox then
-        styleInputBox(_G.GlyphFrameSearchBox)
+        styleSearchBox(_G.GlyphFrameSearchBox)
     end
     if _G.GlyphFrameFilterDropDown then
         skinDropDown(_G.GlyphFrameFilterDropDown)

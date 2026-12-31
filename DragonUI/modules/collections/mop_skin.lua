@@ -104,24 +104,50 @@ local function styleInputBox(eb)
         neuterTexture(eb[key])
     end
 
-    if eb.SetBackdrop then
+    -- Match DragonUI's unified Retail search bar (ForeverUI common-search-border 3-slice + gold focus).
+    if addon.ForeverUI and addon.ForeverUI.SkinEditBox then
+        addon.ForeverUI.SkinEditBox(eb, { height = 22 })
+    elseif eb.SetBackdrop then
         eb:SetBackdrop(INPUT_BACKDROP)
         eb:SetBackdropColor(0, 0, 0, 0.55)
         eb:SetBackdropBorderColor(0.4, 0.4, 0.4, 0.9)
+        eb:HookScript("OnEditFocusGained", function(self)
+            if self.SetBackdropBorderColor then self:SetBackdropBorderColor(0.85, 0.68, 0.25, 1) end
+        end)
+        eb:HookScript("OnEditFocusLost", function(self)
+            if self.SetBackdropBorderColor then self:SetBackdropBorderColor(0.4, 0.4, 0.4, 0.9) end
+        end)
     end
+
     local searchIcon = (name and _G[name .. "SearchIcon"]) or eb.searchIcon
     if searchIcon then
         searchIcon:ClearAllPoints()
-        searchIcon:SetPoint("LEFT", eb, "LEFT", 6, 0)
-        if eb.SetTextInsets then eb:SetTextInsets(22, 18, 0, 0) end
+        searchIcon:SetSize(13, 13)
+        searchIcon:SetPoint("LEFT", eb, "LEFT", 3, -1)
+        if eb.SetTextInsets then eb:SetTextInsets(18, 20, 0, 0) end
     elseif eb.SetTextInsets then
         eb:SetTextInsets(8, 8, 0, 0)
     end
+
+    local instructions = (name and _G[name .. "Instructions"]) or eb.Instructions
+    if instructions then
+        instructions:ClearAllPoints()
+        instructions:SetPoint("LEFT", eb, "LEFT", 18, 0)
+    end
+
+    local clear = (name and _G[name .. "ClearButton"]) or eb.clearButton
+    if clear then
+        clear:ClearAllPoints()
+        clear:SetPoint("RIGHT", eb, "RIGHT", -3, 0)
+    end
+
+    -- Safety: if a custom search box puts literal SEARCH text inside the box, clear it on focus.
+    local searchLabel = _G.SEARCH or "Search"
     eb:HookScript("OnEditFocusGained", function(self)
-        if self.SetBackdropBorderColor then self:SetBackdropBorderColor(0.85, 0.68, 0.25, 1) end
-    end)
-    eb:HookScript("OnEditFocusLost", function(self)
-        if self.SetBackdropBorderColor then self:SetBackdropBorderColor(0.4, 0.4, 0.4, 0.9) end
+        if (self:GetText() or "") == searchLabel then
+            self:SetText("")
+            self:SetTextColor(1, 1, 1)
+        end
     end)
 end
 
