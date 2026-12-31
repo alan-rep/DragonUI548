@@ -225,11 +225,44 @@ local function newPrimary(parent)
     return card
 end
 
+local function buildGenericSecondaryBg(card)
+    -- Slice the exact 24px corners/borders of small-Cooking so Archaeology (and any secondary
+    -- without a dedicated small-* texture) has the identical card shape, bevel, and tone.
+    local pieces = Art.NineSlice(card, "BACKGROUND", "small-Cooking", 24, false)
+    Art.PlaceNineSlice(pieces, card, 24)
+    local info = P.Atlas["small-Cooking"]
+    if info then
+        local fill = card:CreateTexture(nil, "BACKGROUND")
+        fill:SetTexture(info[1])
+        local shade = P.SheetShade[info[1]] or 1
+        fill:SetVertexColor(shade, shade, shade)
+        local l, r, t, b = info[4], info[5], info[6], info[7]
+        -- Plain upper parchment band (zero profession drawing) stretched inside the 24px border.
+        fill:SetTexCoord(l + (r - l) * 0.18, l + (r - l) * 0.82, t + (b - t) * 0.10, t + (b - t) * 0.24)
+        fill:SetPoint("TOPLEFT", card, "TOPLEFT", 24, -24)
+        fill:SetPoint("BOTTOMRIGHT", card, "BOTTOMRIGHT", -24, 24)
+        pieces[5] = fill
+    end
+    for _, tex in pairs(pieces) do tex:Hide() end
+    card.genericBg = pieces
+
+    local watermark = card:CreateTexture(nil, "BORDER")
+    watermark:SetSize(64, 64)
+    watermark:SetPoint("BOTTOMRIGHT", card, "BOTTOMRIGHT", -14, 18)
+    watermark:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    watermark:SetDesaturated(true)
+    watermark:SetVertexColor(0.82, 0.72, 0.56)
+    watermark:SetAlpha(0.22)
+    watermark:Hide()
+    card.watermark = watermark
+end
+
 local function newSecondary(parent)
     local card = CreateFrame("Frame", nil, parent)
     card:SetSize(SEC_CARD_W, 275)
     card.bg = card:CreateTexture(nil, "BACKGROUND")
     card.bg:SetAllPoints()
+    buildGenericSecondaryBg(card)
     card.name = card:CreateFontString(nil, "ARTWORK", "GameFontNormal")
     card.name:SetPoint("TOP", card, "TOP", 0, -25)
     card.missing = card:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
@@ -373,7 +406,26 @@ local function fillSecondary(card, key, p)
     local learned = p ~= nil
     local fallbackName = (key == "Archaeology" and _G.PROFESSIONS_ARCHAEOLOGY) or (entry and GetSpellInfo(entry.ranks[1])) or key
     card.name:SetText(learned and p.skillName or fallbackName)
-    Art.Set(card.bg, Art.Small(key))
+    local smallKey = key and ("small-" .. key)
+    local hasSmall = smallKey and P.Atlas[smallKey] ~= nil
+    if hasSmall then
+        Art.Set(card.bg, smallKey)
+        card.bg:Show()
+        if card.genericBg then
+            for _, tex in pairs(card.genericBg) do tex:Hide() end
+        end
+        if card.watermark then card.watermark:Hide() end
+    else
+        card.bg:Hide()
+        if card.genericBg then
+            for _, tex in pairs(card.genericBg) do tex:Show() end
+        end
+        if card.watermark then
+            local icon = (p and p.icon) or (entry and select(3, GetSpellInfo(entry.ranks[1]))) or "Interface\\Icons\\Trade_Archaeology"
+            card.watermark:SetTexture(icon)
+            card.watermark:Show()
+        end
+    end
     card.missing:SetText(learned and "" or MISSING[key] or "")
     card.bar:SetShownCompat(learned)
     if learned then setBar(card.bar, p) end
