@@ -71,6 +71,7 @@ local TITLE_LABELS = {
     "BrowseTitle",
     "BidTitle",
     "AuctionsTitle",
+    "AuctionatorTitle",
 }
 
 local chrome
@@ -141,6 +142,92 @@ local function skinActionButtons()
             btn._duiAHBtnSkinned = true
             addon.SkinRedButton(btn)
         end
+    end
+end
+
+-- Optional compatibility polish when the third-party Auctionator addon adds its Buy/Sell/More tabs.
+local function skinAuctionator()
+    local panel = _G.Atr_Main_Panel
+    if not panel or panel._duiAtrSkinned then return end
+    panel._duiAtrSkinned = true
+
+    -- Replace Auctionator's stretched CharacterCreate-LabelFrame bar with a sleek DragonUI header strip.
+    local headingsBar = _G.Atr_HeadingsBar
+    local headingsMid = _G.Atr_HeadingsBarMiddle
+    if headingsBar then
+        if headingsMid then
+            headingsMid:SetTexture(nil)
+            headingsMid:SetAlpha(0)
+        end
+        local strip = headingsBar:CreateTexture(nil, "BACKGROUND")
+        strip:SetTexture(0.06, 0.06, 0.07, 0.72)
+        strip:SetPoint("LEFT", headingsBar, "LEFT", 0, 0)
+        strip:SetSize(588, 22)
+
+        local topLine = headingsBar:CreateTexture(nil, "BORDER")
+        topLine:SetTexture(0.45, 0.40, 0.32, 0.45)
+        topLine:SetPoint("TOPLEFT", strip, "TOPLEFT", 0, 0)
+        topLine:SetPoint("TOPRIGHT", strip, "TOPRIGHT", 0, 0)
+        topLine:SetHeight(1)
+
+        local botLine = headingsBar:CreateTexture(nil, "BORDER")
+        botLine:SetTexture(0.0, 0.0, 0.0, 0.75)
+        botLine:SetPoint("BOTTOMLEFT", strip, "BOTTOMLEFT", 0, 0)
+        botLine:SetPoint("BOTTOMRIGHT", strip, "BOTTOMRIGHT", 0, 0)
+        botLine:SetHeight(1)
+    end
+
+    -- Soften Auctionator's pitch-black left list (Atr_Hlist) and hide its raw tooltip-border slice.
+    local hlist = _G.Atr_Hlist
+    if hlist then
+        if hlist.SetBackdrop then
+            hlist:SetBackdrop({
+                bgFile = "Interface\\Buttons\\WHITE8x8",
+                edgeFile = "Interface\\Buttons\\WHITE8x8",
+                tile = false,
+                edgeSize = 1,
+                insets = { left = 1, right = 1, top = 1, bottom = 1 },
+            })
+            hlist:SetBackdropColor(0.05, 0.05, 0.06, 0.65)
+            hlist:SetBackdropBorderColor(0.32, 0.28, 0.22, 0.65)
+        end
+        local regions = { hlist:GetRegions() }
+        for _, r in ipairs(regions) do
+            if r and r.GetObjectType and r:GetObjectType() == "Texture" then
+                local tex = r.GetTexture and r:GetTexture()
+                if type(tex) == "string" and tex:find("UI%-Tooltip%-Border") then
+                    r:SetAlpha(0)
+                    r:Hide()
+                end
+            end
+        end
+    end
+
+    -- Give Auctionator's Sell item drop slot (Atr_SellControls_Tex) a visible inset frame
+    -- (replaces the box that used to be baked into Auctionator's Atr_topleft texture).
+    local sellSlot = _G.Atr_SellControls_Tex
+    if sellSlot and not sellSlot._duiSlotBg then
+        local bg = sellSlot:CreateTexture(nil, "BACKGROUND")
+        bg:SetTexture(0.05, 0.05, 0.06, 0.80)
+        bg:SetPoint("TOPLEFT", sellSlot, "TOPLEFT", -2, 2)
+        bg:SetPoint("BOTTOMRIGHT", sellSlot, "BOTTOMRIGHT", 2, -2)
+        sellSlot._duiSlotBg = bg
+
+        local border = CreateFrame("Frame", nil, sellSlot)
+        border:SetPoint("TOPLEFT", sellSlot, "TOPLEFT", -3, 3)
+        border:SetPoint("BOTTOMRIGHT", sellSlot, "BOTTOMRIGHT", 3, -3)
+        border:SetBackdrop({
+            edgeFile = "Interface\\Buttons\\WHITE8x8",
+            edgeSize = 1,
+        })
+        border:SetBackdropBorderColor(0.42, 0.37, 0.28, 0.85)
+    end
+
+    -- Nudge Auctionator's shopping-list dropdown slightly right so it clears the circular portrait rim.
+    local dd = _G.Atr_DropDownSL
+    if dd then
+        dd:ClearAllPoints()
+        dd:SetPoint("TOPLEFT", panel, "TOPLEFT", -174, -49)
     end
 end
 
@@ -221,6 +308,7 @@ local function build()
     end
 
     skinActionButtons()
+    skinAuctionator()
     chainTabs()
 
     frame:HookScript("OnShow", function()
@@ -230,6 +318,7 @@ local function build()
         dressPortrait()
         dressTitles()
         skinActionButtons()
+        skinAuctionator()
         chainTabs()
     end)
 
@@ -237,7 +326,9 @@ local function build()
         frame._duiAHTabClickHooked = true
         hooksecurefunc("AuctionFrameTab_OnClick", function()
             if not IsModuleEnabled() then return end
+            dressTitles()
             skinActionButtons()
+            skinAuctionator()
             chainTabs()
         end)
     end
