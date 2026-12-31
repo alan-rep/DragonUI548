@@ -17,7 +17,7 @@ local BUTTON_PREFIXES = { "ActionButton", "BonusActionButton", "MultiBarBottomLe
 -- Stands in for the rank of a spell named without one, which casts the highest rank known.
 local TOP = "\1"
 
-local slotSpells, extraSpells = {}, {}
+local slotSpells, extraSpells, stanceSpells = {}, {}, {}
 local refreshMarks
 
 -- Spells a slot holds: one key per rank, each mapped to the bare lower-case name ---------------
@@ -145,7 +145,7 @@ local function learn(bound, spells)
 end
 
 function Book.ScanActionBars()
-    local bound, bySlot, extras = {}, {}, {}
+    local bound, bySlot, extras, stances = {}, {}, {}, {}
     for action = 1, 120 do
         local spells = actionSpells(action)
         if spells then
@@ -162,7 +162,40 @@ function Book.ScanActionBars()
             end
         end)
     end
-    Book.bound, slotSpells, extraSpells = bound, bySlot, extras
+    -- Spells living on the stance/shapeshift bar (stances, seals, presences, forms, aspects, stealth, etc.)
+    if GetNumShapeshiftForms and GetShapeshiftFormInfo then
+        local count = GetNumShapeshiftForms() or 0
+        for index = 1, count do
+            local _, name, _, _, spellID = GetShapeshiftFormInfo(index)
+            local spells = {}
+            if spellID then
+                local sName, sRank = GetSpellInfo(spellID)
+                if sName then
+                    noteExact(spells, sName, sRank)
+                    spells[topKey(sName)] = lower(sName)
+                end
+                if IS_MOP and FindSpellOverrideByID then
+                    local overrideID = FindSpellOverrideByID(spellID)
+                    if overrideID and overrideID ~= spellID then
+                        local oName, oRank = GetSpellInfo(overrideID)
+                        if oName then
+                            noteExact(spells, oName, oRank)
+                            spells[topKey(oName)] = lower(oName)
+                        end
+                    end
+                end
+            end
+            if name and name ~= "" then
+                noteExact(spells, name, "")
+                spells[topKey(name)] = lower(name)
+            end
+            if next(spells) then
+                stances[index] = spells
+                learn(bound, spells)
+            end
+        end
+    end
+    Book.bound, slotSpells, extraSpells, stanceSpells = bound, bySlot, extras, stances
     refreshMarks(true)
 end
 
@@ -228,6 +261,11 @@ local function lightActionButtons(exact, top)
     end
     for button, spells in pairs(extraSpells) do
         if holds(spells, exact, top) and button:IsVisible() then light(button) end
+    end
+    local stancePrefix = _G.StanceButton1 and "StanceButton" or "ShapeshiftButton"
+    for index, spells in pairs(stanceSpells) do
+        local button = _G[stancePrefix .. index]
+        if button and holds(spells, exact, top) and button:IsVisible() then light(button) end
     end
 end
 
