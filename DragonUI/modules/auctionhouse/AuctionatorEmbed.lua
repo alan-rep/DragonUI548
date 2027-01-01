@@ -481,6 +481,21 @@ local function anchorExtras()
     tabs:SetPoint("BOTTOMRIGHT", _G.Atr_HeadingsBar, "TOPRIGHT", -4, -15)
   end
 
+  -- Lift the Sell recommendation block (icon + title + per-stack/per-item lines, all anchored
+  -- relative to Atr_Recommend_Text) so the bottom "per item" line clears the 4th top tab ("Actuel")
+  -- added by AuctionatorRemastered while staying comfortably below the search row on Buy.
+  local panel = _G.Atr_Main_Panel
+  local recIcon = _G.Atr_RecommendItem_Tex
+  local recText = _G.Atr_Recommend_Text
+  if panel and recIcon then
+    recIcon:ClearAllPoints()
+    recIcon:SetPoint("TOPLEFT", panel, "TOPLEFT", 18, -74)
+  end
+  if panel and recText then
+    recText:ClearAllPoints()
+    recText:SetPoint("TOPLEFT", panel, "TOPLEFT", 66, -82)
+  end
+
   -- Drop-target highlight: Auctionator calls SetSize(805, 341) when Sell is empty (full area)
   -- and SetSize(610, 116) when an item is slotted (upper-right zone above the results list).
   -- Re-anchor both states to exact embedded panel coordinates so the hover frame aligns cleanly
