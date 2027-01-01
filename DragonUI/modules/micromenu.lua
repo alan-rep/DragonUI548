@@ -615,18 +615,6 @@ local function SyncSpecialMicroButtonState(button, buttonName)
     end
 end
 
--- Rounded-top 18x24 portrait crop: pushed state shifts only the inner image via
--- SetTexCoord (+1.06px right, -1.09px down) while keeping the 18x24 box fixed,
--- matching the inner icon shift of the *-Down sprites in uimicromenu2x.blp.
-local function ApplyCharacterPortraitTexCoord(portrait, pushed)
-    if not portrait then return end
-    if pushed then
-        portrait:SetTexCoord(0.12, 0.80, 0.00, 0.88)
-    else
-        portrait:SetTexCoord(0.16, 0.84, 0.04, 0.92)
-    end
-end
-
 local function UpdateCharacterPortraitVisibility()
     if not MicromenuModule.applied or not IsModuleEnabled() then
         return
@@ -639,11 +627,8 @@ local function UpdateCharacterPortraitVisibility()
             MicroButtonPortrait:SetAlpha(0)
         else
             MicroButtonPortrait:Show()
-            -- Keep portrait valid with rounded-top 18x24 framing.
+            -- Keep portrait valid after late Blizzard refreshes.
             SetPortraitTexture(MicroButtonPortrait, "player")
-            local isPushed = _G.CharacterMicroButton and _G.CharacterMicroButton.dragonUIState
-                and _G.CharacterMicroButton.dragonUIState.pushed
-            ApplyCharacterPortraitTexCoord(MicroButtonPortrait, isPushed)
             -- Don't set alpha here — the SetPushed/SetNormal hooks and
             -- HandleDragonUIState manage it to avoid race conditions.
         end
@@ -691,8 +676,6 @@ local function UpdateCharacterPortraitVisibility()
             if charBtn.DragonUIBackgroundPushed then
                 charBtn.DragonUIBackgroundPushed:Hide()
             end
-        elseif charBtn.HandleDragonUIState then
-            charBtn.HandleDragonUIState()
         else
             if charBtn.dragonUIState and charBtn.dragonUIState.pushed and charBtn.DragonUIBackgroundPushed then
                 charBtn.DragonUIBackground:Hide()
@@ -1050,7 +1033,6 @@ local function RestoreMicromenuSystem()
 
                 if button == _G.CharacterMicroButton and MicroButtonPortrait then
                     MicroButtonPortrait:Show()
-                    MicroButtonPortrait:SetVertexColor(1, 1, 1)
                     MicroButtonPortrait:SetAlpha(1)
                 end
                 if button == _G.GuildMicroButton and _G.GuildMicroButtonTabard then
@@ -1695,7 +1677,6 @@ local function SetupCharacterButton(button)
     portraitTexture:ClearAllPoints()
     portraitTexture:SetPoint('CENTER', button, 'CENTER', 0, -0.5)
     portraitTexture:SetSize(18, 24)
-    ApplyCharacterPortraitTexCoord(portraitTexture, false)
     portraitTexture:SetAlpha(1)
 
     -- Hide Blizzard's native normal/pushed/highlight textures so they
@@ -1743,11 +1724,9 @@ local function SetupCharacterButton(button)
         end)
     end
 
-    local offX, offY = button:GetPushedTextOffset()
-
     -- Global function hooks: must re-register every reload (Lua state resets).
-    -- Blizzard's CharacterMicroButton OnMouseDown/OnMouseUp/UpdateMicroButtons
-    -- already drive CharacterMicroButton_SetPushed / SetNormal.
+    -- Sync highlight TexCoord and force portrait alpha=1 so Blizzard's
+    -- SetPushed/SetNormal don't darken the portrait.
     if not charPushHooksRegistered then
         hooksecurefunc('CharacterMicroButton_SetPushed', function()
             if not MicromenuModule.applied or not IsModuleEnabled() then
@@ -1757,22 +1736,14 @@ local function SetupCharacterButton(button)
             local isGS = addon and addon.db and addon.db.profile
                 and addon.db.profile.micromenu and addon.db.profile.micromenu.grayscale_icons
             if isGS then return end
-            local charBtn = _G.CharacterMicroButton or button
-            local nt = charBtn:GetNormalTexture()
+            MicroButtonPortrait:SetAlpha(0.7)
+            local nt = button:GetNormalTexture()
             if nt then nt:SetTexture(nil) end
-            local pt = charBtn:GetPushedTexture()
+            local pt = button:GetPushedTexture()
             if pt then pt:SetTexture(nil) end
-            if charBtn.dragonUIState then
-                charBtn.dragonUIState.pushed = true
-                charBtn.dragonUILastState = true
-            end
-            if charBtn.HandleDragonUIState then
-                charBtn.HandleDragonUIState()
-            end
-            local hl = charBtn.DragonUICharHighlight
+            local hl = button.DragonUICharHighlight
             if hl and hl:IsShown() then
                 hl:SetTexCoord(MicroButtonPortrait:GetTexCoord())
-                hl:SetAllPoints(MicroButtonPortrait)
             end
         end)
         hooksecurefunc('CharacterMicroButton_SetNormal', function()
@@ -1783,22 +1754,14 @@ local function SetupCharacterButton(button)
             local isGS = addon and addon.db and addon.db.profile
                 and addon.db.profile.micromenu and addon.db.profile.micromenu.grayscale_icons
             if isGS then return end
-            local charBtn = _G.CharacterMicroButton or button
-            local nt = charBtn:GetNormalTexture()
+            MicroButtonPortrait:SetAlpha(1)
+            local nt = button:GetNormalTexture()
             if nt then nt:SetTexture(nil) end
-            local pt = charBtn:GetPushedTexture()
+            local pt = button:GetPushedTexture()
             if pt then pt:SetTexture(nil) end
-            if charBtn.dragonUIState then
-                charBtn.dragonUIState.pushed = false
-                charBtn.dragonUILastState = false
-            end
-            if charBtn.HandleDragonUIState then
-                charBtn.HandleDragonUIState()
-            end
-            local hl = charBtn.DragonUICharHighlight
+            local hl = button.DragonUICharHighlight
             if hl and hl:IsShown() then
                 hl:SetTexCoord(MicroButtonPortrait:GetTexCoord())
-                hl:SetAllPoints(MicroButtonPortrait)
             end
         end)
         charPushHooksRegistered = true
@@ -1824,6 +1787,7 @@ local function SetupCharacterButton(button)
     if not button.DragonUIBackground then
         local microTexture = 'Interface\\AddOns\\DragonUI\\Textures\\Micromenu\\uimicromenu2x'
         local dx, dy = -1, 1
+        local offX, offY = button:GetPushedTextOffset()
         local sizeX, sizeY = button:GetSize()
 
         local bg = button:CreateTexture(nil, 'BACKGROUND')
@@ -1849,24 +1813,14 @@ local function SetupCharacterButton(button)
 
         button.HandleDragonUIState = function()
             local state = button.dragonUIState
-            local isPushed = state and state.pushed and true or false
-            MicroButtonPortrait:ClearAllPoints()
-            MicroButtonPortrait:SetPoint('CENTER', button, 'CENTER', 0, -0.5)
-            ApplyCharacterPortraitTexCoord(MicroButtonPortrait, isPushed)
-            if isPushed then
-                MicroButtonPortrait:SetVertexColor(0.5, 0.5, 0.5)
-                MicroButtonPortrait:SetAlpha(1)
-                if button.DragonUIBackground then button.DragonUIBackground:Hide() end
-                if button.DragonUIBackgroundPushed then button.DragonUIBackgroundPushed:Show() end
+            if state and state.pushed then
+                MicroButtonPortrait:SetAlpha(0.7)
+                bg:Hide()
+                bgPushed:Show()
             else
-                MicroButtonPortrait:SetVertexColor(1, 1, 1)
                 MicroButtonPortrait:SetAlpha(1)
-                if button.DragonUIBackground then button.DragonUIBackground:Show() end
-                if button.DragonUIBackgroundPushed then button.DragonUIBackgroundPushed:Hide() end
-            end
-            if button.DragonUICharHighlight then
-                button.DragonUICharHighlight:SetTexCoord(MicroButtonPortrait:GetTexCoord())
-                button.DragonUICharHighlight:SetAllPoints(MicroButtonPortrait)
+                bg:Show()
+                bgPushed:Hide()
             end
         end
 
@@ -1875,6 +1829,7 @@ local function SetupCharacterButton(button)
         -- Re-apply geometry/visibility every pass to survive late Blizzard updates.
         local microTexture = 'Interface\\AddOns\\DragonUI\\Textures\\Micromenu\\uimicromenu2x'
         local dx, dy = -1, 1
+        local offX, offY = button:GetPushedTextOffset()
         local sizeX, sizeY = button:GetSize()
 
         button.DragonUIBackground:SetTexture(microTexture)
@@ -1891,7 +1846,7 @@ local function SetupCharacterButton(button)
             button.DragonUIBackgroundPushed:SetSize(sizeX, sizeY + 1)
         end
 
-        button.dragonUIState = button.dragonUIState or { pushed = IsSpecialMicroButtonActive(button, "Character") }
+        button.dragonUIState = button.dragonUIState or { pushed = false }
 
         -- Delegate to the existing handler for consistent state application
         if button.HandleDragonUIState then
