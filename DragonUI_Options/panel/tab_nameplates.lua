@@ -355,8 +355,6 @@ local function BuildGeneralSubTab(scroll)
                 C:SetDBValue(DB .. ".barHeight", modern and 16 or 9)
                 C:SetDBValue(DB .. ".castBarHeight", modern and 12 or 9)
                 C:SetDBValue(DB .. ".fontSize", 2)
-                C:SetDBValue(DB .. ".namePosition", "above")
-                C:SetDBValue(DB .. ".nameOverlayHealthBar", false)
                 C:SetDBValue(DB .. ".castBarSpellNameFontSize", 9)
                 local iconSize = C:GetDBValue(DB .. ".debuffIconSize") or 24
                 C:SetDBValue(DB .. ".debuffCooldownFontSize",
