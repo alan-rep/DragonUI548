@@ -623,12 +623,20 @@ function Controls:AddDescription(parent, text)
     return self:AddLabel(parent, text, { color = self.Theme.textDim })
 end
 
-function Controls:AddCopyableText(parent, text)
+function Controls:AddCopyableText(parent, text, opts)
     local _P = addon.OptionsPanel
     if _P and _P.indexing then return MakeStub() end
+    opts = opts or {}
     local editBox = AceGUI:Create("EditBox")
+    if opts.label then
+        editBox:SetLabel(opts.label)
+    end
     editBox:SetText(text)
-    editBox:SetFullWidth(true)
+    if opts.width then
+        editBox:SetWidth(opts.width)
+    else
+        editBox:SetFullWidth(true)
+    end
     editBox:DisableButton(true)
     editBox:SetCallback("OnEnterPressed", function(w)
         if w and w.ClearFocus then
@@ -639,8 +647,30 @@ function Controls:AddCopyableText(parent, text)
             w.editbox:ClearFocus()
         end
     end)
-    editBox:SetCallback("OnTextChanged", function(w) w:SetText(text) end)
+    editBox:SetCallback("OnTextChanged", function(w)
+        w:SetText(text)
+        if w.editbox and w.editbox:HasFocus() then
+            w.editbox:HighlightText()
+        end
+    end)
     SkinEditBoxWidget(editBox)
+    if editBox.editbox then
+        local box = editBox.editbox
+        box._dragonCopyable = true
+        if not box._dragonCopyHooked then
+            box._dragonCopyHooked = true
+            box:HookScript("OnEditFocusGained", function(self)
+                if self._dragonCopyable then
+                    self:HighlightText()
+                end
+            end)
+            box:HookScript("OnMouseUp", function(self)
+                if self._dragonCopyable then
+                    self:HighlightText()
+                end
+            end)
+        end
+    end
     parent:AddChild(editBox)
     return editBox
 end
@@ -865,6 +895,9 @@ function Controls:AddEditBox(parent, opts)
     end
 
     SkinEditBoxWidget(box)
+    if box.editbox then
+        box.editbox._dragonCopyable = nil
+    end
     TagSearchId(box, opts)
     parent:AddChild(box)
     return box

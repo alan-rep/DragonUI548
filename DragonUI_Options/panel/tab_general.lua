@@ -372,6 +372,12 @@ local function BuildGeneralTab(scroll)
     C:AddDescription(about, LO["Port for MoP 5.4.8, based on the original DragonUI addon by NeticSoul."])
     C:AddDescription(about, LO["GitHub (select and Ctrl+C to copy):"])
     C:AddCopyableText(about, "https://github.com/alan-rep/DragonUI548")
+    C:AddDescription(about, LO["Support the Stormstout port (in-game mail):"])
+    local supportRow = C:AddRow(about)
+    local allianceIcon = "|TInterface\\AddOns\\DragonUI\\Textures\\UnitFrames\\pvpforever:18:16:0:-2:256:128:80:128:0:54|t"
+    local hordeIcon = "|TInterface\\AddOns\\DragonUI\\Textures\\UnitFrames\\pvpforever:18:16:0:-2:256:128:130:178:0:54|t"
+    C:AddCopyableText(supportRow, "Fetch", { label = allianceIcon .. " |cff4a9effAlliance|r", width = 180 })
+    C:AddCopyableText(supportRow, "Vite", { label = hordeIcon .. " |cffe04545Horde|r", width = 180 })
 
     local update = addon.VersionCheck and addon.VersionCheck.GetUpdateVersion()
     if update then
