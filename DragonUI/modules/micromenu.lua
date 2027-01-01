@@ -615,6 +615,18 @@ local function SyncSpecialMicroButtonState(button, buttonName)
     end
 end
 
+-- Rounded-top 18x24 portrait crop: pushed state shifts only the inner image via
+-- SetTexCoord (+1.06px right, -1.09px down) while keeping the 18x24 box fixed,
+-- matching the inner icon shift of the *-Down sprites in uimicromenu2x.blp.
+local function ApplyCharacterPortraitTexCoord(portrait, pushed)
+    if not portrait then return end
+    if pushed then
+        portrait:SetTexCoord(0.12, 0.80, 0.00, 0.88)
+    else
+        portrait:SetTexCoord(0.16, 0.84, 0.04, 0.92)
+    end
+end
+
 local function UpdateCharacterPortraitVisibility()
     if not MicromenuModule.applied or not IsModuleEnabled() then
         return
@@ -629,7 +641,9 @@ local function UpdateCharacterPortraitVisibility()
             MicroButtonPortrait:Show()
             -- Keep portrait valid with rounded-top 18x24 framing.
             SetPortraitTexture(MicroButtonPortrait, "player")
-            MicroButtonPortrait:SetTexCoord(0.16, 0.84, 0.02, 0.90)
+            local isPushed = _G.CharacterMicroButton and _G.CharacterMicroButton.dragonUIState
+                and _G.CharacterMicroButton.dragonUIState.pushed
+            ApplyCharacterPortraitTexCoord(MicroButtonPortrait, isPushed)
             -- Don't set alpha here — the SetPushed/SetNormal hooks and
             -- HandleDragonUIState manage it to avoid race conditions.
         end
@@ -1681,7 +1695,7 @@ local function SetupCharacterButton(button)
     portraitTexture:ClearAllPoints()
     portraitTexture:SetPoint('CENTER', button, 'CENTER', 0, -0.5)
     portraitTexture:SetSize(18, 24)
-    portraitTexture:SetTexCoord(0.16, 0.84, 0.02, 0.90)
+    ApplyCharacterPortraitTexCoord(portraitTexture, false)
     portraitTexture:SetAlpha(1)
 
     -- Hide Blizzard's native normal/pushed/highlight textures so they
@@ -1730,10 +1744,6 @@ local function SetupCharacterButton(button)
     end
 
     local offX, offY = button:GetPushedTextOffset()
-    -- Match the exact +1.1px right / -1.1px down shift and 0.50 luminance of the
-    -- *-Down icon sprites in uimicromenu2x.blp while keeping the plate at offX, offY
-    -- like every other micro button.
-    local portraitShiftX, portraitShiftY = 1.1, -1.1
 
     -- Global function hooks: must re-register every reload (Lua state resets).
     -- Blizzard's CharacterMicroButton OnMouseDown/OnMouseUp/UpdateMicroButtons
@@ -1748,7 +1758,6 @@ local function SetupCharacterButton(button)
                 and addon.db.profile.micromenu and addon.db.profile.micromenu.grayscale_icons
             if isGS then return end
             local charBtn = _G.CharacterMicroButton or button
-            MicroButtonPortrait:SetTexCoord(0.16, 0.84, 0.02, 0.90)
             local nt = charBtn:GetNormalTexture()
             if nt then nt:SetTexture(nil) end
             local pt = charBtn:GetPushedTexture()
@@ -1775,7 +1784,6 @@ local function SetupCharacterButton(button)
                 and addon.db.profile.micromenu and addon.db.profile.micromenu.grayscale_icons
             if isGS then return end
             local charBtn = _G.CharacterMicroButton or button
-            MicroButtonPortrait:SetTexCoord(0.16, 0.84, 0.02, 0.90)
             local nt = charBtn:GetNormalTexture()
             if nt then nt:SetTexture(nil) end
             local pt = charBtn:GetPushedTexture()
@@ -1841,22 +1849,23 @@ local function SetupCharacterButton(button)
 
         button.HandleDragonUIState = function()
             local state = button.dragonUIState
-            if state and state.pushed then
-                MicroButtonPortrait:ClearAllPoints()
-                MicroButtonPortrait:SetPoint('CENTER', button, 'CENTER', portraitShiftX, -0.5 + portraitShiftY)
+            local isPushed = state and state.pushed and true or false
+            MicroButtonPortrait:ClearAllPoints()
+            MicroButtonPortrait:SetPoint('CENTER', button, 'CENTER', 0, -0.5)
+            ApplyCharacterPortraitTexCoord(MicroButtonPortrait, isPushed)
+            if isPushed then
                 MicroButtonPortrait:SetVertexColor(0.5, 0.5, 0.5)
                 MicroButtonPortrait:SetAlpha(1)
                 if button.DragonUIBackground then button.DragonUIBackground:Hide() end
                 if button.DragonUIBackgroundPushed then button.DragonUIBackgroundPushed:Show() end
             else
-                MicroButtonPortrait:ClearAllPoints()
-                MicroButtonPortrait:SetPoint('CENTER', button, 'CENTER', 0, -0.5)
                 MicroButtonPortrait:SetVertexColor(1, 1, 1)
                 MicroButtonPortrait:SetAlpha(1)
                 if button.DragonUIBackground then button.DragonUIBackground:Show() end
                 if button.DragonUIBackgroundPushed then button.DragonUIBackgroundPushed:Hide() end
             end
             if button.DragonUICharHighlight then
+                button.DragonUICharHighlight:SetTexCoord(MicroButtonPortrait:GetTexCoord())
                 button.DragonUICharHighlight:SetAllPoints(MicroButtonPortrait)
             end
         end
