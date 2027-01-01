@@ -398,31 +398,31 @@ local function SyncTargetVisual(pd, isTarget)
 end
 
 -- Single-container reveal fade (TidyPlates style): drives visualRoot alpha 0 -> 1 so all children fade uniformly.
-local function UpdateRevealFade(pd, now, dur, fadeInActive)
+-- Advances by clamped per-frame dt so first-load texture/frame creation hitches never snap 0 -> 1 in a single frame.
+local MAX_FADE_DT = 0.033
+local function UpdateRevealFade(pd, dt, dur, fadeInActive)
     local root = pd.visualRoot
     if not root or not root.SetAlpha then return end
     if not fadeInActive then
         if not pd._fadeInDone then
             pd._fadeInDone = true
+            pd._fadeInSkipFirstTick = nil
             root:SetAlpha(1)
         end
         return
     end
     if pd._fadeInDone then return end
-    local shownAt = pd._shownAt
-    if not shownAt then
-        pd._fadeInDone = true
-        root:SetAlpha(1)
+    if pd._fadeInSkipFirstTick then
+        pd._fadeInSkipFirstTick = nil
+        pd._fadeInElapsed = 0
+        root:SetAlpha(0)
         return
     end
-    local age = now - shownAt
+    local age = (pd._fadeInElapsed or 0) + dt
+    pd._fadeInElapsed = age
     if age >= dur then
         pd._fadeInDone = true
         root:SetAlpha(1)
-        return
-    end
-    if age <= 0 then
-        root:SetAlpha(0)
         return
     end
     local t = age / dur
@@ -434,6 +434,14 @@ local function EngineOnUpdate(_, elapsed)
 
     -- Engine tick counter for per-frame memoization.
     NP.module._engineFrame = (NP.module._engineFrame or 0) + 1
+
+    -- Detect brand-new Blizzard nameplates synchronously on Frame 0 (like TidyPlates)
+    -- so native chrome is suppressed before the first render (no 1-frame Blizzard flash).
+    local worldChildren = NP.WorldGetNumChildren(WorldFrame)
+    if worldChildren ~= NP.module.lastChildCount then
+        NP.module.lastChildCount = worldChildren
+        NP.lifecycle.ScanNameplates()
+    end
 
     if NP.quest and NP.quest.TickDeferredRebuild then
         NP.quest.TickDeferredRebuild(NP.module._engineFrame)
@@ -560,6 +568,8 @@ local function EngineOnUpdate(_, elapsed)
     local canResize = not InCombatLockdown()
     local fadeInDur = NP.module._fadeInDuration or 0.2
     local fadeInActive = NP.module._fadeInEnabled and fadeInDur > 0
+    local fadeDt = elapsed or 0
+    if fadeDt > MAX_FADE_DT then fadeDt = MAX_FADE_DT end
     if NP.module._opacityEnabled or onlyTarget then
         local opacityEnabled = NP.module._opacityEnabled
         local fullParty = NP.module._opacityFullParty
@@ -582,7 +592,7 @@ local function EngineOnUpdate(_, elapsed)
                     visualAlpha = NP.module._opacityValue
                 end
                 NP.layout.SetPlateVisualAlpha(pd, visualAlpha)
-                UpdateRevealFade(pd, levelSettleNow, fadeInDur, fadeInActive)
+                UpdateRevealFade(pd, fadeDt, fadeInDur, fadeInActive)
             end
         end
     else
@@ -591,20 +601,13 @@ local function EngineOnUpdate(_, elapsed)
             if pl and pl.IsShown and pl:IsShown() then
                 SyncTargetVisual(pd, NP.identity.IsTargetPlateVisual(pd, hasTarget))
                 NP.layout.SetPlateVisualAlpha(pd, 1.0)
-                UpdateRevealFade(pd, levelSettleNow, fadeInDur, fadeInActive)
+                UpdateRevealFade(pd, fadeDt, fadeInDur, fadeInActive)
                 pd._onlyTargetHidden = nil
                 if canResize and pl._duiOnlyTargetShrunk then
                     NP.layout.SetPlateShrunk(pd, false)
                 end
             end
         end
-    end
-
-    -- 8. Rescan when WorldFrame child count changes.
-    local n = NP.WorldGetNumChildren(WorldFrame)
-    if n ~= NP.module.lastChildCount then
-        NP.module.lastChildCount = n
-        E.QueueFunction(NP.lifecycle.ScanNameplates)
     end
 
     -- 9. Periodic resync (CVars, caches).
