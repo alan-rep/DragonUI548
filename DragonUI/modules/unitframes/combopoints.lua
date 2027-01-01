@@ -435,10 +435,12 @@ local function PlaceBar()
         addon.ApplyWidgetPositionFromDB(KEY, editorBox)
         bar:SetPoint("CENTER", editorBox, "CENTER", 0, 0)
     else
-        local drop = PlayerClass() == "DRUID" and DRUID_BAR_DROP or 0
+        local drop = (PlayerClass() == "DRUID" and DRUID_BAR_DROP or 0)
+            + (UF.GetAttachedFatManaDrop and UF.GetAttachedFatManaDrop() or 0)
         bar:SetPoint("CENTER", PlayerFrame, "BOTTOM", BAR_X, BAR_Y - drop)
     end
 end
+UF.PlaceComboBar = PlaceBar
 
 -- The box is a UIParent child, the bar a PlayerFrame one: size it to the player frame's scale.
 local function SyncEditorBox()

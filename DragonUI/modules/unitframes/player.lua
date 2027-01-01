@@ -232,6 +232,104 @@ local function GetPowerBarTexture(powerTypeString)
     return TEXTURES.POWER_BARS[powerTypeString] or TEXTURES.POWER_BARS.MANA
 end
 
+-- Attached under PlayerFrameHealthBar by default; detaches once moved in Editor Mode.
+function Module.IsFatManaDetached()
+    local config = GetPlayerConfig()
+    local widgets = addon.db and addon.db.profile and addon.db.profile.widgets
+    local spot = widgets and widgets.fat_manabar
+    return config and config.fat_manabar_detached and spot and spot.posX ~= nil and true or false
+end
+
+-- Vertical space reserved below PlayerFrameHealthBar for the attached fat mana bar.
+function UF.GetAttachedFatManaDrop()
+    if not IsFatHealthbarActive() or Module.IsFatManaDetached() then return 0 end
+    local _, height, hidden = GetFatManaConfig()
+    return hidden and 0 or (height + 3)
+end
+
+function Module.EnsureFatManaBackdrop(show)
+    if show then
+        if not Module.fatManaBackdrop and PlayerFrameManaBar then
+            local bg = PlayerFrameManaBar:CreateTexture(nil, "BACKGROUND")
+            bg:SetTexture(0, 0, 0, 0.75)
+            bg:SetPoint("TOPLEFT", PlayerFrameManaBar, "TOPLEFT", -1, 1)
+            bg:SetPoint("BOTTOMRIGHT", PlayerFrameManaBar, "BOTTOMRIGHT", 1, -1)
+            Module.fatManaBackdrop = bg
+        end
+        if Module.fatManaBackdrop then
+            Module.fatManaBackdrop:Show()
+        end
+    elseif Module.fatManaBackdrop then
+        Module.fatManaBackdrop:Hide()
+    end
+end
+
+-- Shift under-frame class resource bars down while the fat mana bar is attached beneath health.
+function Module.ApplyClassResourceShift()
+    local drop = UF.GetAttachedFatManaDrop()
+    local blizzBars = {
+        _G.PriestBarFrame,
+        _G.PaladinPowerBar,
+        _G.MonkHarmonyBar,
+        _G.WarlockPowerFrame,
+        _G.EclipseBarFrame,
+        _G.PlayerFrameAlternateManaBar,
+    }
+    for _, frame in ipairs(blizzBars) do
+        if frame then
+            if InCombatLockdown() and frame.IsProtected and frame:IsProtected() then
+                deferredPositionUpdate = true
+            else
+                local p, rel, rp, x, y = frame:GetPoint(1)
+                if p and rel == PlayerFrame and y then
+                    local baseY = frame.__DragonUI_FatManaBaseY
+                    if not baseY or not frame.__DragonUI_FatManaAppliedY or math.abs(y - frame.__DragonUI_FatManaAppliedY) >= 0.01 then
+                        baseY = y
+                        frame.__DragonUI_FatManaBaseY = baseY
+                    end
+                    local targetY = baseY - drop
+                    if math.abs(y - targetY) >= 0.01 then
+                        frame:ClearAllPoints()
+                        frame:SetPoint(p, rel, rp, x, targetY)
+                    end
+                    frame.__DragonUI_FatManaAppliedY = (drop > 0) and targetY or nil
+                end
+            end
+        end
+    end
+    if Module.PlaceRunes then Module.PlaceRunes() end
+    if UF.PlaceComboBar then UF.PlaceComboBar() end
+    if UF.PlaceTotemFrame then UF.PlaceTotemFrame() end
+end
+
+function Module.PinFatManaBox()
+    if not Module.fatManaFrame then return false end
+    local x, y = Module.fatManaFrame:GetCenter()
+    local cx, cy = UIParent:GetCenter()
+    if not (x and cx) then return false end
+    local scaleRatio = Module.fatManaFrame:GetEffectiveScale() / UIParent:GetEffectiveScale()
+    addon.SetEditorBoxScale(Module.fatManaFrame, 1)
+    Module.fatManaFrame:ClearAllPoints()
+    Module.fatManaFrame:SetPoint('CENTER', UIParent, 'CENTER', x * scaleRatio - cx, y * scaleRatio - cy)
+    return true
+end
+
+function Module.SyncFatManaBox()
+    if not Module.fatManaFrame then return end
+    local width, height = GetFatManaConfig()
+    if not Module.IsFatManaDetached() then
+        local attachedW = PlayerFrameHealthBar and PlayerFrameHealthBar:GetWidth() or 125
+        if attachedW < 10 then attachedW = 125 end
+        Module.fatManaFrame:SetSize(math.max(attachedW, 1), height + 4)
+        Module.fatManaFrame:ClearAllPoints()
+        Module.fatManaFrame:SetPoint('CENTER', PlayerFrameManaBar, 'CENTER', 0, 0)
+        addon.SetEditorBoxScale(Module.fatManaFrame, PlayerFrame:GetEffectiveScale() / UIParent:GetEffectiveScale())
+    else
+        Module.fatManaFrame:SetSize(width, height + 4)
+        addon.SetEditorBoxScale(Module.fatManaFrame, 1)
+    end
+end
+
 -- Create or get the fat mana bar anchor frame (for editor mode movability)
 local function GetOrCreateFatManaAnchor()
     if Module.fatManaFrame then return Module.fatManaFrame end
@@ -239,6 +337,14 @@ local function GetOrCreateFatManaAnchor()
     local width, height = GetFatManaConfig()
     Module.fatManaFrame = addon.CreateUIFrame(width, height + 4, "ManaBar")
     Module.fatManaFrame:SetFrameStrata("LOW")
+    Module.fatManaStartDrag = Module.fatManaFrame:GetScript("OnDragStart")
+    Module.fatManaFrame:SetScript("OnDragStart", function(self, ...)
+        if Module.GrabFatMana then Module.GrabFatMana() end
+        if Module.fatManaStartDrag then return Module.fatManaStartDrag(self, ...) end
+    end)
+    Module.fatManaFrame:HookScript("OnDragStop", function()
+        if Module.DetachFatMana then Module.DetachFatMana() end
+    end)
 
     return Module.fatManaFrame
 end
@@ -249,14 +355,14 @@ local function ApplyFatManaPosition()
 
     local widgetConfig = addon:GetConfigValue("widgets", "fat_manabar")
     if not widgetConfig then
-        widgetConfig = { anchor = "TOPLEFT", posX = 187, posY = -9 }
+        widgetConfig = { anchor = "TOPLEFT", posX = 100, posY = -82 }
     end
 
     Module.fatManaFrame:ClearAllPoints()
     Module.fatManaFrame:SetPoint(
         widgetConfig.anchor or "TOPLEFT", UIParent,
         widgetConfig.anchor or "TOPLEFT",
-        widgetConfig.posX or 187, widgetConfig.posY or -9
+        widgetConfig.posX or 100, widgetConfig.posY or -82
     )
 end
 
@@ -278,11 +384,13 @@ local function ApplyFatManaBar()
             PlayerFrameManaBar:SetPoint('LEFT', PlayerPortrait, 'RIGHT', mana.x, mana.y)
         end
         PlayerFrameManaBar:Show()
+        Module.EnsureFatManaBackdrop(false)
 
         -- Hide the fat anchor if it exists
         if Module.fatManaFrame then
             Module.fatManaFrame:SetSize(1, 1)
         end
+        Module.ApplyClassResourceShift()
         return
     end
 
@@ -290,39 +398,91 @@ local function ApplyFatManaBar()
     local width, height, hidden = GetFatManaConfig()
     if hidden then
         PlayerFrameManaBar:Hide()
+        Module.EnsureFatManaBackdrop(false)
         if Module.fatManaFrame then
             Module.fatManaFrame:SetSize(1, 1)
         end
+        Module.ApplyClassResourceShift()
         return
     end
 
-    -- Fat mode: use configurable width/height and anchor frame
+    -- Fat mode: show mana bar with crisp dark backdrop
     PlayerFrameManaBar:Show()
+    Module.EnsureFatManaBackdrop(true)
 
-    -- Create anchor if needed and apply position
+    -- Create anchor if needed and register in editor
     local anchor = GetOrCreateFatManaAnchor()
-    anchor:SetSize(width, height + 4)
-    ApplyFatManaPosition()
+    Module.RegisterFatManaEditor()
 
-    -- Lazy-register in editor system if not already registered
-    if not Module.fatManaRegistered and addon.RegisterEditableFrame then
-        addon:RegisterEditableFrame({
-            name = "fat_manabar",
-            frame = anchor,
-            configPath = {"widgets", "fat_manabar"},
-            editorVisible = function() return IsFatHealthbarActive() end,
-            onHide = function()
-                ApplyFatManaBar()
-            end,
-            module = Module
-        })
-        Module.fatManaRegistered = true
+    if Module.IsFatManaDetached() then
+        anchor:SetSize(width, height + 4)
+        addon.SetEditorBoxScale(anchor, 1)
+        ApplyFatManaPosition()
+
+        PlayerFrameManaBar:ClearAllPoints()
+        PlayerFrameManaBar:SetSize(hasVehicleUI and 117 or width, hasVehicleUI and 9 or height)
+        PlayerFrameManaBar:SetPoint('CENTER', anchor, 'CENTER', 0, 0)
+    else
+        local attachedW = PlayerFrameHealthBar:GetWidth()
+        if not attachedW or attachedW < 10 then
+            attachedW = 125
+        end
+        PlayerFrameManaBar:ClearAllPoints()
+        PlayerFrameManaBar:SetSize(attachedW, height)
+        PlayerFrameManaBar:SetPoint('TOPLEFT', PlayerFrameHealthBar, 'BOTTOMLEFT', 0, -4)
+        Module.SyncFatManaBox()
     end
 
-    -- Parent mana bar to anchor frame
+    Module.ApplyClassResourceShift()
+end
+
+function Module.GrabFatMana()
+    if Module.IsFatManaDetached() or not Module.PinFatManaBox() then return end
     PlayerFrameManaBar:ClearAllPoints()
-    PlayerFrameManaBar:SetSize(hasVehicleUI and 117 or width, hasVehicleUI and 9 or height)
-    PlayerFrameManaBar:SetPoint('CENTER', anchor, 'CENTER', 0, 0)
+    PlayerFrameManaBar:SetPoint('CENTER', Module.fatManaFrame, 'CENTER', 0, 0)
+end
+
+function Module.DetachFatMana()
+    if Module.PinFatManaBox() then
+        addon.SaveUIFramePosition(Module.fatManaFrame, "widgets", "fat_manabar")
+        GetPlayerConfig().fat_manabar_detached = true
+    end
+    ApplyFatManaBar()
+    if addon.EditorSettings and addon.EditorSettings.Rebuild then
+        addon.EditorSettings.Rebuild()
+    end
+end
+
+function Module.RegisterFatManaEditor()
+    if Module.fatManaRegistered or not addon.RegisterEditableFrame then return end
+    local anchor = GetOrCreateFatManaAnchor()
+    addon:RegisterEditableFrame({
+        name = "fat_manabar",
+        frame = anchor,
+        configPath = { "widgets", "fat_manabar" },
+        editorVisible = function()
+            return IsFatHealthbarActive() and not select(3, GetFatManaConfig())
+        end,
+        showTest = Module.SyncFatManaBox,
+        onNudge = Module.DetachFatMana,
+        onHide = function()
+            ApplyFatManaBar()
+        end,
+        resetPosition = function()
+            GetPlayerConfig().fat_manabar_detached = false
+            ApplyFatManaBar()
+            Module.SyncFatManaBox()
+            if addon.EditorSettings and addon.EditorSettings.Rebuild then
+                addon.EditorSettings.Rebuild()
+            end
+        end,
+        isDefaultPosition = function()
+            return not Module.IsFatManaDetached()
+        end,
+        applyPosition = ApplyFatManaBar,
+        module = Module,
+    })
+    Module.fatManaRegistered = true
 end
 
 -- ============================================================================
@@ -840,9 +1000,11 @@ function Runes.Place()
         addon.ApplyWidgetPositionFromDB("dkrunes", Runes.box)
         first:SetPoint('LEFT', Runes.box, 'LEFT', 0, 0)
     else
-        first:SetPoint('CENTER', PlayerFrame, 'BOTTOM', -10, 15)
+        local drop = UF.GetAttachedFatManaDrop and UF.GetAttachedFatManaDrop() or 0
+        first:SetPoint('CENTER', PlayerFrame, 'BOTTOM', -10, 15 - drop)
     end
 end
+Module.PlaceRunes = Runes.Place
 
 function Runes.SyncBox()
     if not Runes.Detached() and _G.RuneButtonIndividual1 then
@@ -3139,6 +3301,9 @@ local function InitializePlayerFrame()
         SafeHookSecureFunc("PlayerFrame_UpdateStatus", PlayerFrame_UpdateStatus)
         SafeHookSecureFunc("PlayerFrame_UpdateArt", ChangePlayerframe)
         SafeHookSecureFunc("PlayerFrame_UpdateGroupIndicator", UpdateGroupIndicator)
+        SafeHookSecureFunc("PlayerFrame_AdjustAttachments", function()
+            Module.ApplyClassResourceShift()
+        end)
         SafeHookSecureFunc("UnitFramePortrait_Update", function(frame, unit)
             if frame == PlayerFrame and (unit == "player" or unit == "vehicle") then
                 RefreshPlayerPortraitState(unit)
@@ -3202,19 +3367,8 @@ local function InitializePlayerFrame()
     })
 
     -- Register fat mana bar anchor as editable frame (for editor mode movability)
-    if IsFatHealthbarActive() and not Module.fatManaRegistered then
-        local fatAnchor = GetOrCreateFatManaAnchor()
-        addon:RegisterEditableFrame({
-            name = "fat_manabar",
-            frame = fatAnchor,
-            configPath = {"widgets", "fat_manabar"},
-            editorVisible = function() return IsFatHealthbarActive() end,
-            onHide = function()
-                ApplyFatManaBar()
-            end,
-            module = Module
-        })
-        Module.fatManaRegistered = true
+    if IsFatHealthbarActive() then
+        Module.RegisterFatManaEditor()
     end
 
     -- Setup frame hooks

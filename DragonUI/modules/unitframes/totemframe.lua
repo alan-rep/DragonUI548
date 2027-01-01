@@ -169,10 +169,14 @@ local function Place()
         TotemFrame:SetPoint("TOPLEFT", box, "TOPLEFT", 0, 0)
         rowOnBox = true
     else
+        local drop = UF.GetAttachedFatManaDrop and UF.GetAttachedFatManaDrop() or 0
         TotemFrame:ClearAllPoints()
-        TotemFrame:SetPoint("TOPLEFT", PlayerFrame, "BOTTOMLEFT", HOME_X, HOME_Y)
+        TotemFrame:SetPoint("TOPLEFT", PlayerFrame, "BOTTOMLEFT", HOME_X, HOME_Y - drop)
         rowOnBox = false
     end
+end
+UF.PlaceTotemFrame = function()
+    if Totems.applied then Place() end
 end
 
 local function LayPreview()

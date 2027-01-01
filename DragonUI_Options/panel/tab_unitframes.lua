@@ -414,7 +414,7 @@ local function BuildPlayerSection(scroll)
         min = 50, max = 300, step = 1,
         width = 200,
         disabled = function()
-            return noFat()
+            return noFat() or not C:GetDBValue("unitframe.player.fat_manabar_detached")
         end,
         callback = refreshPlayer,
     })

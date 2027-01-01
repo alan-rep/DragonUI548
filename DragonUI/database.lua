@@ -153,8 +153,8 @@ local defaults = {
             },
             fat_manabar = {
                 anchor = "TOPLEFT",
-                posX = 187,
-                posY = -9
+                posX = 100,
+                posY = -82
             },
             tot = {
                 anchor = "CENTER",
@@ -821,6 +821,7 @@ local defaults = {
                 fat_manabar_width = 200,
                 fat_manabar_height = 8,
                 fat_manabar_hidden = false,
+                fat_manabar_detached = false,
                 manabar_texture = "dragonui", -- "dragonui", "blizzard", "blizzard_flat", "smooth", "aluminium", "litestep"
                 -- Dragonflight-style power bar colors (applied on override textures in fat mode)
                 power_colors = {
