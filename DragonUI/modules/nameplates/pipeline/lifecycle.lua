@@ -2,6 +2,7 @@
 
 local addon = select(2, ...)
 local NP = addon.Nameplates
+local IS_MOP_OR_LATER = (select(4, GetBuildInfo()) or 0) >= 50000
 
 -- Nameplates lifecycle: hooks, show/hide reset, scan.
 
@@ -116,9 +117,16 @@ function NP.lifecycle.PrepareNameplate(plateData)
     end
     if plateData.visualRoot and plateData.visualRoot.SetAlpha then
         if NP.module._fadeInEnabled and (NP.module._fadeInDuration or 0) > 0 then
+            -- Hide container until Frame 1 (TidyPlates style) so newly styled children cannot blink at alpha 1.
+            if plateData.visualRoot.Hide then
+                plateData.visualRoot:Hide()
+            end
             plateData.visualRoot:SetAlpha(0)
         else
             plateData.visualRoot:SetAlpha(1)
+            if plateData.visualRoot.Show then
+                plateData.visualRoot:Show()
+            end
         end
     end
 end
@@ -157,18 +165,21 @@ function NP.lifecycle.SetupPlateHooks(plateData)
             NP.gather.SyncHealth(current, val)
             NP.widgets.Sync("ThreatGlow", current)
         end)
-        healthBar:HookScript("OnShow", function()
-            if not NP.module.applied then return end
-            local current = CurrentPlateData()
-            if not current then return end
-            NP.native_style.NeutralizeStatusBarVisual(healthBar)
-            NP.lifecycle.OnShowNameplate(current, "healthbar_show")
-        end)
-        healthBar:HookScript("OnHide", function()
-            if not NP.module.applied then return end
-            local current = CurrentPlateData()
-            if current then NP.lifecycle.OnHideNameplate(current, "healthbar_hide") end
-        end)
+        -- On MoP 5.4.8+, plate:OnShow/OnHide drives lifecycle so we can Hide() native healthBar cleanly (TidyPlates 6.10+).
+        if not IS_MOP_OR_LATER then
+            healthBar:HookScript("OnShow", function()
+                if not NP.module.applied then return end
+                local current = CurrentPlateData()
+                if not current then return end
+                NP.native_style.NeutralizeStatusBarVisual(healthBar)
+                NP.lifecycle.OnShowNameplate(current, "healthbar_show")
+            end)
+            healthBar:HookScript("OnHide", function()
+                if not NP.module.applied then return end
+                local current = CurrentPlateData()
+                if current then NP.lifecycle.OnHideNameplate(current, "healthbar_hide") end
+            end)
+        end
     end
 
     local castBar = plateData.castBar
@@ -259,6 +270,9 @@ end
 function NP.lifecycle.OnHideNameplate(plateData, _reason)
     -- Preserve focus GUID through hide/show; no native re-acquire signal.
     local isFocusPlate = NP.identity and NP.identity.IsFocusPlate and NP.identity.IsFocusPlate(plateData)
+    if plateData.visualRoot and plateData.visualRoot.Hide then
+        plateData.visualRoot:Hide()
+    end
     NP.lifecycle.InvalidatePlateVisuals(plateData, not isFocusPlate)
     plateData._isVisible = false
     plateData.plateName = nil
@@ -360,9 +374,17 @@ function NP.lifecycle.ScanNameplates()
     wipe(seen)
 
     -- Phase 1: register all plates (same-name GUID safety).
+    local foundNew = false
     for plateKey, parts in pairs(discovered) do
         seen[plateKey] = true
+        if not NP.module.plates[plateKey] then
+            foundNew = true
+        end
         NP.lifecycle.RegisterPlate(plateKey, parts)
+    end
+    if foundNew then
+        -- Assign final depth bands on Frame 0 while visualRoot is still hidden.
+        NP.module._depthSortElapsed = 1
     end
 
     -- Phase 2: hooks and initial refresh.

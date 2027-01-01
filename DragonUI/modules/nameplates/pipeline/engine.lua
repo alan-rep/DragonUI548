@@ -408,6 +408,9 @@ local function UpdateRevealFade(pd, dt, dur, fadeInActive)
             pd._fadeInDone = true
             pd._fadeInSkipFirstTick = nil
             root:SetAlpha(1)
+            if root.Show and not root:IsShown() then
+                root:Show()
+            end
         end
         return
     end
@@ -416,6 +419,9 @@ local function UpdateRevealFade(pd, dt, dur, fadeInActive)
         pd._fadeInSkipFirstTick = nil
         pd._fadeInElapsed = 0
         root:SetAlpha(0)
+        if root.Hide and root:IsShown() then
+            root:Hide()
+        end
         return
     end
     local age = (pd._fadeInElapsed or 0) + dt
@@ -423,10 +429,16 @@ local function UpdateRevealFade(pd, dt, dur, fadeInActive)
     if age >= dur then
         pd._fadeInDone = true
         root:SetAlpha(1)
+        if root.Show and not root:IsShown() then
+            root:Show()
+        end
         return
     end
     local t = age / dur
     root:SetAlpha(1 - (1 - t) * (1 - t))
+    if root.Show and not root:IsShown() then
+        root:Show()
+    end
 end
 
 local function EngineOnUpdate(_, elapsed)

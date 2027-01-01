@@ -29,6 +29,15 @@ A.CAST_FILL = {
 -- Mask pre-baked into the art: 3.3.5a has no CreateMaskTexture.
 A.AGGRO_FLARE = RETAIL .. "aggro-flare"
 
+-- Pre-warm retail nameplate atlases at login so the first nameplate render does not hitch.
+if addon.RegisterTextureWarmup then
+    addon:RegisterTextureWarmup(function()
+        if not addon:IsModuleEnabled("nameplates") then return nil end
+        if NP.config and NP.config.IsRetailSkin and not NP.config.IsRetailSkin() then return nil end
+        return { A.SHEET.plate, A.SHEET.bar, A.SHEET.cast, A.SHEET.bake, A.AGGRO_FLARE }
+    end)
+end
+
 -- file, left, right, top, bottom, native w, native h, then nine-slice margins l/t/r/b.
 A.KEYS = {
     selected = { A.SHEET.plate, 0.001953, 0.423828, 0.796875, 0.937500, 216, 18, 8, 8, 8, 8 },
