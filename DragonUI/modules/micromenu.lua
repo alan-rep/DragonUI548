@@ -677,6 +677,8 @@ local function UpdateCharacterPortraitVisibility()
             if charBtn.DragonUIBackgroundPushed then
                 charBtn.DragonUIBackgroundPushed:Hide()
             end
+        elseif charBtn.HandleDragonUIState then
+            charBtn.HandleDragonUIState()
         else
             if charBtn.dragonUIState and charBtn.dragonUIState.pushed and charBtn.DragonUIBackgroundPushed then
                 charBtn.DragonUIBackground:Hide()
@@ -1034,6 +1036,7 @@ local function RestoreMicromenuSystem()
 
                 if button == _G.CharacterMicroButton and MicroButtonPortrait then
                     MicroButtonPortrait:Show()
+                    MicroButtonPortrait:SetVertexColor(1, 1, 1)
                     MicroButtonPortrait:SetAlpha(1)
                 end
                 if button == _G.GuildMicroButton and _G.GuildMicroButtonTabard then
@@ -1726,9 +1729,12 @@ local function SetupCharacterButton(button)
         end)
     end
 
+    local offX, offY = button:GetPushedTextOffset()
+    local shiftX = (offX ~= 0 or offY ~= 0) and offX or 1
+    local shiftY = (offX ~= 0 or offY ~= 0) and offY or -1
+
     -- Global function hooks: must re-register every reload (Lua state resets).
-    -- Sync highlight TexCoord and force portrait alpha=1 so Blizzard's
-    -- SetPushed/SetNormal don't darken the portrait.
+    -- Keep portrait framing, pushed shift/darkening, and background synced.
     if not charPushHooksRegistered then
         hooksecurefunc('CharacterMicroButton_SetPushed', function()
             if not MicromenuModule.applied or not IsModuleEnabled() then
@@ -1738,15 +1744,23 @@ local function SetupCharacterButton(button)
             local isGS = addon and addon.db and addon.db.profile
                 and addon.db.profile.micromenu and addon.db.profile.micromenu.grayscale_icons
             if isGS then return end
+            local charBtn = _G.CharacterMicroButton or button
             MicroButtonPortrait:SetTexCoord(0.16, 0.84, 0.02, 0.90)
-            MicroButtonPortrait:SetAlpha(0.7)
-            local nt = button:GetNormalTexture()
+            local nt = charBtn:GetNormalTexture()
             if nt then nt:SetTexture(nil) end
-            local pt = button:GetPushedTexture()
+            local pt = charBtn:GetPushedTexture()
             if pt then pt:SetTexture(nil) end
-            local hl = button.DragonUICharHighlight
+            if charBtn.dragonUIState then
+                charBtn.dragonUIState.pushed = true
+                charBtn.dragonUILastState = true
+            end
+            if charBtn.HandleDragonUIState then
+                charBtn.HandleDragonUIState()
+            end
+            local hl = charBtn.DragonUICharHighlight
             if hl and hl:IsShown() then
                 hl:SetTexCoord(MicroButtonPortrait:GetTexCoord())
+                hl:SetAllPoints(MicroButtonPortrait)
             end
         end)
         hooksecurefunc('CharacterMicroButton_SetNormal', function()
@@ -1757,15 +1771,23 @@ local function SetupCharacterButton(button)
             local isGS = addon and addon.db and addon.db.profile
                 and addon.db.profile.micromenu and addon.db.profile.micromenu.grayscale_icons
             if isGS then return end
+            local charBtn = _G.CharacterMicroButton or button
             MicroButtonPortrait:SetTexCoord(0.16, 0.84, 0.02, 0.90)
-            MicroButtonPortrait:SetAlpha(1)
-            local nt = button:GetNormalTexture()
+            local nt = charBtn:GetNormalTexture()
             if nt then nt:SetTexture(nil) end
-            local pt = button:GetPushedTexture()
+            local pt = charBtn:GetPushedTexture()
             if pt then pt:SetTexture(nil) end
-            local hl = button.DragonUICharHighlight
+            if charBtn.dragonUIState then
+                charBtn.dragonUIState.pushed = false
+                charBtn.dragonUILastState = false
+            end
+            if charBtn.HandleDragonUIState then
+                charBtn.HandleDragonUIState()
+            end
+            local hl = charBtn.DragonUICharHighlight
             if hl and hl:IsShown() then
                 hl:SetTexCoord(MicroButtonPortrait:GetTexCoord())
+                hl:SetAllPoints(MicroButtonPortrait)
             end
         end)
         charPushHooksRegistered = true
@@ -1791,7 +1813,6 @@ local function SetupCharacterButton(button)
     if not button.DragonUIBackground then
         local microTexture = 'Interface\\AddOns\\DragonUI\\Textures\\Micromenu\\uimicromenu2x'
         local dx, dy = -1, 1
-        local offX, offY = button:GetPushedTextOffset()
         local sizeX, sizeY = button:GetSize()
 
         local bg = button:CreateTexture(nil, 'BACKGROUND')
@@ -1805,7 +1826,7 @@ local function SetupCharacterButton(button)
         bgPushed:SetTexture(microTexture)
         bgPushed:SetSize(sizeX, sizeY + 1)
         bgPushed:SetTexCoord(0.0654297, 0.12793, 0.494141, 0.654297)
-        bgPushed:SetPoint('CENTER', dx + offX, dy + offY)
+        bgPushed:SetPoint('CENTER', dx + shiftX, dy + shiftY)
         bgPushed:Hide()
         button.DragonUIBackgroundPushed = bgPushed
 
@@ -1818,13 +1839,22 @@ local function SetupCharacterButton(button)
         button.HandleDragonUIState = function()
             local state = button.dragonUIState
             if state and state.pushed then
-                MicroButtonPortrait:SetAlpha(0.7)
-                bg:Hide()
-                bgPushed:Show()
+                MicroButtonPortrait:ClearAllPoints()
+                MicroButtonPortrait:SetPoint('CENTER', button, 'CENTER', shiftX, -0.5 + shiftY)
+                MicroButtonPortrait:SetVertexColor(0.55, 0.55, 0.55)
+                MicroButtonPortrait:SetAlpha(0.9)
+                if button.DragonUIBackground then button.DragonUIBackground:Hide() end
+                if button.DragonUIBackgroundPushed then button.DragonUIBackgroundPushed:Show() end
             else
+                MicroButtonPortrait:ClearAllPoints()
+                MicroButtonPortrait:SetPoint('CENTER', button, 'CENTER', 0, -0.5)
+                MicroButtonPortrait:SetVertexColor(1, 1, 1)
                 MicroButtonPortrait:SetAlpha(1)
-                bg:Show()
-                bgPushed:Hide()
+                if button.DragonUIBackground then button.DragonUIBackground:Show() end
+                if button.DragonUIBackgroundPushed then button.DragonUIBackgroundPushed:Hide() end
+            end
+            if button.DragonUICharHighlight then
+                button.DragonUICharHighlight:SetAllPoints(MicroButtonPortrait)
             end
         end
 
@@ -1833,7 +1863,6 @@ local function SetupCharacterButton(button)
         -- Re-apply geometry/visibility every pass to survive late Blizzard updates.
         local microTexture = 'Interface\\AddOns\\DragonUI\\Textures\\Micromenu\\uimicromenu2x'
         local dx, dy = -1, 1
-        local offX, offY = button:GetPushedTextOffset()
         local sizeX, sizeY = button:GetSize()
 
         button.DragonUIBackground:SetTexture(microTexture)
@@ -1846,16 +1875,42 @@ local function SetupCharacterButton(button)
             button.DragonUIBackgroundPushed:SetTexture(microTexture)
             button.DragonUIBackgroundPushed:SetTexCoord(0.0654297, 0.12793, 0.494141, 0.654297)
             button.DragonUIBackgroundPushed:ClearAllPoints()
-            button.DragonUIBackgroundPushed:SetPoint('CENTER', dx + offX, dy + offY)
+            button.DragonUIBackgroundPushed:SetPoint('CENTER', dx + shiftX, dy + shiftY)
             button.DragonUIBackgroundPushed:SetSize(sizeX, sizeY + 1)
         end
 
-        button.dragonUIState = button.dragonUIState or { pushed = false }
+        button.dragonUIState = button.dragonUIState or { pushed = IsSpecialMicroButtonActive(button, "Character") }
 
         -- Delegate to the existing handler for consistent state application
         if button.HandleDragonUIState then
             button.HandleDragonUIState()
         end
+    end
+
+    -- Immediate mouse-down / mouse-up feedback matching other micro buttons.
+    if not button.DragonUIStateHooks then
+        button:HookScript('OnMouseDown', function(self)
+            if not (self.IsEnabled and self:IsEnabled()) then
+                return
+            end
+            if self.dragonUIState then
+                self.dragonUIState.pushed = true
+            end
+            if self.HandleDragonUIState then
+                self.HandleDragonUIState()
+            end
+        end)
+        button:HookScript('OnMouseUp', function(self)
+            local currentState = IsSpecialMicroButtonActive(self, "Character")
+            self.dragonUILastState = currentState
+            if self.dragonUIState then
+                self.dragonUIState.pushed = currentState
+            end
+            if self.HandleDragonUIState then
+                self.HandleDragonUIState()
+            end
+        end)
+        button.DragonUIStateHooks = true
     end
 end
 
