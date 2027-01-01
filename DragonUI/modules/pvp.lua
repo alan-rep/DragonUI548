@@ -155,8 +155,8 @@ local function skinDropDown(dd)
     local btn = (name and _G[name .. "Button"]) or dd.Button
     if btn then
         btn:ClearAllPoints()
-        btn:SetPoint("RIGHT", bg, "RIGHT", -3, 0)
-        btn:SetSize(20, 20)
+        btn:SetPoint("RIGHT", bg, "RIGHT", -2, 0)
+        btn:SetSize(24, 24)
         local fAtlas = addon.ForeverAtlas
         if addon.ForeverUI and fAtlas and fAtlas["common-dropdown-a-button"] then
             local function setBtnTex(kind, atlasName, blend)
