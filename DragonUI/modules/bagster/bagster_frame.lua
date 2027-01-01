@@ -687,9 +687,9 @@ do
             return false
         end
         for _, bag in ipairs(self.sets.bags) do
-            if BagSlotInfo:IsEquipped(player, bag) then
+            if not BagSlotInfo:IsKeyRing(bag) and BagSlotInfo:IsEquipped(player, bag) then
                 local bagType = BagSlotInfo:GetBagType(player, bag)
-                if bagType and bit.band(bagType, BAGTYPE_PROFESSION) > 0 then
+                if bagType and bagType ~= 9 and bit.band(bagType, BAGTYPE_PROFESSION) > 0 then
                     return true
                 end
             end
