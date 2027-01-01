@@ -435,7 +435,7 @@ local function UpdateRevealFade(pd, dt, dur, fadeInActive)
         return
     end
     local t = age / dur
-    root:SetAlpha(t * t * (3 - 2 * t))
+    root:SetAlpha(t)
     if root.Show and not root:IsShown() then
         root:Show()
     end
