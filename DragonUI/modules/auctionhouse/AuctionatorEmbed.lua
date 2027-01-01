@@ -49,86 +49,37 @@ local ATR_W,  ATR_H  = 840, 538      -- matches base shell width so switching ta
 -- Centered inside ATR_W (840) -> 17px symmetric margin on both left and right edges.
 local PANEL_X, PANEL_Y = 209, -8
 local SIDE_MARGIN = 17
+local TOPBAR_Y = -24 -- window y=-32 (sits cleanly inside DragonUI's top streaks header band)
 local LIST_L, LIST_R = 6, 614
--- Reclaim dead vertical space above the results list and below row 12 (Legacy Auctionator hardcodes
--- 12 visible rows inside a 15-row XML layout). 12 rows x 24px = 288px fills -166..-454 cleanly.
-local HEADINGS_Y = -126
-local LIST_INSET_TOP = HEADINGS_Y - 14 -- -140
-local LIST_SCROLL_TOP = LIST_INSET_TOP - 26 -- -166 (clears 22px header strip + border)
-local LIST_ROW_H = 24
+-- Unified 3-zone grid shared across Buy, Sell, and Undercuts:
+--   Zone 1 (Top Action Bar):   panel y = -24 .. -46 (search + Recherche/Advanced/Scan/Options)
+--   Zone 2 (Left Column):      panel x = -192..+2, y = -56 .. -460 (identical frame on all 3 tabs)
+--   Zone 3 (Right Context+List): context strip y = -56 .. -112, top tabs on LIST_INSET_TOP (-128),
+--                                12 rows x 25px = 300px (-154 .. -454) matching LEFTCOL_B (-460).
+local HEADINGS_Y = -114
+local LIST_INSET_TOP = HEADINGS_Y - 14 -- -128
+local LIST_SCROLL_TOP = LIST_INSET_TOP - 26 -- -154 (clears 22px header strip + border)
+local LIST_ROW_H = 25
 local LIST_VISIBLE_ROWS = 12
 
--- Auctionator natively anchors the Buy/More left column's dropdown at panel y=-49. The Sell tab's
--- VISIBLE background box (the "wrap" frame built in reskinSellControls) sits 6px above
--- Atr_SellControls' own XML top (-72), i.e. at panel y=-66 -- that's the box Buy/More needs to
--- match, not sc's raw anchor. Shifting the column down by 17 lands the dropdown's top at -66,
--- flush with that box's top edge; matching sc's own -72 (a 23px shift, the previous value here)
--- overshot by 6px and made the whole column -- and its background box below -- sit visibly lower
--- than the Sell tab's.
-local BUYMORE_SHIFT_Y = -17
+local LEFTCOL_L, LEFTCOL_T = -192, -56
+local LEFTCOL_R, LEFTCOL_B = 2, -460
 
--- Auctionator anchors the Buy/More left column 5px further LEFT than the Sell tab's controls
--- (its shopping-list buttons sit at panel x=-195, the Hlist at -193, vs Sell's sc at -190). To let
--- the Buy/More backing box use the SAME left edge as the Sell box (LEFTCOL_L below == the Sell
--- wrap's -192) without the buttons poking out its left side, nudge the whole column right by this
--- much first. +3 lands the widest buttons flush inside the box's left edge (their 195px width is a
--- hair wider than the ~194px box interior, so the far-right button edge sits ~1-2px into the dark
--- gutter before the results list -- well clear of the list's own border at panel x=6).
-local BUYMORE_SHIFT_X = 3
-
--- Extra downward nudge applied ON TOP of BUYMORE_SHIFT_Y to ONLY the shopping-list buttons
--- (the `extra` field below), so the button cluster drops to the bottom of the left-column box and
--- the last one (New Shopping List) lands just above LEFTCOL_B (-450) -- native New bottoms at
--- panel y~-409 with the -17 shift, ~40px short of the box bottom, leaving dead space beneath it.
--- The dropdown/list/Active-Items text (extra=0) stay top-aligned, and Atr_CheckActiveButton (the
--- More tab's lone button) is deliberately left OUT of this nudge: it already sits at the box bottom
--- on its own, so nudging it would push it past LEFTCOL_B.
-local BUYMORE_BTN_EXTRA_Y = -25
-
--- Widgets making up the Buy/More left column. alignBuyMoreColumn() re-anchors each to
--- Atr_Main_Panel; y is always (native y + BUYMORE_SHIFT_Y + extra).
---
--- Two x conventions:
---   * No `w` (dropdown/list/Active-Items text): x is the widget's ORIGINAL XML anchor, and gets
---     BUYMORE_SHIFT_X added so the column tucks inside the Sell-width box.
---   * With `w` (the shopping-list buttons): the button is RESIZED to `w` and its x is a FINAL
---     panel coord (BUYMORE_SHIFT_X is NOT added). Auctionator sizes these buttons 195px wide --
---     1px wider than the box interior (LEFTCOL_L..LEFTCOL_R == -192..+2 == 194) -- so they filled
---     it edge-to-edge and looked stretched. Sizing them to 180 and left-anchoring at x=-185 (the
---     Add/Remove pair split into two 86px halves) centres them with a ~7px margin each side.
--- `center = true` (Atr_DropDownSL, Atr_ActiveItems_Text) overrides BOTH x and point: the widget
--- is horizontally centered on the left column box (LEFTCOL_L..LEFTCOL_R) instead of using its
--- native XML x, via alignBuyMoreColumn's own GetWidth()-based centering below.
+-- Exact Atr_Main_Panel-relative coordinates for the Buy / Undercuts left column.
+-- Both tabs share a 36px header strip (-56..-92), a 1px divider at -92, list rows starting
+-- directly below at -98, and bottom action buttons anchored cleanly above LEFTCOL_B (-460).
 local BUYMORE_WIDGETS = {
-  { name = "Atr_DropDownSL",         point = "TOPLEFT", x = -200, y = -55, center = true },
-  { name = "Atr_Hlist_ScrollFrame",  point = "TOPLEFT", x = -187, y = -90  },
-  { name = "Atr_Hlist",              point = "TOPLEFT", x = -187, y = -90  },
-  { name = "Atr_ActiveItems_Text",   point = "TOP",      x = -360, y = -55, center = true },
-  { name = "Atr_AddToSListButton",   point = "TOPLEFT", x = -185, y = -329, extra = BUYMORE_BTN_EXTRA_Y, w = 86  },
-  { name = "Atr_RemFromSListButton", point = "TOPLEFT", x = -91,  y = -329, extra = BUYMORE_BTN_EXTRA_Y, w = 86  },
-  { name = "Atr_SrchSListButton",    point = "TOPLEFT", x = -160, y = -349, extra = BUYMORE_BTN_EXTRA_Y, w = 130, center = true },
-  { name = "Atr_MngSListsButton",    point = "TOPLEFT", x = -170, y = -369, extra = BUYMORE_BTN_EXTRA_Y, w = 145, center = true },
-  { name = "Atr_NewSListButton",     point = "TOPLEFT", x = -160, y = -389, extra = BUYMORE_BTN_EXTRA_Y, w = 125, center = true },
-  { name = "Atr_CheckActiveButton",  point = "TOPLEFT", x = -175, y = -409, w = 160, center = true },
+  { name = "Atr_DropDownSL",         point = "TOPLEFT", x = -192, y = -63,  center = true },
+  { name = "Atr_ActiveItems_Text",   point = "TOPLEFT", x = -192, y = -69,  center = true },
+  { name = "Atr_Hlist_ScrollFrame",  point = "TOPLEFT", x = -184, y = -98   },
+  { name = "Atr_Hlist",              point = "TOPLEFT", x = -184, y = -98   },
+  { name = "Atr_AddToSListButton",   point = "TOPLEFT", x = -185, y = -370, w = 86  },
+  { name = "Atr_RemFromSListButton", point = "TOPLEFT", x = -91,  y = -370, w = 86  },
+  { name = "Atr_SrchSListButton",    point = "TOPLEFT", x = -160, y = -392, w = 130, center = true },
+  { name = "Atr_MngSListsButton",    point = "TOPLEFT", x = -170, y = -414, w = 145, center = true },
+  { name = "Atr_NewSListButton",     point = "TOPLEFT", x = -160, y = -436, w = 125, center = true },
+  { name = "Atr_CheckActiveButton",  point = "TOPLEFT", x = -175, y = -434, w = 160, center = true },
 }
-
--- Left-column dark backing (Buy & More tabs), in Atr_Main_Panel-relative coords.
---   TOP (-66): matches the Sell tab's own background box top (the "wrap" in reskinSellControls,
---     sc y=-72 + 6), so the two tabs' left panels start at the same height.
---   LEFT (-192): EXACTLY the Sell tab's own background box left edge, so the panels are the same
---     width. The Buy/More content natively sits 5px left of this, so it's shifted right first by
---     BUYMORE_SHIFT_X to fit inside; without that shift a -192 box would clip the buttons' left
---     edge (an earlier symptom), and a box widened to -197 to avoid clipping made the Buy/More
---     panel visibly wider than the Sell tab's.
---   RIGHT (2): flush with the seam before the right results list (its border starts at panel x=6).
---   BOTTOM (-450): EXACTLY the Sell tab's own background box bottom (the "wrap" in
---     reskinSellControls resolves to panel y=-450), so all three tabs share one identical panel
---     footprint. A previous value (-478) ran the box well past the last shopping-list button and
---     past where the Sell box ends, leaving a big empty gap below the buttons on the Buy/More tabs.
---     (The Buy/More content is shorter than the Sell tab's, so a little empty space at the bottom
---     is unavoidable with a shared footprint -- but the box no longer extends beyond Sell's.)
-local LEFTCOL_L, LEFTCOL_T = -192, -66
-local LEFTCOL_R, LEFTCOL_B = 2, -457
 
 local WHITE = "Interface\\Buttons\\WHITE8X8"
 
@@ -445,7 +396,7 @@ local function layoutRemasteredSearchBar()
   local input = _G.Atr_Search_Box
   if opt then
     opt:ClearAllPoints()
-    opt:SetPoint("TOPRIGHT", pane, "TOPRIGHT", -SIDE_MARGIN, PANEL_Y - 46)
+    opt:SetPoint("TOPRIGHT", pane, "TOPRIGHT", -SIDE_MARGIN, PANEL_Y + TOPBAR_Y)
     if _G.AuctionatorRemastered then opt:SetSize(70, 22) end
   end
   if _G.AuctionatorRemastered and opt and fullScan and adv and search and input then
@@ -460,7 +411,7 @@ local function layoutRemasteredSearchBar()
     search:SetPoint("RIGHT", adv, "LEFT", -6, 0)
     search:SetSize(74, 22)
     input:ClearAllPoints()
-    input:SetPoint("LEFT", panel, "TOPLEFT", LIST_L, -55)
+    input:SetPoint("LEFT", panel, "TOPLEFT", LIST_L, TOPBAR_Y - 11)
     input:SetPoint("RIGHT", search, "LEFT", -8, 0)
     input:SetHeight(22)
   end
@@ -526,17 +477,60 @@ local function anchorExtras()
     tabs:SetPoint("BOTTOMRIGHT", headings, "TOPRIGHT", -4, -15)
   end
 
-  -- Lift the Sell recommendation block (icon + title + per-stack/per-item lines, all anchored
-  -- relative to Atr_Recommend_Text) so the bottom "per item" line clears the lifted inset top.
+  -- Unified right-column context header strip (panel y = -56 .. -112), shared across Buy, Sell,
+  -- and Undercuts. Compact spacing keeps the per-stack / per-item lines completely clear of the
+  -- Actuel/Historique/My Purchases/My Auctions top tabs both vertically and horizontally.
   local recIcon = _G.Atr_RecommendItem_Tex
   local recText = _G.Atr_Recommend_Text
   if panel and recIcon then
     recIcon:ClearAllPoints()
-    recIcon:SetPoint("TOPLEFT", panel, "TOPLEFT", 18, -76)
+    recIcon:SetPoint("TOPLEFT", panel, "TOPLEFT", 10, -60)
   end
   if panel and recText then
-    recText:ClearAllPoints()
-    recText:SetPoint("TOPLEFT", panel, "TOPLEFT", 66, -74)
+    local function syncRecommendTextAnchor()
+      recText:ClearAllPoints()
+      if recIcon and recIcon:IsShown() then
+        recText:SetPoint("TOPLEFT", panel, "TOPLEFT", 54, -58)
+      else
+        -- On Buy search summaries (no item icon), align flush left with the search box & table.
+        recText:SetPoint("TOPLEFT", panel, "TOPLEFT", 10, -72)
+      end
+    end
+    syncRecommendTextAnchor()
+    if recIcon and not recIcon._neAtrTextSyncHooked then
+      recIcon._neAtrTextSyncHooked = true
+      recIcon:HookScript("OnShow", syncRecommendTextAnchor)
+      recIcon:HookScript("OnHide", syncRecommendTextAnchor)
+    end
+    local basis = _G.Atr_Recommend_Basis_Text
+    if basis then
+      basis:ClearAllPoints()
+      basis:SetPoint("LEFT", recText, "RIGHT", 10, -1)
+    end
+    local stackPrice = _G.Atr_RecommendPerStack_Price
+    local stackWrap = stackPrice and stackPrice:GetParent()
+    if stackWrap and stackWrap ~= panel then
+      stackWrap:SetWidth(106)
+      stackWrap:ClearAllPoints()
+      stackWrap:SetPoint("TOPLEFT", recText, "TOPLEFT", 0, -17)
+    end
+    local stackText = _G.Atr_RecommendPerStack_Text
+    if stackText then
+      stackText:ClearAllPoints()
+      stackText:SetPoint("TOPLEFT", recText, "TOPLEFT", 110, -20)
+    end
+    local itemPrice = _G.Atr_RecommendPerItem_Price
+    local itemWrap = itemPrice and itemPrice:GetParent()
+    if itemWrap and itemWrap ~= panel then
+      itemWrap:SetWidth(106)
+      itemWrap:ClearAllPoints()
+      itemWrap:SetPoint("TOPLEFT", recText, "TOPLEFT", 0, -34)
+    end
+    local itemText = _G.Atr_RecommendPerItem_Text
+    if itemText then
+      itemText:ClearAllPoints()
+      itemText:SetPoint("TOPLEFT", recText, "TOPLEFT", 110, -37)
+    end
   end
 
   -- Drop-target highlight: Auctionator calls SetSize(805, 341) when Sell is empty (full area)
@@ -591,26 +585,16 @@ local function alignBuyMoreColumn()
     local w = BUYMORE_WIDGETS[i]
     local f = _G[w.name]
     if f then
-      -- Buttons (w.w) carry their own explicit width; everything else keeps its native width.
-      -- Applied BEFORE the center/x branches below so `center` still respects a manual `w` if
-      -- both are ever set on the same entry, instead of silently ignoring it.
       if w.w and f.SetWidth then f:SetWidth(w.w) end
-
       local point = w.point
-      local x
+      local x = w.x
       if w.center then
-        -- Horizontally center the widget's own width on the left column box, regardless of its
-        -- native XML anchor -- always via TOPLEFT so the box-relative math (LEFTCOL_L/R) applies.
         point = "TOPLEFT"
         local fw = (f.GetWidth and f:GetWidth()) or 0
         x = LEFTCOL_CENTER_X - (fw / 2)
-      elseif w.w then
-        x = w.x
-      else
-        x = w.x + BUYMORE_SHIFT_X
       end
       f:ClearAllPoints()
-      f:SetPoint(point, p, point, x, w.y + BUYMORE_SHIFT_Y + (w.extra or 0))
+      f:SetPoint(point, p, point, x, w.y)
     end
   end
 end
@@ -838,23 +822,15 @@ local function reskinLists()
     col:SetPoint("BOTTOMRIGHT", p, "TOPLEFT", LEFTCOL_R, LEFTCOL_B)
     croppedInsetBg(col, "auctionhouse-background-sell-left")
     attachInset(col)
-    -- Subtle 1px gold divider between Atr_DropDownSL and the history/shopping list rows
-    -- (shown only while Atr_DropDownSL is visible on Buy; hidden on More/Undercuts).
+    -- Subtle 1px gold divider below the 36px left-column header (dropdown on Buy, "Active Items"
+    -- on Undercuts) so both tabs share identical header + list framing.
     local div = col:CreateTexture(nil, "BORDER")
     div:SetTexture(WHITE)
     div:SetVertexColor(0.32, 0.28, 0.22, 0.45)
-    div:SetPoint("TOPLEFT", col, "TOPLEFT", 8, -40)
-    div:SetPoint("TOPRIGHT", col, "TOPRIGHT", -8, -40)
+    div:SetPoint("TOPLEFT", col, "TOPLEFT", 8, -36)
+    div:SetPoint("TOPRIGHT", col, "TOPRIGHT", -8, -36)
     div:SetHeight(1)
     ATR._leftColDivider = div
-    local dd = _G.Atr_DropDownSL
-    if dd then
-      dd:HookScript("OnShow", function() div:Show() end)
-      dd:HookScript("OnHide", function() div:Hide() end)
-      if not dd:IsShown() then div:Hide() end
-    else
-      div:Hide()
-    end
     ATR._leftCol = col
     local function setColShown(on) if on then col:Show() else col:Hide() end end
     hl:HookScript("OnShow", function() setColShown(true) end)
@@ -932,27 +908,29 @@ local function reskinSellControls()
   if sc and p and not sc._neAtrSkinned then
     sc._neAtrSkinned = true
     if sc.SetBackdrop then sc:SetBackdrop(nil) end
-    -- Nudge the unnamed "Sell" / "Vendre" header FontString up 4px so it clears wrap's top border.
+    -- Align Atr_SellControls so its wrap box matches LEFTCOL_T (-56) and LEFTCOL_B (-460) exactly.
+    sc:ClearAllPoints()
+    sc:SetPoint("TOPLEFT", p, "TOPLEFT", -190, -62)
+    -- Hide the unnamed "Sell" / "Vendre" FontString that floated above the box in dead air
+    -- (the window title bar and active bottom tab already label the Sell pane).
     if sc.GetRegions then
       local regs = { sc:GetRegions() }
       for i = 1, #regs do
         local r = regs[i]
         if r and r.IsObjectType and r:IsObjectType("FontString") and r.GetPoint then
-          local pt, rel, rpt, x, y = r:GetPoint(1)
+          local pt, _, _, _, y = r:GetPoint(1)
           if pt and y and y > 0 then
-            r:ClearAllPoints()
-            r:SetPoint(pt, rel, rpt, x or 0, y + 4)
+            r:Hide()
           end
         end
       end
     end
     -- Fill + gold inset on a LOW frame parented to the panel (not sc), so it draws BEHIND sc's
-    -- own controls (a child of sc created later would paint over the money boxes). Extended
-    -- past sc's bottom by 40px so the Deposit line -- which Auctionator anchors just below sc's
-    -- own edge -- sits inside the border instead of hanging beneath it.
+    -- own controls (a child of sc created later would paint over the money boxes). Exact match
+    -- to LEFTCOL_L..LEFTCOL_R (-192..+2) and LEFTCOL_T..LEFTCOL_B (-56..-460).
     local wrap = CreateFrame("Frame", nil, p)
     wrap:SetPoint("TOPLEFT", sc, "TOPLEFT", -2, 6)
-    wrap:SetPoint("BOTTOMRIGHT", sc, "BOTTOMRIGHT", 2, -47)
+    wrap:SetPoint("BOTTOMRIGHT", sc, "BOTTOMRIGHT", 2, -60)
     wrap:SetFrameLevel(p:GetFrameLevel() or 1)
     wrap:EnableMouse(false)
     -- Sell-left background art, cropped to the sell-controls column's tall-narrow proportions so
@@ -1065,7 +1043,7 @@ local function reskinSellControls()
       local panel = _G.Atr_Main_Panel
       if panel then
         self:ClearAllPoints()
-        self:SetPoint("TOPLEFT", panel, "TOPLEFT", LEFTCOL_CENTER_X - 105, -55 + BUYMORE_SHIFT_Y)
+        self:SetPoint("TOPLEFT", panel, "TOPLEFT", LEFTCOL_CENTER_X - 105, -63)
       end
       local txt = _G.Atr_DropDownSLText
       local bg = self._duiAHDropBg
@@ -1348,7 +1326,7 @@ local function anchorRemasteredMarketSummary()
   local pane = AH.frame and AH.frame.ExternalPane
   if ref and pane then
     ref:ClearAllPoints()
-    ref:SetPoint("TOPRIGHT", pane, "TOPRIGHT", -SIDE_MARGIN, PANEL_Y - 74)
+    ref:SetPoint("TOPRIGHT", pane, "TOPRIGHT", -SIDE_MARGIN, PANEL_Y - 58)
   end
 end
 
