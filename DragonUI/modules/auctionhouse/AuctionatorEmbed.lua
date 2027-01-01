@@ -502,34 +502,37 @@ local function anchorExtras()
       recIcon:HookScript("OnShow", syncRecommendTextAnchor)
       recIcon:HookScript("OnHide", syncRecommendTextAnchor)
     end
-    local basis = _G.Atr_Recommend_Basis_Text
-    if basis then
-      basis:ClearAllPoints()
-      basis:SetPoint("LEFT", recText, "RIGHT", 10, -1)
-    end
+    -- Sell-only recommendation lines (recText & recIcon are hidden on Sell since the left
+    -- Sell Controls column already displays the slotted item icon and name). Anchor directly
+    -- to the panel so the stack/unit prices and basis sit flush-left with zero dead space.
     local stackPrice = _G.Atr_RecommendPerStack_Price
     local stackWrap = stackPrice and stackPrice:GetParent()
     if stackWrap and stackWrap ~= panel then
       stackWrap:SetWidth(122)
       stackWrap:ClearAllPoints()
-      stackWrap:SetPoint("TOPLEFT", recText, "TOPLEFT", 0, -17)
+      stackWrap:SetPoint("TOPLEFT", panel, "TOPLEFT", 10, -58)
     end
     local stackText = _G.Atr_RecommendPerStack_Text
     if stackText then
       stackText:ClearAllPoints()
-      stackText:SetPoint("TOPLEFT", recText, "TOPLEFT", 126, -20)
+      stackText:SetPoint("TOPLEFT", panel, "TOPLEFT", 136, -61)
     end
     local itemPrice = _G.Atr_RecommendPerItem_Price
     local itemWrap = itemPrice and itemPrice:GetParent()
     if itemWrap and itemWrap ~= panel then
       itemWrap:SetWidth(122)
       itemWrap:ClearAllPoints()
-      itemWrap:SetPoint("TOPLEFT", recText, "TOPLEFT", 0, -34)
+      itemWrap:SetPoint("TOPLEFT", panel, "TOPLEFT", 10, -76)
     end
     local itemText = _G.Atr_RecommendPerItem_Text
     if itemText then
       itemText:ClearAllPoints()
-      itemText:SetPoint("TOPLEFT", recText, "TOPLEFT", 126, -37)
+      itemText:SetPoint("TOPLEFT", panel, "TOPLEFT", 136, -79)
+    end
+    local basis = _G.Atr_Recommend_Basis_Text
+    if basis then
+      basis:ClearAllPoints()
+      basis:SetPoint("TOPLEFT", panel, "TOPLEFT", 10, -96)
     end
   end
 
@@ -1250,9 +1253,12 @@ local function hookRowClickSafety()
     "Atr_RecommendPerItem_Price",
     "Atr_RecommendPerItem_Text",
   }
+  local inIsolation = false
   local function enforceHeaderIsolation()
+    if inIsolation then return end
     local panel = _G.Atr_Main_Panel
     if not (panel and panel:IsShown()) then return end
+    inIsolation = true
     local isSell
     if type(_G.Atr_IsModeCreateAuction) == "function" then
       isSell = _G.Atr_IsModeCreateAuction() and true or false
@@ -1262,6 +1268,11 @@ local function hookRowClickSafety()
       isSell = (sc and sc:IsShown()) and not (hl and hl:IsShown())
     end
     if isSell then
+      -- On Sell, hide the redundant "Recommended Buyout Price" header and duplicate item icon
+      -- (the left Sell Controls panel already shows the slotted item icon and name).
+      if _G.Atr_Recommend_Text and _G.Atr_Recommend_Text.Hide then _G.Atr_Recommend_Text:Hide() end
+      if _G.Atr_RecommendItem_Tex and _G.Atr_RecommendItem_Tex.Hide then _G.Atr_RecommendItem_Tex:Hide() end
+      if _G.Atr_RecommendItem_TexCount and _G.Atr_RecommendItem_TexCount.Hide then _G.Atr_RecommendItem_TexCount:Hide() end
       if _G.Atr_MarketReferencePrice and _G.Atr_MarketReferencePrice:IsShown() then
         _G.Atr_MarketReferencePrice:Hide()
       end
@@ -1281,8 +1292,9 @@ local function hookRowClickSafety()
         _G.Atr_ShowItemNameAndTexture(scn.itemName)
       end
     end
+    inIsolation = false
   end
-  for _, fnName in ipairs({ "Atr_UpdateRecommendation", "Atr_ShowCurrentAuctions", "Atr_ShowSearchSummary", "Atr_ShowHistory" }) do
+  for _, fnName in ipairs({ "Atr_UpdateRecommendation", "Atr_ShowItemNameAndTexture", "Atr_ShowCurrentAuctions", "Atr_ShowSearchSummary", "Atr_ShowHistory" }) do
     if type(_G[fnName]) == "function" then
       hooksecurefunc(fnName, enforceHeaderIsolation)
     end
