@@ -2048,3 +2048,9 @@ L["Rail Length (px)"] = "Длина шкалы (пикс.)"
 L["Test Boss Timers & Warnings"] = "Тест таймеров и предупреждений"
 L["Spawns sample encounter timers and warning banners to test your layout."] = "Запускает тестовые таймеры и предупреждения для проверки расположения."
 
+
+-- Nameplates reveal fade-in
+L["Fade In on Reveal"] = "Плавное появление"
+L["Smoothly fade nameplates in when they appear instead of popping in instantly."] = "Плавно проявляет индикаторы здоровья при появлении вместо мгновенного отображения."
+L["Fade-In Duration (s)"] = "Длительность появления (с)"
+L["How long nameplates take to fade in when revealed (seconds)."] = "Время плавного появления индикаторов здоровья (в секундах)."

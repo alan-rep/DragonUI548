@@ -84,6 +84,7 @@ function NP.lifecycle.PrepareNameplate(plateData)
     end
     local now = GetTime and GetTime() or 0
     plateData._shownAt = now
+    plateData._fadeInDone = nil
     plateData._levelSettleAt = now + (NP.const and NP.const.LEVEL_TEXT_SETTLE or 0.15)
     plateData._lastDirectHover = nil
     plateData._layoutSig = nil
@@ -108,6 +109,10 @@ function NP.lifecycle.PrepareNameplate(plateData)
 
     -- Clear visuals from previous occupant.
     NP.lifecycle.InvalidatePlateVisuals(plateData, false)
+    if NP.module._fadeInEnabled and (NP.module._fadeInDuration or 0) > 0
+        and NP.layout and NP.layout.SetPlateVisualAlpha then
+        NP.layout.SetPlateVisualAlpha(plateData, 0)
+    end
 end
 
 -- Hooks (once per Blizzard frame)
@@ -261,6 +266,7 @@ function NP.lifecycle.OnHideNameplate(plateData, _reason)
     plateData._lastAppliedVisualAlpha = nil
     plateData._layoutSig = nil
     plateData._shownAt = nil
+    plateData._fadeInDone = nil
     plateData._levelSettleAt = nil
     plateData.plateLevel = nil
     plateData._plateLevelName = nil

@@ -2038,3 +2038,9 @@ L["Rail Length (px)"] = true
 L["Test Boss Timers & Warnings"] = true
 L["Spawns sample encounter timers and warning banners to test your layout."] = true
 
+
+-- Nameplates reveal fade-in
+L["Fade In on Reveal"] = true
+L["Smoothly fade nameplates in when they appear instead of popping in instantly."] = true
+L["Fade-In Duration (s)"] = true
+L["How long nameplates take to fade in when revealed (seconds)."] = true

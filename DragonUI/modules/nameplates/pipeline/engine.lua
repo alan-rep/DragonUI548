@@ -351,6 +351,8 @@ function E.SyncConfigSnapshot(skipStackingCVar)
     NP.module._opacityValue = cfg.opacityNonTarget or 0.5
     NP.module._opacityFullNoTarget = (cfg.opacityFullNoTarget ~= false)
     NP.module._opacityFullParty = (cfg.opacityFullParty == true)
+    NP.module._fadeInEnabled = (cfg.fadeInOnShow ~= false)
+    NP.module._fadeInDuration = cfg.fadeInDuration or 0.2
     NP.module._onlyTargetPlates = (cfg.onlyTargetPlates == true)
     NP.module._retailBehavior = NP.config.IsRetailBehavior()
     NP.module._healthTextFormat = NP.config.GetHealthTextFormat()
@@ -393,6 +395,28 @@ local function SyncTargetVisual(pd, isTarget)
         -- Trigger immediate depth/strata pass on target switch (no 50ms lag).
         NP.module._depthSortElapsed = 1
     end
+end
+
+local function ApplyRevealFade(pd, targetAlpha, now, dur)
+    if pd._fadeInDone or targetAlpha <= 0 then
+        return targetAlpha
+    end
+    local shownAt = pd._shownAt
+    if not shownAt then
+        pd._fadeInDone = true
+        return targetAlpha
+    end
+    local age = now - shownAt
+    if age >= dur then
+        pd._fadeInDone = true
+        return targetAlpha
+    end
+    if age <= 0 then
+        return 0
+    end
+    local t = age / dur
+    local factor = 1 - (1 - t) * (1 - t)
+    return targetAlpha * factor
 end
 
 local function EngineOnUpdate(_, elapsed)
@@ -524,6 +548,8 @@ local function EngineOnUpdate(_, elapsed)
     -- 7. Visual alpha on shown plates only; hidden re-apply on first tick after show.
     local onlyTarget = NP.module._onlyTargetPlates
     local canResize = not InCombatLockdown()
+    local fadeInDur = NP.module._fadeInDuration or 0.2
+    local fadeInActive = NP.module._fadeInEnabled and fadeInDur > 0
     if NP.module._opacityEnabled or onlyTarget then
         local opacityEnabled = NP.module._opacityEnabled
         local fullParty = NP.module._opacityFullParty
@@ -545,6 +571,9 @@ local function EngineOnUpdate(_, elapsed)
                     or (fullParty and NP.gather.IsGroupMemberPlate(pd))) then
                     visualAlpha = NP.module._opacityValue
                 end
+                if fadeInActive and visualAlpha > 0 then
+                    visualAlpha = ApplyRevealFade(pd, visualAlpha, levelSettleNow, fadeInDur)
+                end
                 NP.layout.SetPlateVisualAlpha(pd, visualAlpha)
             end
         end
@@ -553,7 +582,11 @@ local function EngineOnUpdate(_, elapsed)
             local pl = pd.plate
             if pl and pl.IsShown and pl:IsShown() then
                 SyncTargetVisual(pd, NP.identity.IsTargetPlateVisual(pd, hasTarget))
-                NP.layout.SetPlateVisualAlpha(pd, 1.0)
+                local visualAlpha = 1.0
+                if fadeInActive then
+                    visualAlpha = ApplyRevealFade(pd, visualAlpha, levelSettleNow, fadeInDur)
+                end
+                NP.layout.SetPlateVisualAlpha(pd, visualAlpha)
                 pd._onlyTargetHidden = nil
                 if canResize and pl._duiOnlyTargetShrunk then
                     NP.layout.SetPlateShrunk(pd, false)

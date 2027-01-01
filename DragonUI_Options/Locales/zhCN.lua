@@ -2044,3 +2044,9 @@ L["Rail Length (px)"] = "轨道长度 (像素)"
 L["Test Boss Timers & Warnings"] = "测试首领计时器与警报"
 L["Spawns sample encounter timers and warning banners to test your layout."] = "生成示例计时器与警报横幅以测试布局。"
 
+
+-- Nameplates reveal fade-in
+L["Fade In on Reveal"] = "显示时淡入"
+L["Smoothly fade nameplates in when they appear instead of popping in instantly."] = "姓名板出现时平滑淡入，而不是瞬间弹出。"
+L["Fade-In Duration (s)"] = "淡入时长（秒）"
+L["How long nameplates take to fade in when revealed (seconds)."] = "姓名板出现时淡入动画的持续时间（秒）。"

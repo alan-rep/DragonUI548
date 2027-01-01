@@ -505,6 +505,25 @@ local function BuildGeneralSubTab(scroll)
         callback = RefreshNameplates,
     })
 
+    C:AddToggle(opacity, {
+        label = LO["Fade In on Reveal"],
+        desc = LO["Smoothly fade nameplates in when they appear instead of popping in instantly."],
+        dbPath = DB .. ".fadeInOnShow",
+        callback = RefreshAndRebuildNameplates,
+    })
+
+    C:AddSlider(opacity, {
+        label = LO["Fade-In Duration (s)"],
+        desc = LO["How long nameplates take to fade in when revealed (seconds)."],
+        dbPath = DB .. ".fadeInDuration",
+        min = 0.05, max = 0.6, step = 0.05,
+        width = 200,
+        disabled = function()
+            return C:GetDBValue(DB .. ".fadeInOnShow") == false
+        end,
+        callback = RefreshNameplates,
+    })
+
     local addonCompat = C:AddSection(scroll, LO["Addon Compatibility"])
     C:AddDescription(addonCompat, LO["Enable this if you use an external nameplate addon (PlateBuffs, Crosshairs, ...) that isn't detecting DragonUI's nameplates correctly."])
     C:AddToggle(addonCompat, {

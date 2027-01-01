@@ -2048,3 +2048,9 @@ L["Rail Length (px)"] = "레일 길이 (px)"
 L["Test Boss Timers & Warnings"] = "보스 타이머 및 경고 테스트"
 L["Spawns sample encounter timers and warning banners to test your layout."] = "레이아웃 테스트를 위해 샘플 전투 타이머와 경고 배너를 표시합니다."
 
+
+-- Nameplates reveal fade-in
+L["Fade In on Reveal"] = "표시 시 페이드 인"
+L["Smoothly fade nameplates in when they appear instead of popping in instantly."] = "이름표가 나타날 때 즉시 뜨지 않고 부드럽게 페이드 인됩니다."
+L["Fade-In Duration (s)"] = "페이드 인 시간 (초)"
+L["How long nameplates take to fade in when revealed (seconds)."] = "이름표가 나타날 때 페이드 인되는 시간입니다 (초)."

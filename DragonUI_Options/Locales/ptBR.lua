@@ -1876,3 +1876,9 @@ L["Rail Length (px)"] = "Comprimento da trilha (px)"
 L["Test Boss Timers & Warnings"] = "Testar Temporizadores e Avisos"
 L["Spawns sample encounter timers and warning banners to test your layout."] = "Exibe temporizadores e avisos de exemplo para testar seu layout."
 
+
+-- Nameplates reveal fade-in
+L["Fade In on Reveal"] = "Fade-in ao aparecer"
+L["Smoothly fade nameplates in when they appear instead of popping in instantly."] = "Exibe as placas de nome com um fade-in suave ao aparecerem em vez de surgirem instantaneamente."
+L["Fade-In Duration (s)"] = "Duração do fade-in (s)"
+L["How long nameplates take to fade in when revealed (seconds)."] = "Tempo que as placas de nome levam para surgir suavemente (segundos)."
