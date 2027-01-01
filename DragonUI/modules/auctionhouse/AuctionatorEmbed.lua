@@ -797,12 +797,18 @@ local function reskinLists()
   end
 
   -- Left-list rows are created lazily inside Atr_DisplayHlist -- restyle current ones now and
-  -- any new ones after every display pass.
+  -- any new ones after every display pass. Match the 178px symmetric width (8px left/right inside
+  -- the 194px left column, flush with the dropdown & divider), shrinking to 168px only when the
+  -- custom scrollbar is visible.
   local function reskinHEntries()
+    local sf = _G.Atr_Hlist_ScrollFrame
+    local barShown = sf and sf._neCustomBar and sf._neCustomBar:IsShown()
+    local rowW = barShown and 168 or 178
     local i = 1
     while _G["AuctionatorHEntry" .. i] do
       local row = _G["AuctionatorHEntry" .. i]
       reskinRow(row, i)
+      if row.SetWidth then row:SetWidth(rowW) end
       local txt = _G["AuctionatorHEntry" .. i .. "_EntryText"]
       if txt and not txt._neAtrPadded then
         txt._neAtrPadded = true
@@ -815,6 +821,12 @@ local function reskinLists()
     end
   end
   reskinHEntries()
+  if _G.Atr_Hlist_ScrollFrame and _G.Atr_Hlist_ScrollFrame._neCustomBar and not ATR._hlistBarWidthHook then
+    ATR._hlistBarWidthHook = true
+    local bar = _G.Atr_Hlist_ScrollFrame._neCustomBar
+    bar:HookScript("OnShow", reskinHEntries)
+    bar:HookScript("OnHide", reskinHEntries)
+  end
   if type(_G.Atr_DisplayHlist) == "function" and not ATR._hlistHook then
     ATR._hlistHook = true
     hooksecurefunc("Atr_DisplayHlist", reskinHEntries)
@@ -949,18 +961,18 @@ local function reskinSellControls()
     NE.SkinDropDown(_G.Atr_DropDownSL)
   end
   -- Atr_DropDownSL_OnShow resets width to 150 and text justification to CENTER on every OnShow.
-  -- Re-apply symmetric width (166 -> 174px visible box, 10px margin each side), centered anchor,
-  -- and left-aligned text so it matches the padded list below.
+  -- Force exact 210px frame width -> 178px visible box (+16/-16 inset) centered on LEFTCOL_CENTER_X
+  -- so dropdown, divider, and list rows all share identical 8px left and 8px right margins.
   local ddSL = _G.Atr_DropDownSL
   if ddSL and not ddSL._neAtrLayoutHooked then
     ddSL._neAtrLayoutHooked = true
     local function layoutDropDownSL(self)
-      if UIDropDownMenu_SetWidth then pcall(UIDropDownMenu_SetWidth, self, 166) end
+      if UIDropDownMenu_SetWidth then pcall(UIDropDownMenu_SetWidth, self, 160) end
+      if self.SetWidth then self:SetWidth(210) end
       local panel = _G.Atr_Main_Panel
       if panel then
-        local fw = (self.GetWidth and self:GetWidth()) or 206
         self:ClearAllPoints()
-        self:SetPoint("TOPLEFT", panel, "TOPLEFT", LEFTCOL_CENTER_X - (fw / 2), -55 + BUYMORE_SHIFT_Y)
+        self:SetPoint("TOPLEFT", panel, "TOPLEFT", LEFTCOL_CENTER_X - 105, -55 + BUYMORE_SHIFT_Y)
       end
       local txt = _G.Atr_DropDownSLText
       local bg = self._duiAHDropBg
