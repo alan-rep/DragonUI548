@@ -588,7 +588,11 @@ function NP.castbar.LayoutCastIconShield(shield, iconRef, iconSize, parentBar)
     if retail then
         -- Retail's 10x12 shield takes the 12x12 icon's slot; the icon itself is hidden meanwhile.
         shield:SetSize(max(5, math.floor(size * 10 / 12 + 0.5)), size)
-        shield:SetPoint("RIGHT", iconRef, "RIGHT", 0, 0)
+        if NP.config.GetCfg().castBarModernIconLeft then
+            shield:SetPoint("CENTER", iconRef, "CENTER", 0, 0)
+        else
+            shield:SetPoint("RIGHT", iconRef, "RIGHT", 0, 0)
+        end
     elseif tidy then
         -- TidyPlates Neon: fit the clean shield neatly inside Neon_CastOverlay's right icon box.
         local iconH = (iconRef.GetHeight and iconRef:GetHeight()) or size

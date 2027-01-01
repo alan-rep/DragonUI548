@@ -353,17 +353,18 @@ local function BuildGeneralSubTab(scroll)
                 local modern = style == "modern"
                 C:SetDBValue(DB .. ".barWidth", modern and 148 or 150)
                 C:SetDBValue(DB .. ".barHeight", modern and 16 or 9)
-                C:SetDBValue(DB .. ".castBarHeight", modern and 8 or 9)
+                C:SetDBValue(DB .. ".castBarHeight", modern and 12 or 9)
                 C:SetDBValue(DB .. ".fontSize", 2)
                 C:SetDBValue(DB .. ".namePosition", "above")
                 C:SetDBValue(DB .. ".nameOverlayHealthBar", false)
-                C:SetDBValue(DB .. ".castBarSpellNameFontSize", modern and 8 or 9)
+                C:SetDBValue(DB .. ".castBarSpellNameFontSize", 9)
                 local iconSize = C:GetDBValue(DB .. ".debuffIconSize") or 24
                 C:SetDBValue(DB .. ".debuffCooldownFontSize",
                     modern and math.min(16, math.max(8, math.floor(iconSize * 0.55 + 0.5))) or 10)
                 if modern then
                     C:SetDBValue(DB .. ".nameFont", "primary")
                     C:SetDBValue(DB .. ".showCastBarSpellName", true)
+                    C:SetDBValue(DB .. ".castBarModernIconLeft", true)
                 end
                 C:SetDBValue(DB .. ".threatGlow", not modern)
                 C:SetDBValue(DB .. ".debuffCroppedStyle", false)
