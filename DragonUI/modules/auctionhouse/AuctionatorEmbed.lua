@@ -550,15 +550,16 @@ local function anchorDialogs()
   local f = AH.frame
 
   local mask = _G.Atr_Mask
+  local function layoutMask()
+    if not mask then return end
+    mask:ClearAllPoints()
+    mask:SetPoint("TOPLEFT", f, "TOPLEFT", 4, -20)
+    mask:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -4, 4)
+    -- FULLSCREEN sits above the shell's DIALOG but below the dialogs' FULLSCREEN_DIALOG.
+    mask:SetFrameStrata("FULLSCREEN")
+    if mask.SetBackdropColor then mask:SetBackdropColor(0, 0, 0, 0.6) end
+  end
   if mask then
-    local function layoutMask()
-      mask:ClearAllPoints()
-      mask:SetPoint("TOPLEFT", f, "TOPLEFT", 4, -20)
-      mask:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -4, 4)
-      -- FULLSCREEN sits above the shell's DIALOG but below the dialogs' FULLSCREEN_DIALOG.
-      mask:SetFrameStrata("FULLSCREEN")
-      if mask.SetBackdropColor then mask:SetBackdropColor(0, 0, 0, 0.6) end
-    end
     layoutMask()
     -- Same issue as the dialogs below: Auctionator re-anchors/resizes Atr_Mask (tuned for the
     -- legacy standalone AuctionFrame) itself each time it shows one, which only covered part of
@@ -566,7 +567,10 @@ local function anchorDialogs()
     -- whatever dialog was open. Re-apply on every OnShow so it always covers the full shell.
     if not mask._neAtrLayoutHooked then
       mask._neAtrLayoutHooked = true
-      mask:HookScript("OnShow", layoutMask)
+      mask:HookScript("OnShow", function()
+        layoutMask()
+        if NE.After then NE.After(0, function() if mask:IsShown() then layoutMask() end end) end
+      end)
     end
   end
 
@@ -583,13 +587,20 @@ local function anchorDialogs()
     local d = _G[dialogNames[i]]
     if d then
       centerDialog(d)
-      -- Auctionator re-anchors some of these to UIParent CENTER (its own default, tuned for a
-      -- standalone frame) every time it opens them, undoing the one-time anchor above -- Full
-      -- Scan in particular reset to the screen's center instead of the shell's on each open.
-      -- Re-apply on every OnShow so it always lands on the shell no matter who last moved it.
+      -- Auctionator (and Remastered's fitAdvancedMask() hooked on OnShow) re-anchors dialogs and
+      -- Atr_Mask to AuctionFrame / UIParent on open. Re-apply both right after OnShow and next frame.
       if not d._neAtrCenterHooked then
         d._neAtrCenterHooked = true
-        d:HookScript("OnShow", function(self) centerDialog(self) end)
+        d:HookScript("OnShow", function(self)
+          centerDialog(self)
+          if mask and mask:IsShown() then layoutMask() end
+          if NE.After then
+            NE.After(0, function()
+              if self:IsShown() then centerDialog(self) end
+              if mask and mask:IsShown() then layoutMask() end
+            end)
+          end
+        end)
       end
     end
   end
@@ -1049,7 +1060,10 @@ local function layoutRemasteredPanel(panel, closeBtnName)
   panel:ClearAllPoints()
   panel:SetPoint("TOPLEFT", pane, "TOPLEFT", 6, -24)
   panel:SetPoint("BOTTOMRIGHT", pane, "BOTTOMRIGHT", -6, 30)
-  panel:SetFrameLevel((pane:GetFrameLevel() or 1) + 4)
+  panel:SetFrameLevel((pane:GetFrameLevel() or 1) + 2)
+  -- Strip the opaque outer shell backdrop painted by Atr_AnalysisBegin so Deals & Logs sit
+  -- cleanly on DragonUI's rock background without covering the top-left NPC portrait.
+  if panel.SetBackdrop then panel:SetBackdrop(nil) end
   restoreTree(panel, 0)
   local close = closeBtnName and _G[closeBtnName]
   if close then
