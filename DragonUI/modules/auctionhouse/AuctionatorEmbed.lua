@@ -93,9 +93,9 @@ local BUYMORE_BTN_EXTRA_Y = -25
 -- is horizontally centered on the left column box (LEFTCOL_L..LEFTCOL_R) instead of using its
 -- native XML x, via alignBuyMoreColumn's own GetWidth()-based centering below.
 local BUYMORE_WIDGETS = {
-  { name = "Atr_DropDownSL",         point = "TOPLEFT", x = -200, y = -49 },
-  { name = "Atr_Hlist_ScrollFrame",  point = "TOPLEFT", x = -193, y = -75  },
-  { name = "Atr_Hlist",              point = "TOPLEFT", x = -193, y = -75  },
+  { name = "Atr_DropDownSL",         point = "TOPLEFT", x = -200, y = -55, center = true },
+  { name = "Atr_Hlist_ScrollFrame",  point = "TOPLEFT", x = -187, y = -90  },
+  { name = "Atr_Hlist",              point = "TOPLEFT", x = -187, y = -90  },
   { name = "Atr_ActiveItems_Text",   point = "TOP",      x = -360, y = -55, center = true },
   { name = "Atr_AddToSListButton",   point = "TOPLEFT", x = -185, y = -329, extra = BUYMORE_BTN_EXTRA_Y, w = 86  },
   { name = "Atr_RemFromSListButton", point = "TOPLEFT", x = -91,  y = -329, extra = BUYMORE_BTN_EXTRA_Y, w = 86  },
@@ -759,6 +759,23 @@ local function reskinLists()
     col:SetPoint("BOTTOMRIGHT", p, "TOPLEFT", LEFTCOL_R, LEFTCOL_B)
     croppedInsetBg(col, "auctionhouse-background-sell-left")
     attachInset(col)
+    -- Subtle 1px gold divider between Atr_DropDownSL and the history/shopping list rows
+    -- (shown only while Atr_DropDownSL is visible on Buy; hidden on More/Undercuts).
+    local div = col:CreateTexture(nil, "BORDER")
+    div:SetTexture(WHITE)
+    div:SetVertexColor(0.32, 0.28, 0.22, 0.45)
+    div:SetPoint("TOPLEFT", col, "TOPLEFT", 8, -40)
+    div:SetPoint("TOPRIGHT", col, "TOPRIGHT", -8, -40)
+    div:SetHeight(1)
+    ATR._leftColDivider = div
+    local dd = _G.Atr_DropDownSL
+    if dd then
+      dd:HookScript("OnShow", function() div:Show() end)
+      dd:HookScript("OnHide", function() div:Hide() end)
+      if not dd:IsShown() then div:Hide() end
+    else
+      div:Hide()
+    end
     ATR._leftCol = col
     local function setColShown(on) if on then col:Show() else col:Hide() end end
     hl:HookScript("OnShow", function() setColShown(true) end)
@@ -766,20 +783,16 @@ local function reskinLists()
     if not hl:IsShown() then col:Hide() end
   end
   if _G.Atr_Hlist_ScrollFrame then
-    -- x=-9 centres the bar (+ its 17px-wide arrows) in the ~18px gutter between the Hlist rows'
-    -- right edge (~panel x-16) and the left-column box's right edge (+2). x=-15 pushed the arrows
-    -- ~5px past the box; x=-9 keeps the whole scrollbar inside it.
-    buildBar(_G.Atr_Hlist_ScrollFrame, { x = -9 })
-    -- Nudge the built bar DOWN 6px. BuildCustom anchors it flush to the scroll frame's top/bottom
-    -- (inset 25px for arrow clearance); dropping it a touch keeps the up-arrow clear of the list's
-    -- top row and sits the whole bar more comfortably inside the box.
+    -- x=-3 / +3 centres the custom bar inside the 12px right gutter between the padded Hlist
+    -- rows (panel x -184..-10) and the left-column box's right edge (+2).
+    buildBar(_G.Atr_Hlist_ScrollFrame, { x = -3 })
     local sf = _G.Atr_Hlist_ScrollFrame
     local bar = sf._neCustomBar
     if bar and not bar._neHlistDrop then
       bar._neHlistDrop = true
       bar:ClearAllPoints()
-      bar:SetPoint("TOPLEFT",    sf, "TOPRIGHT",    9, -25 - 6)
-      bar:SetPoint("BOTTOMLEFT", sf, "BOTTOMRIGHT", 9,  25 - 6)
+      bar:SetPoint("TOPLEFT",    sf, "TOPRIGHT",    3, -25 - 6)
+      bar:SetPoint("BOTTOMLEFT", sf, "BOTTOMRIGHT", 3,  25 - 6)
     end
   end
 
@@ -788,7 +801,16 @@ local function reskinLists()
   local function reskinHEntries()
     local i = 1
     while _G["AuctionatorHEntry" .. i] do
-      reskinRow(_G["AuctionatorHEntry" .. i], i)
+      local row = _G["AuctionatorHEntry" .. i]
+      reskinRow(row, i)
+      local txt = _G["AuctionatorHEntry" .. i .. "_EntryText"]
+      if txt and not txt._neAtrPadded then
+        txt._neAtrPadded = true
+        txt:ClearAllPoints()
+        txt:SetPoint("LEFT", row, "LEFT", 6, 0)
+        txt:SetPoint("RIGHT", row, "RIGHT", -4, 0)
+        if txt.SetJustifyH then txt:SetJustifyH("LEFT") end
+      end
       i = i + 1
     end
   end
@@ -925,6 +947,32 @@ local function reskinSellControls()
   if NE.SkinDropDown then
     NE.SkinDropDown(_G.Atr_Duration)
     NE.SkinDropDown(_G.Atr_DropDownSL)
+  end
+  -- Atr_DropDownSL_OnShow resets width to 150 and text justification to CENTER on every OnShow.
+  -- Re-apply symmetric width (166 -> 174px visible box, 10px margin each side), centered anchor,
+  -- and left-aligned text so it matches the padded list below.
+  local ddSL = _G.Atr_DropDownSL
+  if ddSL and not ddSL._neAtrLayoutHooked then
+    ddSL._neAtrLayoutHooked = true
+    local function layoutDropDownSL(self)
+      if UIDropDownMenu_SetWidth then pcall(UIDropDownMenu_SetWidth, self, 166) end
+      local panel = _G.Atr_Main_Panel
+      if panel then
+        local fw = (self.GetWidth and self:GetWidth()) or 206
+        self:ClearAllPoints()
+        self:SetPoint("TOPLEFT", panel, "TOPLEFT", LEFTCOL_CENTER_X - (fw / 2), -55 + BUYMORE_SHIFT_Y)
+      end
+      local txt = _G.Atr_DropDownSLText
+      local bg = self._duiAHDropBg
+      if txt and bg then
+        txt:ClearAllPoints()
+        txt:SetPoint("LEFT", bg, "LEFT", 8, 0)
+        txt:SetPoint("RIGHT", bg, "RIGHT", -24, 0)
+        if txt.SetJustifyH then txt:SetJustifyH("LEFT") end
+      end
+    end
+    ddSL:HookScript("OnShow", layoutDropDownSL)
+    layoutDropDownSL(ddSL)
   end
 end
 
