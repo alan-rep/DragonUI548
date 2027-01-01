@@ -112,9 +112,12 @@ function NP.lifecycle.PrepareNameplate(plateData)
     if NP.discovery and NP.discovery.SuppressNativeChrome then
         NP.discovery.SuppressNativeChrome(plateData)
     end
-    if NP.module._fadeInEnabled and (NP.module._fadeInDuration or 0) > 0
-        and NP.layout and NP.layout.SetPlateVisualAlpha then
-        NP.layout.SetPlateVisualAlpha(plateData, 0)
+    if plateData.visualRoot and plateData.visualRoot.SetAlpha then
+        if NP.module._fadeInEnabled and (NP.module._fadeInDuration or 0) > 0 then
+            plateData.visualRoot:SetAlpha(0)
+        else
+            plateData.visualRoot:SetAlpha(1)
+        end
     end
 end
 
@@ -252,16 +255,6 @@ function NP.lifecycle.OnShowNameplate(plateData, reason)
 end
 
 function NP.lifecycle.OnHideNameplate(plateData, _reason)
-    if NP.module.applied and NP.module._fadeOutEnabled and (NP.module._fadeOutDuration or 0) > 0
-        and NP.engine and NP.engine.SpawnFadeOutGhost then
-        NP.engine.SpawnFadeOutGhost(plateData)
-    end
-    plateData._fadeOutX = nil
-    plateData._fadeOutY = nil
-    plateData._fadeOutScale = nil
-    plateData._fadeOutAlpha = nil
-    plateData._fadeOutAt = nil
-    plateData._fadeOutHeadline = nil
     -- Preserve focus GUID through hide/show; no native re-acquire signal.
     local isFocusPlate = NP.identity and NP.identity.IsFocusPlate and NP.identity.IsFocusPlate(plateData)
     NP.lifecycle.InvalidatePlateVisuals(plateData, not isFocusPlate)
