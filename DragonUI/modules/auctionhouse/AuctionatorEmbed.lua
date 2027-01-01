@@ -466,12 +466,17 @@ local function anchorExtras()
     end
   end
 
-  -- "Cancel Auctions" becomes the right anchor of the bottom cluster (Atr_Buy1_Button chains off
-  -- its LEFT in XML). Flush with the right edge of the results inset.
+  -- "Cancel Auctions" becomes the right anchor of the bottom cluster; give "Buy" a clean 6px
+  -- gap to its left (XML anchors Buy at +4, which makes the two buttons touch/overlap).
   local cancel = _G.Atr_CancelSelectionButton
   if cancel then
     cancel:ClearAllPoints()
     cancel:SetPoint("BOTTOMRIGHT", pane, "BOTTOMRIGHT", -SIDE_MARGIN, 33)
+    local buy = _G.Atr_Buy1_Button
+    if buy then
+      buy:ClearAllPoints()
+      buy:SetPoint("RIGHT", cancel, "LEFT", -6, 0)
+    end
   end
 
   -- Current/History/Other tabs sit on top of the results inset.
@@ -483,13 +488,13 @@ local function anchorExtras()
 
   -- Lift the Sell recommendation block (icon + title + per-stack/per-item lines, all anchored
   -- relative to Atr_Recommend_Text) so the bottom "per item" line clears the 4th top tab ("Actuel")
-  -- added by AuctionatorRemastered while staying comfortably below the search row on Buy.
+  -- and the right item icon sits on the exact same y (-83) as Atr_SellControls_Tex on the left.
   local panel = _G.Atr_Main_Panel
   local recIcon = _G.Atr_RecommendItem_Tex
   local recText = _G.Atr_Recommend_Text
   if panel and recIcon then
     recIcon:ClearAllPoints()
-    recIcon:SetPoint("TOPLEFT", panel, "TOPLEFT", 18, -74)
+    recIcon:SetPoint("TOPLEFT", panel, "TOPLEFT", 18, -83)
   end
   if panel and recText then
     recText:ClearAllPoints()
@@ -839,6 +844,12 @@ local function reskinSellControls()
     -- this wrap's background art. Only shown while an item is actually slotted for sale -- like
     -- the native Sell tab's item row, an empty slot shows no header plate.
     local slot = _G.Atr_SellControls_Tex
+    if slot then
+      -- Lift from XML y=-23 to y=-11 (panel y=-72-11=-83) so it sits on the exact same horizontal
+      -- line as Atr_RecommendItem_Tex on the right without moving any other Sell controls.
+      slot:ClearAllPoints()
+      slot:SetPoint("TOPLEFT", sc, "TOPLEFT", 11, -11)
+    end
     if slot and NE.tex and NE.tex.SetAtlas then
       local bg = slot:CreateTexture(nil, "BACKGROUND")
       bg:SetAllPoints(slot)
