@@ -132,6 +132,12 @@ local function isAddonLoaded(name)
   return false
 end
 
+local function isAuctionatorLoaded()
+  return isAddonLoaded("Auctionator")
+    or isAddonLoaded("AuctionatorRemastered")
+    or (_G.Atr_Main_Panel ~= nil)
+end
+
 function ATR.IsEmbedded()
   return ATR._embedded and true or false
 end
@@ -953,26 +959,106 @@ local function hookRowClickSafety()
 end
 
 ----------------------------------------------------------------------
+-- AuctionatorRemastered analysis panels (Deals & Logs)
+-- Created lazily inside Atr_Init and parented to the cloaked AuctionFrame.
+-- Reparent and anchor them inside ExternalPane so they render cleanly inside the shell.
+----------------------------------------------------------------------
+
+local REMASTERED_PANELS = {
+  { name = "Atr_DealsPanel",  closeBtn = "Atr_DealsCloseButton", title = "Auctionator - Deals" },
+  { name = "Atr_TradingLogs", closeBtn = "Atr_LogsCloseButton",  title = "Auctionator - Logs"  },
+}
+
+local function layoutRemasteredPanel(panel, closeBtnName)
+  local pane = AH.frame and AH.frame.ExternalPane
+  if not (panel and pane) then return end
+  if panel:GetParent() ~= pane then
+    panel:SetParent(pane)
+  end
+  panel:ClearAllPoints()
+  panel:SetPoint("TOPLEFT", pane, "TOPLEFT", 6, -24)
+  panel:SetPoint("BOTTOMRIGHT", pane, "BOTTOMRIGHT", -6, 30)
+  panel:SetFrameLevel((pane:GetFrameLevel() or 1) + 4)
+  restoreTree(panel, 0)
+  local close = closeBtnName and _G[closeBtnName]
+  if close then
+    close:Hide()
+    if not close._neAtrHideHooked then
+      close._neAtrHideHooked = true
+      close:HookScript("OnShow", function(s) s:Hide() end)
+    end
+  end
+end
+
+local function embedRemasteredPanels()
+  if not (AH.frame and AH.frame.ExternalPane) then return end
+  for i = 1, #REMASTERED_PANELS do
+    local info = REMASTERED_PANELS[i]
+    local panel = _G[info.name]
+    if panel and not panel._neAtrRemasteredEmbedded then
+      panel._neAtrRemasteredEmbedded = true
+      layoutRemasteredPanel(panel, info.closeBtn)
+      panel:HookScript("OnShow", function(self)
+        layoutRemasteredPanel(self, info.closeBtn)
+        local f = AH.frame
+        if f and f:IsShown() and NE.panelchrome and NE.panelchrome.SetTitle then
+          NE.panelchrome.SetTitle(f, info.title)
+        end
+      end)
+      if NE.buttonskin and NE.buttonskin.Watch then
+        pcall(NE.buttonskin.Watch, panel)
+      end
+    end
+  end
+  if type(_G.Atr_AnalysisFit) == "function" and not ATR._analysisFitHooked then
+    ATR._analysisFitHooked = true
+    hooksecurefunc("Atr_AnalysisFit", function(panel)
+      if not (panel and panel._neAtrRemasteredEmbedded) then return end
+      for i = 1, #REMASTERED_PANELS do
+        local info = REMASTERED_PANELS[i]
+        if _G[info.name] == panel then
+          layoutRemasteredPanel(panel, info.closeBtn)
+          break
+        end
+      end
+    end)
+  end
+end
+ATR.EmbedRemasteredPanels = embedRemasteredPanels
+
+function ATR.HideRemasteredPanels()
+  for i = 1, #REMASTERED_PANELS do
+    local panel = _G[REMASTERED_PANELS[i].name]
+    if panel and panel.Hide then pcall(panel.Hide, panel) end
+  end
+end
+
+----------------------------------------------------------------------
 -- Driver
 ----------------------------------------------------------------------
 
 local function tryEmbed()
-  if ATR._embedded then return end
-  if not isAddonLoaded("Auctionator") then return end
+  if not isAuctionatorLoaded() then return end
   if not (_G.Atr_Main_Panel and AH.frame and AH.frame.ExternalPane) then return end
 
-  local steps = {
-    embedPanel, anchorExtras, alignBuyMoreColumn, anchorDialogs,
-    reskinLists, reskinSellControls, reskinSearchRow, reskinListTabs, reskinDialogs,
-    hookTitle, hookTabSync, hookRowClickSafety,
-  }
-  for i = 1, #steps do pcall(steps[i]) end
+  if not ATR._embedded then
+    local steps = {
+      embedPanel, anchorExtras, alignBuyMoreColumn, anchorDialogs,
+      reskinLists, reskinSellControls, reskinSearchRow, reskinListTabs, reskinDialogs,
+      hookTitle, hookTabSync, hookRowClickSafety, embedRemasteredPanels,
+    }
+    for i = 1, #steps do pcall(steps[i]) end
 
-  ATR._embedded = true
-  -- Window.lua reads this to keep the legacy AuctionFrame cloaked on external tabs.
-  AH._atrEmbedded = true
+    ATR._embedded = true
+    -- Window.lua reads this to keep the legacy AuctionFrame cloaked on external tabs.
+    AH._atrEmbedded = true
 
-  if AH.RefreshExternalTabs then pcall(AH.RefreshExternalTabs) end
+    if AH.RefreshExternalTabs then pcall(AH.RefreshExternalTabs) end
+  else
+    -- Remastered Deals/Logs panels are created lazily inside Atr_Init, which may run after
+    -- Atr_Main_Panel was already embedded.
+    pcall(embedRemasteredPanels)
+  end
 end
 ATR.TryEmbed = tryEmbed
 
@@ -981,13 +1067,13 @@ ev:RegisterEvent("PLAYER_LOGIN")
 ev:RegisterEvent("ADDON_LOADED")
 ev:RegisterEvent("AUCTION_HOUSE_SHOW")
 ev:SetScript("OnEvent", function(_, event, arg1)
-  if event == "ADDON_LOADED" and arg1 ~= "Auctionator" and arg1 ~= "Blizzard_AuctionUI" then
+  if event == "ADDON_LOADED" and arg1 ~= "Auctionator" and arg1 ~= "AuctionatorRemastered" and arg1 ~= "Blizzard_AuctionUI" then
     return
   end
   tryEmbed()
-  -- Atr_Init (which creates Atr_Main_Panel) runs off Blizzard_AuctionUI's ADDON_LOADED, which
-  -- lands in the same frame as the first AUCTION_HOUSE_SHOW -- retry shortly after, same as
-  -- Window.lua's native-tab rescans.
+  -- Atr_Init (which creates Atr_Main_Panel and Remastered Deals/Logs panels) runs off
+  -- Blizzard_AuctionUI's ADDON_LOADED, which lands in the same frame as the first
+  -- AUCTION_HOUSE_SHOW -- retry shortly after, same as Window.lua's native-tab rescans.
   if event == "AUCTION_HOUSE_SHOW" and NE.After then
     NE.After(0, tryEmbed)
     NE.After(0.2, tryEmbed)

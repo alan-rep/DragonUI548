@@ -293,11 +293,15 @@ local function setTitleForMode(mode)
   if not f then return end
   local t = ""
   if type(mode) == "string" and string.find(mode, "external:", 1, true) == 1 then
-    -- External tab: prefer the provider's own live title ("Auctionator+ - Buy", mirrored into
-    -- AH.atr._lastTitle by AuctionatorEmbed's SetText hook), falling back to the tab's label.
+    -- External tab: prefer the active Remastered analysis panel title or Auctionator's own live
+    -- title ("Auctionator+ - Buy", mirrored into AH.atr._lastTitle), falling back to the tab label.
     local key = string.gsub(mode, "^external:", "")
     local def = f.ExternalTabDefs and f.ExternalTabDefs[key]
-    if def and def.providerId == "Auctionator" and AH.atr and AH.atr._lastTitle then
+    if _G.Atr_DealsPanel and _G.Atr_DealsPanel.IsShown and _G.Atr_DealsPanel:IsShown() then
+      t = "Auctionator - " .. ((def and def.text) or "Deals")
+    elseif _G.Atr_TradingLogs and _G.Atr_TradingLogs.IsShown and _G.Atr_TradingLogs:IsShown() then
+      t = "Auctionator - " .. ((def and def.text) or "Logs")
+    elseif def and def.providerId == "Auctionator" and AH.atr and AH.atr._lastTitle then
       t = AH.atr._lastTitle
     else
       t = (def and def.text) or "Auctionator"
@@ -391,6 +395,9 @@ local function setMode(mode)
     end
     if f.ExternalHint then f.ExternalHint:Show() end
   else
+    if AH.atr and AH.atr.HideRemasteredPanels then
+      pcall(AH.atr.HideRemasteredPanels)
+    end
     if f.ExternalHint then
       f.ExternalHint:SetText("")
       f.ExternalHint:Hide()
@@ -756,7 +763,7 @@ eventFrame:SetScript("OnEvent", function(_, event, arg1)
     if isModuleEnabled() then AH.Show() end
   elseif event == "AUCTION_HOUSE_CLOSED" then
     AH.Hide()
-  elseif event == "ADDON_LOADED" and arg1 == "Auctionator" then
+  elseif event == "ADDON_LOADED" and (arg1 == "Auctionator" or arg1 == "AuctionatorRemastered") then
     if AH.RefreshExternalTabs then AH.RefreshExternalTabs() end
   elseif event == "ADDON_LOADED" and arg1 == "Blizzard_AuctionUI" then
     -- Auctionator only builds its own AuctionFrameTab4+ (Buy/Sell/More) once Blizzard_AuctionUI

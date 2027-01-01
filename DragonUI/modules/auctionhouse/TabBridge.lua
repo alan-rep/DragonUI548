@@ -59,11 +59,18 @@ function AH.bridge.GetExternalTabs(frame)
   return tabs
 end
 
--- Built-in Auctionator provider: appears only when Auctionator is loaded.
+local function isAuctionatorLoaded()
+  return isAddonLoaded("Auctionator")
+    or isAddonLoaded("AuctionatorRemastered")
+    or (_G.Atr_Main_Panel ~= nil)
+    or (type(_G.Atr_Init) == "function")
+end
+
+-- Built-in Auctionator provider: appears only when Auctionator (or AuctionatorRemastered) is loaded.
 -- This does not reimplement Auctionator logic; it delegates into Auctionator/legacy tabs when possible.
 AH.bridge.RegisterProvider("Auctionator", {
   isEnabled = function()
-    return isAddonLoaded("Auctionator")
+    return isAuctionatorLoaded()
   end,
 
   getTabs = function(frame)
@@ -82,12 +89,14 @@ AH.bridge.RegisterProvider("Auctionator", {
           local ah = NE and NE.ah
           local atr = ah and ah.atr
           if atr and atr.IsEmbedded and atr.IsEmbedded() then
-            -- Embedded (AuctionatorEmbed.lua): Atr_Main_Panel lives inside this shell's
-            -- ExternalPane, so click the native tab to drive Auctionator's own pane logic and
-            -- KEEP the legacy AuctionFrame cloaked and the shell up. When this select came from
-            -- the Atr_AuctionFrameTab_OnClick sync hook (atr._syncing), Auctionator has already
-            -- switched its pane -- clicking again would bounce back through the hook.
+            -- Embedded (AuctionatorEmbed.lua): Atr_Main_Panel (and Remastered Deals/Logs panels)
+            -- live inside this shell's ExternalPane, so click the native tab to drive Auctionator's
+            -- own pane logic and KEEP the legacy AuctionFrame cloaked and the shell up. When this
+            -- select came from the Atr_AuctionFrameTab_OnClick sync hook (atr._syncing),
+            -- Auctionator has already switched its pane -- clicking again would bounce back.
+            if atr.EmbedRemasteredPanels then pcall(atr.EmbedRemasteredPanels) end
             if not atr._syncing then
+              if atr.HideRemasteredPanels then pcall(atr.HideRemasteredPanels) end
               atr._clicking = true
               if src and src.Click then pcall(src.Click, src) end
               atr._clicking = nil
