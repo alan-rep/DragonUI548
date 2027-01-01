@@ -1381,8 +1381,6 @@ L["Always show party and raid member nameplates at full opacity, regardless of t
 L["Target"] = "Ziel"
 L["General"] = "Allgemein"
 
-
-
 -- Nameplates: production-complete localization
 L["Allow native nameplates to overlap. Retail-like Stacking enables this automatically because its custom stacking algorithm requires overlap."] = "Erlaubt die Überlappung nativer Namensplaketten. Die Retail-ähnliche Stapelung aktiviert dies automatisch, da ihr eigener Stapelalgorithmus Überlappung benötigt."
 L["Anchor"] = "Anker"
@@ -2049,22 +2047,3 @@ L["Rail Length (px)"] = "Leistenlänge (px)"
 L["Test Boss Timers & Warnings"] = "Boss-Timer & Warnungen testen"
 L["Spawns sample encounter timers and warning banners to test your layout."] = "Erzeugt Beispiel-Timer und Warnbanner, um dein Layout zu testen."
 
--- Cooldown Manager (MoP 5.4.8)
-L["Cooldown Manager"] = "Abklingzeiten-Manager"
-L["Retail-style Essential Cooldowns, Utility Cooldowns, and Tracked Buffs for all 11 MoP classes and 34 specializations. Position the 3 bars in DragonUI Edit Mode, or run /duicdm test."] = "Wichtige Abklingzeiten, Utility-Abklingzeiten und verfolgte Buffs im Retail-Stil für alle 11 MoP-Klassen und 34 Spezialisierungen. Positioniere die 3 Leisten im DragonUI-Bearbeitungsmodus oder nutze /duicdm test."
-L["Enable Cooldown Manager"] = "Abklingzeiten-Manager aktivieren"
-L["Display Retail-style Essential, Utility, and Buff cooldown bars tailored to your MoP specialization."] = "Zeigt wichtige, Utility- und Buff-Leisten im Retail-Stil passend zu deiner MoP-Spezialisierung an."
-L["Show Essential Cooldowns"] = "Wichtige Abklingzeiten anzeigen"
-L["Show Utility Cooldowns"] = "Utility-Abklingzeiten anzeigen"
-L["Show Tracked Buffs"] = "Verfolgte Buffs anzeigen"
-L["In Combat"] = "Im Kampf"
-L["Combat or Target"] = "Im Kampf oder mit Ziel"
-L["Icon Size (px)"] = "Symbolgröße (px)"
-L["Icon Spacing (px)"] = "Symbolabstand (px)"
-L["Show Countdown Numbers"] = "Countdown-Zahlen anzeigen"
-L["Desaturate on Cooldown"] = "Bei Abklingzeit entsättigen"
-L["Test Cooldown Manager"] = "Abklingzeiten-Manager testen"
-L["Toggles preview icons with sample cooldowns and buffs to help you position the bars."] = "Schaltet Vorschaubilder mit Beispiel-Abklingzeiten und Buffs zum Positionieren der Leisten um."
-
-L["Edit Spells..."] = "Zauber bearbeiten..."
-L["Open the in-game spell editor to add, remove, or reorder tracked spells and buffs for your current specialization (or run /duicdm edit)."] = "Öffnet den Zauber-Editor im Spiel zum Hinzufügen, Entfernen oder Sortieren von Zaubern und Buffs deiner aktuellen Spezialisierung (oder /duicdm edit)."

@@ -140,7 +140,6 @@ L["Keybinding mode deactivated."] = "Modo de atajos desactivado."
 -- GAME MENU
 -- ============================================================================
 
-
 -- ============================================================================
 -- MINIMAP MODULE
 -- ============================================================================
@@ -1228,23 +1227,6 @@ L["Auction House"] = "Casa de subastas"
 L["Retail-style frame, tabs, and buttons for the Auction House window"] = "Marco, pestañas y botones de estilo Retail para la Casa de subastas"
 L["Group Finder"] = "Buscador de grupos"
 L["Retail-style frame, tabs, and buttons for the Group Finder (Dungeons, Raids, Scenarios, and PvP)"] = "Marco, pestañas y botones de estilo Retail para el Buscador de grupos (Calabozos, Bandas, Gestas y JcJ)"
-
--- Cooldown Manager (MoP 5.4.8)
-L["Cooldown Manager"] = "Gestor de tiempos de reutilización"
-L["Retail-style Essential Cooldowns, Utility Cooldowns, and Tracked Buffs for MoP 5.4.8"] = "Reutilizaciones esenciales, de utilidad y beneficios seguidos estilo Retail para MoP 5.4.8"
-L["CDMEssential"] = "Reutilizaciones esenciales"
-L["CDMUtility"] = "Reutilizaciones de utilidad"
-L["CDMBuffs"] = "Beneficios seguidos"
-L["Enable Cooldown Manager first in DragonUI Options > Enhancements."] = "Activa primero el Gestor de tiempos de reutilización en Opciones de DragonUI > Mejoras."
-L["Cooldown Manager test mode enabled (run /duicdm test again to stop)."] = "Modo de prueba del Gestor de tiempos de reutilización activado (usa /duicdm test de nuevo para detener)."
-L["Cooldown Manager test mode disabled."] = "Modo de prueba del Gestor de tiempos de reutilización desactivado."
-L["Toggle Cooldown Manager preview mode."] = "Alternar el modo de vista previa del Gestor de tiempos de reutilización."
-
-L["Edit Spells"] = "Editar hechizos"
-L["Target"] = "Objetivo"
-L["Enter a Spell ID or Name, or drag a spell from your Spellbook:"] = "Introduce un ID o nombre de hechizo, o arrástralo del libro de hechizos:"
-L["Add"] = "Agregar"
-L["Reset Spec Defaults"] = "Restablecer valores de esp."
 
 -- Retail Auction House
 L[" -- partial scan"] = " -- escaneo parcial"

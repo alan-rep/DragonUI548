@@ -607,7 +607,6 @@ L["Always show party and raid member nameplates at full opacity, regardless of t
 L["Target"] = "Alvo"
 L["General"] = "Geral"
 
-
 -- Nameplates: localização completa para produção
 L["All"] = "Todos"
 L["Allow native nameplates to overlap. Retail-like Stacking enables this automatically because its custom stacking algorithm requires overlap."] = "Permite que as placas de nome nativas se sobreponham. O empilhamento estilo Retail ativa isso automaticamente porque seu algoritmo personalizado exige sobreposição."
@@ -802,7 +801,6 @@ L["Trade"] = "Troca"
 L["Loot"] = "Saque"
 L["Mail"] = "Correio"
 L["Auction House"] = "Casa de Leilões"
-
 
 -- Alt Gold
 L["Alt Gold"] = "Ouro de outros personagens"
@@ -1878,22 +1876,3 @@ L["Rail Length (px)"] = "Comprimento da trilha (px)"
 L["Test Boss Timers & Warnings"] = "Testar Temporizadores e Avisos"
 L["Spawns sample encounter timers and warning banners to test your layout."] = "Exibe temporizadores e avisos de exemplo para testar seu layout."
 
--- Cooldown Manager (MoP 5.4.8)
-L["Cooldown Manager"] = "Gerenciador de Recargas"
-L["Retail-style Essential Cooldowns, Utility Cooldowns, and Tracked Buffs for all 11 MoP classes and 34 specializations. Position the 3 bars in DragonUI Edit Mode, or run /duicdm test."] = "Recargas essenciais, utilitárias e bônus rastreados no estilo Retail para todas as 11 classes e 34 especializações de MoP. Posicione as 3 barras no Modo de Edição do DragonUI ou use /duicdm test."
-L["Enable Cooldown Manager"] = "Ativar Gerenciador de Recargas"
-L["Display Retail-style Essential, Utility, and Buff cooldown bars tailored to your MoP specialization."] = "Exibe barras estilo Retail de recargas essenciais, utilitárias e bônus adaptadas à sua especialização de MoP."
-L["Show Essential Cooldowns"] = "Mostrar Recargas Essenciais"
-L["Show Utility Cooldowns"] = "Mostrar Recargas Utilitárias"
-L["Show Tracked Buffs"] = "Mostrar Bônus Rastreados"
-L["In Combat"] = "Em combate"
-L["Combat or Target"] = "Em combate ou com alvo"
-L["Icon Size (px)"] = "Tamanho dos ícones (px)"
-L["Icon Spacing (px)"] = "Espaçamento dos ícones (px)"
-L["Show Countdown Numbers"] = "Mostrar números de contagem regressiva"
-L["Desaturate on Cooldown"] = "Dessaturar em recarga"
-L["Test Cooldown Manager"] = "Testar Gerenciador de Recargas"
-L["Toggles preview icons with sample cooldowns and buffs to help you position the bars."] = "Alterna ícones de pré-visualização com recargas e bônus de exemplo para ajudar a posicionar as barras."
-
-L["Edit Spells..."] = "Editar Feitiços..."
-L["Open the in-game spell editor to add, remove, or reorder tracked spells and buffs for your current specialization (or run /duicdm edit)."] = "Abre o editor de feitiços no jogo para adicionar, remover ou reordenar feitiços e bônus da sua especialização atual (ou use /duicdm edit)."

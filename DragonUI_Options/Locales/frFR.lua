@@ -608,8 +608,6 @@ L["Always show party and raid member nameplates at full opacity, regardless of t
 L["Target"] = "Cible"
 L["Layout"] = "Disposition"
 
-
-
 -- Nameplates : localisation complète pour la production
 L["All"] = "Tous"
 L["Allow native nameplates to overlap. Retail-like Stacking enables this automatically because its custom stacking algorithm requires overlap."] = "Autorise le chevauchement des barres de nom natives. L'empilement de type Retail l'active automatiquement, car son algorithme personnalisé nécessite le chevauchement."
@@ -656,7 +654,6 @@ L["Fill Bank Stacks from Bags"] = "Compléter les piles de banque depuis les sac
 L["Pull matching items from your bags into partial bank stacks when sorting the bank."] = "Lors du tri de la banque, déplace les objets correspondants des sacs vers les piles partielles de la banque."
 L["Lock Icon Color"] = "Couleur de l'icône de verrouillage"
 L["Color used to tint the padlock icon shown on locked bag/bank slots."] = "Couleur utilisée pour teinter l'icône de cadenas affichée sur les emplacements de sacs/banque verrouillés."
-
 
 -- Version Check
 L["Version Check"] = "Vérification de version"
@@ -806,7 +803,6 @@ L["Trade"] = "Échange"
 L["Loot"] = "Butin"
 L["Mail"] = "Courrier"
 L["Auction House"] = "Hôtel des ventes"
-
 
 -- Alt Gold
 L["Alt Gold"] = "Or des autres personnages"
@@ -1882,22 +1878,3 @@ L["Rail Length (px)"] = "Longueur du rail (px)"
 L["Test Boss Timers & Warnings"] = "Tester les Timers & Alertes"
 L["Spawns sample encounter timers and warning banners to test your layout."] = "Lance des timers et bannières d'alerte de démonstration pour tester le placement."
 
--- Cooldown Manager (MoP 5.4.8)
-L["Cooldown Manager"] = "Gestionnaire de temps de recharge"
-L["Retail-style Essential Cooldowns, Utility Cooldowns, and Tracked Buffs for all 11 MoP classes and 34 specializations. Position the 3 bars in DragonUI Edit Mode, or run /duicdm test."] = "Temps de recharge essentiels, utilitaires et buffs suivis style Retail pour les 11 classes et 34 spécialisations de MoP. Placez les 3 barres en Mode Édition DragonUI ou tapez /duicdm test."
-L["Enable Cooldown Manager"] = "Activer le Gestionnaire de temps de recharge"
-L["Display Retail-style Essential, Utility, and Buff cooldown bars tailored to your MoP specialization."] = "Affiche des barres de temps de recharge essentiels, utilitaires et buffs adaptées à votre spécialisation MoP."
-L["Show Essential Cooldowns"] = "Afficher les temps de recharge essentiels"
-L["Show Utility Cooldowns"] = "Afficher les temps de recharge utilitaires"
-L["Show Tracked Buffs"] = "Afficher les buffs suivis"
-L["In Combat"] = "En combat"
-L["Combat or Target"] = "En combat ou avec cible"
-L["Icon Size (px)"] = "Taille des icônes (px)"
-L["Icon Spacing (px)"] = "Espacement des icônes (px)"
-L["Show Countdown Numbers"] = "Afficher le compte à rebours"
-L["Desaturate on Cooldown"] = "Griser pendant la recharge"
-L["Test Cooldown Manager"] = "Tester le Gestionnaire de temps de recharge"
-L["Toggles preview icons with sample cooldowns and buffs to help you position the bars."] = "Active/désactive des icônes d'aperçu avec des temps de recharge et buffs factices pour placer vos barres."
-
-L["Edit Spells..."] = "Éditer les sorts..."
-L["Open the in-game spell editor to add, remove, or reorder tracked spells and buffs for your current specialization (or run /duicdm edit)."] = "Ouvre l'éditeur de sorts en jeu pour ajouter, retirer ou réordonner les sorts et buffs suivis de votre spécialisation actuelle (ou tapez /duicdm edit)."

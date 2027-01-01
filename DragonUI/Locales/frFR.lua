@@ -141,7 +141,6 @@ L["Extra Bar"] = "Barre Supplémentaire"
 L["A standalone action bar, independent of any class bonus bar"] = "Une barre d'action autonome, indépendante de toute barre de bonus de classe"
 L["Drag a spell, item or macro here."] = "Faites glisser un sort, un objet ou une macro ici."
 
-
 -- Quest nameplate icons wizard (Questie coexistence)
 L["Quest Icons on Nameplates"] = "Icônes de quête sur les plaques"
 L["Which quest icons do you want on your nameplates?"] = "Quelles icônes de quête voulez-vous sur vos plaques ?"
@@ -158,7 +157,6 @@ L["Show item level on gear icons in bags, character panel, bank, and more"] = "A
 L["Item Level: %d"] = "Niveau d'objet : %d"
 L["Repair Cost"] = "Coût de réparation"
 L["No Repairs Needed"] = "Aucune réparation nécessaire"
-
 
 -- Alt Gold
 L["Alt Gold"] = "Or des autres personnages"
@@ -1159,23 +1157,6 @@ L["Auction House"] = "Hôtel des ventes"
 L["Retail-style frame, tabs, and buttons for the Auction House window"] = "Cadre, onglets et boutons style Retail pour la fenêtre de l'Hôtel des ventes"
 L["Group Finder"] = "Recherche de groupe"
 L["Retail-style frame, tabs, and buttons for the Group Finder (Dungeons, Raids, Scenarios, and PvP)"] = "Cadre, onglets et boutons style Retail pour la Recherche de groupe (Donjons, Raids, Scénarios et JcJ)"
-
--- Cooldown Manager (MoP 5.4.8)
-L["Cooldown Manager"] = "Gestionnaire de temps de recharge"
-L["Retail-style Essential Cooldowns, Utility Cooldowns, and Tracked Buffs for MoP 5.4.8"] = "Temps de recharge essentiels, utilitaires et buffs suivis style Retail pour MoP 5.4.8"
-L["CDMEssential"] = "Temps de recharge essentiels"
-L["CDMUtility"] = "Temps de recharge utilitaires"
-L["CDMBuffs"] = "Buffs suivis"
-L["Enable Cooldown Manager first in DragonUI Options > Enhancements."] = "Activez d'abord le Gestionnaire de temps de recharge dans Options DragonUI > Améliorations."
-L["Cooldown Manager test mode enabled (run /duicdm test again to stop)."] = "Mode test du Gestionnaire de temps de recharge activé (relancez /duicdm test pour arrêter)."
-L["Cooldown Manager test mode disabled."] = "Mode test du Gestionnaire de temps de recharge désactivé."
-L["Toggle Cooldown Manager preview mode."] = "Activer/désactiver le mode aperçu du Gestionnaire de temps de recharge."
-
-L["Edit Spells"] = "Éditer les sorts"
-L["Target"] = "Cible"
-L["Enter a Spell ID or Name, or drag a spell from your Spellbook:"] = "Entrez un ID ou nom de sort, ou glissez un sort depuis le grimoire :"
-L["Add"] = "Ajouter"
-L["Reset Spec Defaults"] = "Réinitialiser la spé"
 
 -- Retail Auction House
 L[" -- partial scan"] = " -- analyse partielle"

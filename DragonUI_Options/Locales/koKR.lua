@@ -407,7 +407,6 @@ L["Dark"] = "어두운"
 L["DragonUI Style"] = "DragonUI 스타일"
 L["Nocturne"] = "나이트"
 
-
 -- Bagster
 L["Enable Bagster"] = "통합가방(Bagster) 활성화"
 L["All-in-one bag replacement with item filtering, search, quality indicators, and bank integration."] = "아이템 필터, 검색, 품질 표시, 은행 연동을 지원하는 통합 가방 대체 기능입니다."
@@ -1389,8 +1388,6 @@ L["Target"] = "대상"
 L["Layout"] = "레이아웃"
 L["General"] = "일반"
 
-
-
 -- Nameplates: 출시용 번역 완성
 L["Allow native nameplates to overlap. Retail-like Stacking enables this automatically because its custom stacking algorithm requires overlap."] = "기본 이름표가 서로 겹치도록 허용합니다. 리테일식 쌓기는 사용자 지정 알고리즘에 겹침이 필요하므로 자동으로 활성화합니다."
 L["Anchor"] = "고정 위치"
@@ -2051,22 +2048,3 @@ L["Rail Length (px)"] = "레일 길이 (px)"
 L["Test Boss Timers & Warnings"] = "보스 타이머 및 경고 테스트"
 L["Spawns sample encounter timers and warning banners to test your layout."] = "레이아웃 테스트를 위해 샘플 전투 타이머와 경고 배너를 표시합니다."
 
--- Cooldown Manager (MoP 5.4.8)
-L["Cooldown Manager"] = "재사용 대기시간 관리자"
-L["Retail-style Essential Cooldowns, Utility Cooldowns, and Tracked Buffs for all 11 MoP classes and 34 specializations. Position the 3 bars in DragonUI Edit Mode, or run /duicdm test."] = "MoP 11개 직업과 34개 전문화를 위한 리테일 스타일 핵심/유틸리티 재사용 대기시간 및 강화 효과 추적기입니다. DragonUI 편집 모드에서 3개 바를 배치하거나 /duicdm test를 실행하세요."
-L["Enable Cooldown Manager"] = "재사용 대기시간 관리자 활성화"
-L["Display Retail-style Essential, Utility, and Buff cooldown bars tailored to your MoP specialization."] = "현재 MoP 전문화에 맞춘 리테일 스타일 핵심, 유틸리티 및 강화 효과 바를 표시합니다."
-L["Show Essential Cooldowns"] = "핵심 재사용 대기시간 표시"
-L["Show Utility Cooldowns"] = "유틸리티 재사용 대기시간 표시"
-L["Show Tracked Buffs"] = "추적된 강화 효과 표시"
-L["In Combat"] = "전투 중"
-L["Combat or Target"] = "전투 중 또는 대상 선택 시"
-L["Icon Size (px)"] = "아이콘 크기 (px)"
-L["Icon Spacing (px)"] = "아이콘 간격 (px)"
-L["Show Countdown Numbers"] = "남은 시간 숫자 표시"
-L["Desaturate on Cooldown"] = "재사용 대기 중 흑백 처리"
-L["Test Cooldown Manager"] = "재사용 대기시간 관리자 테스트"
-L["Toggles preview icons with sample cooldowns and buffs to help you position the bars."] = "바를 배치할 수 있도록 예시 재사용 대기시간과 강화 효과 아이콘을 미리보기로 전환합니다."
-
-L["Edit Spells..."] = "주문 편집..."
-L["Open the in-game spell editor to add, remove, or reorder tracked spells and buffs for your current specialization (or run /duicdm edit)."] = "현재 전문화의 추적 주문과 강화 효과를 추가, 제거 또는 재정렬하는 게임 내 편집기를 엽니다 (또는 /duicdm edit)."

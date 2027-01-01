@@ -1386,8 +1386,6 @@ L["Target"] = "Цель"
 L["Layout"] = "Раскладка"
 L["General"] = "Общие"
 
-
-
 -- Nameplates: полная локализация для выпуска
 L["Allow native nameplates to overlap. Retail-like Stacking enables this automatically because its custom stacking algorithm requires overlap."] = "Разрешает стандартным индикаторам имён перекрываться. Укладка в стиле Retail включает это автоматически, поскольку её алгоритму требуется перекрытие."
 L["Anchor"] = "Привязка"
@@ -2050,22 +2048,3 @@ L["Rail Length (px)"] = "Длина шкалы (пикс.)"
 L["Test Boss Timers & Warnings"] = "Тест таймеров и предупреждений"
 L["Spawns sample encounter timers and warning banners to test your layout."] = "Запускает тестовые таймеры и предупреждения для проверки расположения."
 
--- Cooldown Manager (MoP 5.4.8)
-L["Cooldown Manager"] = "Менеджер перезарядок"
-L["Retail-style Essential Cooldowns, Utility Cooldowns, and Tracked Buffs for all 11 MoP classes and 34 specializations. Position the 3 bars in DragonUI Edit Mode, or run /duicdm test."] = "Основные и вспомогательные перезарядки и отслеживаемые баффы в стиле Retail для всех 11 классов и 34 специализаций MoP. Разместите 3 панели в режиме редактирования DragonUI или введите /duicdm test."
-L["Enable Cooldown Manager"] = "Включить Менеджер перезарядок"
-L["Display Retail-style Essential, Utility, and Buff cooldown bars tailored to your MoP specialization."] = "Отображает панели основных, вспомогательных перезарядок и баффов в стиле Retail для вашей специализации MoP."
-L["Show Essential Cooldowns"] = "Показывать основные перезарядки"
-L["Show Utility Cooldowns"] = "Показывать вспомогательные перезарядки"
-L["Show Tracked Buffs"] = "Показывать отслеживаемые баффы"
-L["In Combat"] = "В бою"
-L["Combat or Target"] = "В бою или при наличии цели"
-L["Icon Size (px)"] = "Размер иконок (px)"
-L["Icon Spacing (px)"] = "Отступ между иконками (px)"
-L["Show Countdown Numbers"] = "Показывать цифры отсчёта"
-L["Desaturate on Cooldown"] = "Обесцвечивать на перезарядке"
-L["Test Cooldown Manager"] = "Тест Менеджера перезарядок"
-L["Toggles preview icons with sample cooldowns and buffs to help you position the bars."] = "Переключает тестовые иконки с примерами перезарядок и баффов для удобного размещения панелей."
-
-L["Edit Spells..."] = "Редактировать заклинания..."
-L["Open the in-game spell editor to add, remove, or reorder tracked spells and buffs for your current specialization (or run /duicdm edit)."] = "Открывает внутриигровой редактор для добавления, удаления и сортировки заклинаний и баффов вашей специализации (или /duicdm edit)."

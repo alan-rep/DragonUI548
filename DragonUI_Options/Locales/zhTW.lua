@@ -99,7 +99,6 @@ L["XP & Rep Bars"] = "經驗值 & 聲望條"
 L["Chat"] = "聊天"
 L["Appearance"] = "外觀"
 
-
 -- ============================================================================
 -- 模組標籤頁
 -- ============================================================================
@@ -341,7 +340,6 @@ L["Use the default chat input appearance."] = "使用預設聊天輸入框外觀
 L["Dark"] = "暗色"
 L["DragonUI Style"] = "DragonUI 樣式"
 L["Nocturne"] = "夜曲"
-
 
 -- 揹包整合 (Bagster)
 L["Enable Bagster"] = "啟用揹包整合 (Bagster)"
@@ -1328,8 +1326,6 @@ L["Target"] = "目標"
 L["Layout"] = "版面"
 L["General"] = "一般"
 
-
-
 -- Nameplates：發佈版完整本地化
 L["Allow native nameplates to overlap. Retail-like Stacking enables this automatically because its custom stacking algorithm requires overlap."] = "允許原生名牌互相重疊。仿正式服堆疊的自訂演算法需要重疊，因此會自動啟用此項。"
 L["Anchor"] = "錨點"
@@ -1442,7 +1438,6 @@ L["Trade"] = "交易"
 L["Loot"] = "拾取"
 L["Mail"] = "郵件"
 L["Auction House"] = "拍賣場"
-
 
 -- Alt Gold
 L["Alt Gold"] = "其他角色金幣"
@@ -2057,22 +2052,3 @@ L["Rail Length (px)"] = "軌道長度 (像素)"
 L["Test Boss Timers & Warnings"] = "測試首領計時器與警報"
 L["Spawns sample encounter timers and warning banners to test your layout."] = "產生範例計時器與警報橫幅以測試版面。"
 
--- Cooldown Manager (MoP 5.4.8)
-L["Cooldown Manager"] = "冷卻管理器"
-L["Retail-style Essential Cooldowns, Utility Cooldowns, and Tracked Buffs for all 11 MoP classes and 34 specializations. Position the 3 bars in DragonUI Edit Mode, or run /duicdm test."] = "適用於 MoP 全 11 個職業、34 個專精的正式服風格核心冷卻、功能冷卻與增益追蹤。可在 DragonUI 編輯模式中調整 3 條欄位位置，或輸入 /duicdm test。"
-L["Enable Cooldown Manager"] = "啟用冷卻管理器"
-L["Display Retail-style Essential, Utility, and Buff cooldown bars tailored to your MoP specialization."] = "顯示貼合當前 MoP 專精的正式服風格核心冷卻、功能冷卻與增益欄。"
-L["Show Essential Cooldowns"] = "顯示核心冷卻"
-L["Show Utility Cooldowns"] = "顯示功能冷卻"
-L["Show Tracked Buffs"] = "顯示追蹤增益"
-L["In Combat"] = "戰鬥中"
-L["Combat or Target"] = "戰鬥中或有目標時"
-L["Icon Size (px)"] = "圖示大小 (px)"
-L["Icon Spacing (px)"] = "圖示間距 (px)"
-L["Show Countdown Numbers"] = "顯示倒數計時數字"
-L["Desaturate on Cooldown"] = "冷卻時圖示變灰"
-L["Test Cooldown Manager"] = "測試冷卻管理器"
-L["Toggles preview icons with sample cooldowns and buffs to help you position the bars."] = "切換帶範例冷卻與增益的預覽圖示，方便調整欄位位置。"
-
-L["Edit Spells..."] = "編輯法術..."
-L["Open the in-game spell editor to add, remove, or reorder tracked spells and buffs for your current specialization (or run /duicdm edit)."] = "開啟遊戲內法術編輯器，為當前專精新增、移除或排序追蹤的法術和增益（或輸入 /duicdm edit）。"

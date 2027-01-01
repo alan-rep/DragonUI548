@@ -138,7 +138,6 @@ L["Keybinding mode deactivated."] = "단축키 모드가 꺼졌습니다."
 -- GAME MENU
 -- ============================================================================
 
-
 -- ============================================================================
 -- MINIMAP MODULE
 -- ============================================================================
@@ -1226,23 +1225,6 @@ L["Auction House"] = "경매장"
 L["Retail-style frame, tabs, and buttons for the Auction House window"] = "경매장 창에 리테일 스타일 프레임, 탭, 버튼을 적용합니다"
 L["Group Finder"] = "파티 찾기"
 L["Retail-style frame, tabs, and buttons for the Group Finder (Dungeons, Raids, Scenarios, and PvP)"] = "파티 찾기 창(던전, 공격대, 시나리오, PvP)에 리테일 스타일 프레임, 탭, 버튼을 적용합니다"
-
--- Cooldown Manager (MoP 5.4.8)
-L["Cooldown Manager"] = "재사용 대기시간 관리자"
-L["Retail-style Essential Cooldowns, Utility Cooldowns, and Tracked Buffs for MoP 5.4.8"] = "MoP 5.4.8용 리테일 스타일 핵심 재사용 대기시간, 유틸리티 및 강화 효과 추적기"
-L["CDMEssential"] = "핵심 재사용 대기시간"
-L["CDMUtility"] = "유틸리티 재사용 대기시간"
-L["CDMBuffs"] = "추적된 강화 효과"
-L["Enable Cooldown Manager first in DragonUI Options > Enhancements."] = "먼저 DragonUI 설정 > 향상 기능에서 재사용 대기시간 관리자를 활성화하세요."
-L["Cooldown Manager test mode enabled (run /duicdm test again to stop)."] = "재사용 대기시간 관리자 테스트 모드가 활성화되었습니다 (종료하려면 /duicdm test 재입력)."
-L["Cooldown Manager test mode disabled."] = "재사용 대기시간 관리자 테스트 모드가 비활성화되었습니다."
-L["Toggle Cooldown Manager preview mode."] = "재사용 대기시간 관리자 미리보기 모드를 전환합니다."
-
-L["Edit Spells"] = "주문 편집"
-L["Target"] = "대상"
-L["Enter a Spell ID or Name, or drag a spell from your Spellbook:"] = "주문 ID나 이름을 입력하거나 마법책에서 드래그하세요:"
-L["Add"] = "추가"
-L["Reset Spec Defaults"] = "전문화 기본값 복원"
 
 -- Retail Auction House
 L[" -- partial scan"] = " -- 부분 검색"

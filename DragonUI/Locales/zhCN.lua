@@ -135,7 +135,6 @@ L["Keybinding mode deactivated."] = "按键绑定模式已停用。"
 -- 游戏菜单
 -- ============================================================================
 
-
 -- ============================================================================
 -- 小地图模块
 -- ============================================================================
@@ -1221,23 +1220,6 @@ L["Auction House"] = "拍卖行"
 L["Retail-style frame, tabs, and buttons for the Auction House window"] = "为拍卖行窗口应用正式服风格的边框、标签页和按钮"
 L["Group Finder"] = "地下城查找器"
 L["Retail-style frame, tabs, and buttons for the Group Finder (Dungeons, Raids, Scenarios, and PvP)"] = "为团队与地下城查找器（地下城、团队、场景战役和 PvP）应用正式服风格的边框、标签页和按钮"
-
--- Cooldown Manager (MoP 5.4.8)
-L["Cooldown Manager"] = "冷却管理器"
-L["Retail-style Essential Cooldowns, Utility Cooldowns, and Tracked Buffs for MoP 5.4.8"] = "适用于 MoP 5.4.8 的正式服风格核心冷却、功能冷却与增益追踪"
-L["CDMEssential"] = "核心冷却"
-L["CDMUtility"] = "功能冷却"
-L["CDMBuffs"] = "追踪增益"
-L["Enable Cooldown Manager first in DragonUI Options > Enhancements."] = "请先在 DragonUI 选项 > 增强功能中启用冷却管理器。"
-L["Cooldown Manager test mode enabled (run /duicdm test again to stop)."] = "冷却管理器测试模式已启用（再次输入 /duicdm test 关闭）。"
-L["Cooldown Manager test mode disabled."] = "冷却管理器测试模式已关闭。"
-L["Toggle Cooldown Manager preview mode."] = "切换冷却管理器预览模式。"
-
-L["Edit Spells"] = "编辑法术"
-L["Target"] = "目标"
-L["Enter a Spell ID or Name, or drag a spell from your Spellbook:"] = "输入法术 ID 或名称，或从法术书拖入："
-L["Add"] = "添加"
-L["Reset Spec Defaults"] = "恢复专精默认"
 
 -- Retail Auction House
 L[" -- partial scan"] = " -- 部分扫描"

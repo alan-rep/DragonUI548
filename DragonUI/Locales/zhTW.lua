@@ -141,7 +141,6 @@ L["Extra Bar"] = "額外欄"
 L["A standalone action bar, independent of any class bonus bar"] = "一個獨立的動作列，不依賴於任何職業特殊列"
 L["Drag a spell, item or macro here."] = "將法術、物品或巨集拖到這裡。"
 
-
 -- Quest nameplate icons wizard (Questie coexistence)
 L["Quest Icons on Nameplates"] = "姓名板任務圖示"
 L["Which quest icons do you want on your nameplates?"] = "你想在姓名板上顯示哪種任務圖示？"
@@ -158,7 +157,6 @@ L["Show item level on gear icons in bags, character panel, bank, and more"] = "�
 L["Item Level: %d"] = "物品等級：%d"
 L["Repair Cost"] = "修理費用"
 L["No Repairs Needed"] = "無需修理"
-
 
 -- Alt Gold
 L["Alt Gold"] = "其他角色金幣"
@@ -1159,23 +1157,6 @@ L["Auction House"] = "拍賣場"
 L["Retail-style frame, tabs, and buttons for the Auction House window"] = "為拍賣場視窗套用正式服風格的邊框、標籤頁與按鈕"
 L["Group Finder"] = "地城搜尋器"
 L["Retail-style frame, tabs, and buttons for the Group Finder (Dungeons, Raids, Scenarios, and PvP)"] = "為地城與團隊搜尋器（地城、團隊、事件與 PvP）套用正式服風格的邊框、標籤頁與按鈕"
-
--- Cooldown Manager (MoP 5.4.8)
-L["Cooldown Manager"] = "冷卻管理器"
-L["Retail-style Essential Cooldowns, Utility Cooldowns, and Tracked Buffs for MoP 5.4.8"] = "適用於 MoP 5.4.8 的正式服風格核心冷卻、功能冷卻與增益追蹤"
-L["CDMEssential"] = "核心冷卻"
-L["CDMUtility"] = "功能冷卻"
-L["CDMBuffs"] = "追蹤增益"
-L["Enable Cooldown Manager first in DragonUI Options > Enhancements."] = "請先在 DragonUI 選項 > 增強功能中啟用冷卻管理器。"
-L["Cooldown Manager test mode enabled (run /duicdm test again to stop)."] = "冷卻管理器測試模式已啟用（再次輸入 /duicdm test 關閉）。"
-L["Cooldown Manager test mode disabled."] = "冷卻管理器測試模式已關閉。"
-L["Toggle Cooldown Manager preview mode."] = "切換冷卻管理器預覽模式。"
-
-L["Edit Spells"] = "編輯法術"
-L["Target"] = "目標"
-L["Enter a Spell ID or Name, or drag a spell from your Spellbook:"] = "輸入法術 ID 或名稱，或從法術書拖入："
-L["Add"] = "新增"
-L["Reset Spec Defaults"] = "恢復專精預設"
 
 -- Retail Auction House
 L[" -- partial scan"] = " -- 部分掃描"

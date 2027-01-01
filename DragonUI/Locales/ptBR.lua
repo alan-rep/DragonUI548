@@ -145,7 +145,6 @@ L["Extra Bar"] = "Barra Extra"
 L["A standalone action bar, independent of any class bonus bar"] = "Uma barra de ação independente, não vinculada à barra de bônus de nenhuma classe"
 L["Drag a spell, item or macro here."] = "Arraste uma magia, item ou macro para cá."
 
-
 -- Quest nameplate icons wizard (Questie coexistence)
 L["Quest Icons on Nameplates"] = "Ícones de missão nas placas"
 L["Which quest icons do you want on your nameplates?"] = "Quais ícones de missão você quer nas suas placas?"
@@ -162,7 +161,6 @@ L["Show item level on gear icons in bags, character panel, bank, and more"] = "M
 L["Item Level: %d"] = "Nível de item: %d"
 L["Repair Cost"] = "Custo de reparo"
 L["No Repairs Needed"] = "Nenhum reparo necessário"
-
 
 -- Alt Gold
 L["Alt Gold"] = "Ouro de outros personagens"
@@ -1159,23 +1157,6 @@ L["Auction House"] = "Casa de Leilões"
 L["Retail-style frame, tabs, and buttons for the Auction House window"] = "Moldura, abas e botões no estilo Retail para a Casa de Leilões"
 L["Group Finder"] = "Localizador de Grupos"
 L["Retail-style frame, tabs, and buttons for the Group Finder (Dungeons, Raids, Scenarios, and PvP)"] = "Moldura, abas e botões no estilo Retail para o Localizador de Grupos (Masmorras, Raides, Cenários e JxJ)"
-
--- Cooldown Manager (MoP 5.4.8)
-L["Cooldown Manager"] = "Gerenciador de Recargas"
-L["Retail-style Essential Cooldowns, Utility Cooldowns, and Tracked Buffs for MoP 5.4.8"] = "Recargas essenciais, utilitárias e bônus rastreados no estilo Retail para MoP 5.4.8"
-L["CDMEssential"] = "Recargas Essenciais"
-L["CDMUtility"] = "Recargas Utilitárias"
-L["CDMBuffs"] = "Bônus Rastreados"
-L["Enable Cooldown Manager first in DragonUI Options > Enhancements."] = "Ative primeiro o Gerenciador de Recargas em Opções do DragonUI > Melhorias."
-L["Cooldown Manager test mode enabled (run /duicdm test again to stop)."] = "Modo de teste do Gerenciador de Recargas ativado (execute /duicdm test novamente para parar)."
-L["Cooldown Manager test mode disabled."] = "Modo de teste do Gerenciador de Recargas desativado."
-L["Toggle Cooldown Manager preview mode."] = "Alternar o modo de visualização do Gerenciador de Recargas."
-
-L["Edit Spells"] = "Editar Feitiços"
-L["Target"] = "Alvo"
-L["Enter a Spell ID or Name, or drag a spell from your Spellbook:"] = "Digite um ID ou nome de feitiço, ou arraste do grimório:"
-L["Add"] = "Adicionar"
-L["Reset Spec Defaults"] = "Redefinir padrão da espec."
 
 -- Retail Auction House
 L[" -- partial scan"] = " -- varredura parcial"

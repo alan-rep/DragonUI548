@@ -138,7 +138,6 @@ L["Keybinding mode deactivated."] = "Режим назначения клави�
 -- GAME MENU
 -- ============================================================================
 
-
 -- ============================================================================
 -- MINIMAP MODULE
 -- ============================================================================
@@ -485,7 +484,6 @@ L["Bank already sorted!"] = "Банк уже отсортирован!"
 L["Reputation: "] = "Репутация: "
 
 L["Copy Text"] = "Копировать текст"
-
 
 L["Version Check"] = "Проверка версий"
 L["Broadcast and detect addon version updates across group members"] = "Обнаруживает обновления аддона среди участников группы, отправляя и получая версию"
@@ -1228,23 +1226,6 @@ L["Auction House"] = "Аукцион"
 L["Retail-style frame, tabs, and buttons for the Auction House window"] = "Рамка, вкладки и кнопки в стиле Retail для окна аукциона"
 L["Group Finder"] = "Поиск группы"
 L["Retail-style frame, tabs, and buttons for the Group Finder (Dungeons, Raids, Scenarios, and PvP)"] = "Рамка, вкладки и кнопки в стиле Retail для поиска группы (подземелья, рейды, сценарии и PvP)"
-
--- Cooldown Manager (MoP 5.4.8)
-L["Cooldown Manager"] = "Менеджер перезарядок"
-L["Retail-style Essential Cooldowns, Utility Cooldowns, and Tracked Buffs for MoP 5.4.8"] = "Основные и вспомогательные перезарядки и отслеживаемые баффы в стиле Retail для MoP 5.4.8"
-L["CDMEssential"] = "Основные перезарядки"
-L["CDMUtility"] = "Вспомогательные перезарядки"
-L["CDMBuffs"] = "Отслеживаемые баффы"
-L["Enable Cooldown Manager first in DragonUI Options > Enhancements."] = "Сначала включите Менеджер перезарядок в Настройках DragonUI > Улучшения."
-L["Cooldown Manager test mode enabled (run /duicdm test again to stop)."] = "Тестовый режим Менеджера перезарядок включён (введите /duicdm test снова для отключения)."
-L["Cooldown Manager test mode disabled."] = "Тестовый режим Менеджера перезарядок отключён."
-L["Toggle Cooldown Manager preview mode."] = "Переключить режим предпросмотра Менеджера перезарядок."
-
-L["Edit Spells"] = "Редактировать заклинания"
-L["Target"] = "Цель"
-L["Enter a Spell ID or Name, or drag a spell from your Spellbook:"] = "Введите ID или название заклинания либо перетащите его из книги:"
-L["Add"] = "Добавить"
-L["Reset Spec Defaults"] = "Сбросить стандарт спека"
 
 -- Retail Auction House
 L[" -- partial scan"] = " -- частичный скан"

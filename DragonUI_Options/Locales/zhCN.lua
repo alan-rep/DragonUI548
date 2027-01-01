@@ -1326,8 +1326,6 @@ L["Target"] = "目标"
 L["Layout"] = "布局"
 L["General"] = "常规"
 
-
-
 -- Nameplates：发布版完整本地化
 L["Allow native nameplates to overlap. Retail-like Stacking enables this automatically because its custom stacking algorithm requires overlap."] = "允许原生姓名板互相重叠。仿正式服堆叠的自定义算法需要重叠，因此会自动启用此项。"
 L["Anchor"] = "锚点"
@@ -1440,7 +1438,6 @@ L["Trade"] = "交易"
 L["Loot"] = "拾取"
 L["Mail"] = "邮件"
 L["Auction House"] = "拍卖行"
-
 
 -- Alt Gold
 L["Alt Gold"] = "其他角色金币"
@@ -2047,22 +2044,3 @@ L["Rail Length (px)"] = "轨道长度 (像素)"
 L["Test Boss Timers & Warnings"] = "测试首领计时器与警报"
 L["Spawns sample encounter timers and warning banners to test your layout."] = "生成示例计时器与警报横幅以测试布局。"
 
--- Cooldown Manager (MoP 5.4.8)
-L["Cooldown Manager"] = "冷却管理器"
-L["Retail-style Essential Cooldowns, Utility Cooldowns, and Tracked Buffs for all 11 MoP classes and 34 specializations. Position the 3 bars in DragonUI Edit Mode, or run /duicdm test."] = "适用于 MoP 全 11 个职业、34 个专精的正式服风格核心冷却、功能冷却与增益追踪。可在 DragonUI 编辑模式中调整 3 条栏位位置，或输入 /duicdm test。"
-L["Enable Cooldown Manager"] = "启用冷却管理器"
-L["Display Retail-style Essential, Utility, and Buff cooldown bars tailored to your MoP specialization."] = "显示贴合当前 MoP 专精的正式服风格核心冷却、功能冷却与增益栏。"
-L["Show Essential Cooldowns"] = "显示核心冷却"
-L["Show Utility Cooldowns"] = "显示功能冷却"
-L["Show Tracked Buffs"] = "显示追踪增益"
-L["In Combat"] = "战斗中"
-L["Combat or Target"] = "战斗中或有目标时"
-L["Icon Size (px)"] = "图标大小 (px)"
-L["Icon Spacing (px)"] = "图标间距 (px)"
-L["Show Countdown Numbers"] = "显示倒计时数字"
-L["Desaturate on Cooldown"] = "冷却时图标变灰"
-L["Test Cooldown Manager"] = "测试冷却管理器"
-L["Toggles preview icons with sample cooldowns and buffs to help you position the bars."] = "切换带示例冷却与增益的预览图标，方便调整栏位位置。"
-
-L["Edit Spells..."] = "编辑法术..."
-L["Open the in-game spell editor to add, remove, or reorder tracked spells and buffs for your current specialization (or run /duicdm edit)."] = "打开游戏内法术编辑器，为当前专精添加、移除或排序追踪的法术和增益（或输入 /duicdm edit）。"

@@ -1470,8 +1470,6 @@ L["Clickbox Height Factor"] = "Factor de alto del clickbox"
 L["Show Clickbox"] = "Mostrar clickbox"
 L["Displays the box selection space (clickbox) of nameplates."] = "Muestra el espacio de selección (clickbox) de las placas."
 
-
-
 -- Nameplates: localización completa para producción
 L["Allow native nameplates to overlap. Retail-like Stacking enables this automatically because its custom stacking algorithm requires overlap."] = "Permite que las placas de nombre nativas se solapen. El apilado estilo Retail lo activa automáticamente porque su algoritmo personalizado necesita el solapamiento."
 L["Color the glow and health bar by threat status (red = tanking, orange = losing, yellow = gaining)."] = "Colorea el resplandor y la barra de salud según la amenaza (rojo = tanqueando, naranja = perdiendo, amarillo = ganando)."
@@ -2049,22 +2047,3 @@ L["Rail Length (px)"] = "Longitud del raíl (px)"
 L["Test Boss Timers & Warnings"] = "Probar temporizadores y avisos"
 L["Spawns sample encounter timers and warning banners to test your layout."] = "Genera temporizadores y avisos de ejemplo para probar tu diseño."
 
--- Cooldown Manager (MoP 5.4.8)
-L["Cooldown Manager"] = "Gestor de tiempos de reutilización"
-L["Retail-style Essential Cooldowns, Utility Cooldowns, and Tracked Buffs for all 11 MoP classes and 34 specializations. Position the 3 bars in DragonUI Edit Mode, or run /duicdm test."] = "Reutilizaciones esenciales, de utilidad y beneficios seguidos estilo Retail para las 11 clases y 34 especializaciones de MoP. Coloca las 3 barras en el Modo Edición de DragonUI o ejecuta /duicdm test."
-L["Enable Cooldown Manager"] = "Activar Gestor de tiempos de reutilización"
-L["Display Retail-style Essential, Utility, and Buff cooldown bars tailored to your MoP specialization."] = "Muestra barras estilo Retail de reutilizaciones esenciales, de utilidad y beneficios adaptadas a tu especialización de MoP."
-L["Show Essential Cooldowns"] = "Mostrar reutilizaciones esenciales"
-L["Show Utility Cooldowns"] = "Mostrar reutilizaciones de utilidad"
-L["Show Tracked Buffs"] = "Mostrar beneficios seguidos"
-L["In Combat"] = "En combate"
-L["Combat or Target"] = "En combate o con objetivo"
-L["Icon Size (px)"] = "Tamaño de iconos (px)"
-L["Icon Spacing (px)"] = "Espaciado de iconos (px)"
-L["Show Countdown Numbers"] = "Mostrar números de cuenta regresiva"
-L["Desaturate on Cooldown"] = "Desaturar durante la reutilización"
-L["Test Cooldown Manager"] = "Probar Gestor de tiempos de reutilización"
-L["Toggles preview icons with sample cooldowns and buffs to help you position the bars."] = "Alterna iconos de vista previa con reutilizaciones y beneficios de ejemplo para ayudarte a colocar las barras."
-
-L["Edit Spells..."] = "Editar hechizos..."
-L["Open the in-game spell editor to add, remove, or reorder tracked spells and buffs for your current specialization (or run /duicdm edit)."] = "Abre el editor de hechizos en juego para añadir, quitar o reordenar hechizos y beneficios de tu especialización actual (o usa /duicdm edit)."
