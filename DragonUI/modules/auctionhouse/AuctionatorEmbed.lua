@@ -45,9 +45,11 @@ local ATR = AH.atr
 ----------------------------------------------------------------------
 local BASE_W, BASE_H = 800, 538      -- shell's own default (Window.lua createWindow)
 local ATR_W,  ATR_H  = 840, 538      -- footprint while an Auctionator tab is active (tunable)
-local PANEL_X, PANEL_Y = 223, -8
--- Auctionator sizes its drop-target highlight 805px wide -- wider than the shell. Clamp.
-local HILITE_MAX_W = 780
+-- Content spans panel x -192 (left col) .. +614 (results inset incl. scrollbar) = 806px.
+-- Centered inside ATR_W (840) -> 17px symmetric margin on both left and right edges.
+local PANEL_X, PANEL_Y = 209, -8
+local SIDE_MARGIN = 17
+local LIST_L, LIST_R = 6, 614
 
 -- Auctionator natively anchors the Buy/More left column's dropdown at panel y=-49. The Sell tab's
 -- VISIBLE background box (the "wrap" frame built in reskinSellControls) sits 6px above
@@ -74,7 +76,7 @@ local BUYMORE_SHIFT_X = 3
 -- The dropdown/list/Active-Items text (extra=0) stay top-aligned, and Atr_CheckActiveButton (the
 -- More tab's lone button) is deliberately left OUT of this nudge: it already sits at the box bottom
 -- on its own, so nudging it would push it past LEFTCOL_B.
-local BUYMORE_BTN_EXTRA_Y = -20
+local BUYMORE_BTN_EXTRA_Y = -25
 
 -- Widgets making up the Buy/More left column. alignBuyMoreColumn() re-anchors each to
 -- Atr_Main_Panel; y is always (native y + BUYMORE_SHIFT_Y + extra).
@@ -119,7 +121,7 @@ local BUYMORE_WIDGETS = {
 --     (The Buy/More content is shorter than the Sell tab's, so a little empty space at the bottom
 --     is unavoidable with a shared footprint -- but the box no longer extends beyond Sell's.)
 local LEFTCOL_L, LEFTCOL_T = -192, -66
-local LEFTCOL_R, LEFTCOL_B = 2, -450
+local LEFTCOL_R, LEFTCOL_B = 2, -457
 
 local WHITE = "Interface\\Buttons\\WHITE8X8"
 
@@ -426,7 +428,7 @@ local function layoutRemasteredSearchBar()
   local input = _G.Atr_Search_Box
   if opt then
     opt:ClearAllPoints()
-    opt:SetPoint("TOPRIGHT", pane, "TOPRIGHT", -10, PANEL_Y - 46)
+    opt:SetPoint("TOPRIGHT", pane, "TOPRIGHT", -SIDE_MARGIN, PANEL_Y - 46)
     if _G.AuctionatorRemastered then opt:SetSize(70, 22) end
   end
   if _G.AuctionatorRemastered and opt and fullScan and adv and search and input then
@@ -441,7 +443,7 @@ local function layoutRemasteredSearchBar()
     search:SetPoint("RIGHT", adv, "LEFT", -6, 0)
     search:SetSize(74, 22)
     input:ClearAllPoints()
-    input:SetPoint("LEFT", panel, "TOPLEFT", 14, -55)
+    input:SetPoint("LEFT", panel, "TOPLEFT", LIST_L, -55)
     input:SetPoint("RIGHT", search, "LEFT", -8, 0)
     input:SetHeight(22)
   end
@@ -465,44 +467,56 @@ local function anchorExtras()
   end
 
   -- "Cancel Auctions" becomes the right anchor of the bottom cluster (Atr_Buy1_Button chains off
-  -- its LEFT in XML). XML put the cluster 66px past the panel's right edge.
+  -- its LEFT in XML). Flush with the right edge of the results inset.
   local cancel = _G.Atr_CancelSelectionButton
   if cancel then
     cancel:ClearAllPoints()
-    cancel:SetPoint("BOTTOMRIGHT", pane, "BOTTOMRIGHT", -10, 33)
+    cancel:SetPoint("BOTTOMRIGHT", pane, "BOTTOMRIGHT", -SIDE_MARGIN, 33)
   end
 
-  -- Current/History/Other tabs hang off Atr_HeadingsBar's TOPRIGHT, which (605 wide at panel x+6
-  -- inside a 548-wide panel) pokes ~10px past the shell's right edge. Pull them back inside.
+  -- Current/History/Other tabs sit on top of the results inset.
   local tabs = _G.Atr_ListTabs
   if tabs and _G.Atr_HeadingsBar then
     tabs:ClearAllPoints()
-    tabs:SetPoint("BOTTOMRIGHT", _G.Atr_HeadingsBar, "TOPRIGHT", -25, -15)
+    tabs:SetPoint("BOTTOMRIGHT", _G.Atr_HeadingsBar, "TOPRIGHT", -4, -15)
   end
 
-  -- Drop-target highlight: XML anchors it 66px past the panel's right edge and code SetSize()s
-  -- it 805 wide (sell-tab whole-pane drop) or 610 wide (item slotted). Re-anchor inside the
-  -- shell and clamp any future SetSize to the shell's width.
+  -- Drop-target highlight: Auctionator calls SetSize(805, 341) when Sell is empty (full area)
+  -- and SetSize(610, 116) when an item is slotted (upper-right zone above the results list).
+  -- Re-anchor both states to exact embedded panel coordinates so the hover frame aligns cleanly
+  -- with the left column and right results inset.
+  local panel = _G.Atr_Main_Panel
   local hilite = _G.Atr_Hilite1
-  if hilite then
-    hilite:ClearAllPoints()
-    hilite:SetPoint("TOPRIGHT", _G.Atr_Main_Panel, "TOPRIGHT", 34, -70)
+  local hiliteBtn = _G.Atr_Hilite1_btn
+  local function applyHiliteRect(isFull)
+    if not (panel and hilite) then return end
+    local x1 = isFull and LEFTCOL_L or LIST_L
+    local y1 = LEFTCOL_T
+    local w = LIST_R - x1
+    local h = isFull and (y1 - LEFTCOL_B) or (y1 - (-173))
+    for _, target in ipairs({ hilite, hiliteBtn }) do
+      if target then
+        target._neAtrClamping = true
+        target:ClearAllPoints()
+        target:SetPoint("TOPLEFT", panel, "TOPLEFT", x1, y1)
+        target:SetSize(w, h)
+        target._neAtrClamping = nil
+      end
+    end
   end
-  for _, name in ipairs({ "Atr_Hilite1", "Atr_Hilite1_btn" }) do
-    local h = _G[name]
+  for _, h in ipairs({ hilite, hiliteBtn }) do
     if h and not h._neAtrClamp then
       h._neAtrClamp = true
       hooksecurefunc(h, "SetSize", function(s, w, hh)
         if s._neAtrClamping then return end
-        if w and w > HILITE_MAX_W then
-          s._neAtrClamping = true
-          s:SetSize(HILITE_MAX_W, hh)
-          s._neAtrClamping = nil
-        end
+        local isFull = (w and w > 700) or (hh and hh > 200)
+        applyHiliteRect(isFull)
       end)
-      local w, hh = h:GetSize()
-      if w and w > HILITE_MAX_W then h:SetSize(HILITE_MAX_W, hh) end
     end
+  end
+  if hilite then
+    local w, hh = hilite:GetSize()
+    applyHiliteRect((not w or w > 700) or (hh and hh > 200))
   end
 end
 
@@ -649,7 +663,7 @@ local function reskinLists()
   if headings and lastRow and not ATR._listInset then
     local inset = CreateFrame("Frame", nil, p)
     inset:SetPoint("TOPLEFT", headings, "TOPLEFT", 0, -14)
-    inset:SetPoint("BOTTOMRIGHT", lastRow, "BOTTOMRIGHT", 6, -4)
+    inset:SetPoint("BOTTOMRIGHT", lastRow, "BOTTOMRIGHT", 22, -4)
     inset:EnableMouse(false)
     -- Created AFTER the row buttons (same default level, later creation order = drawn on top),
     -- so without this the dark fill would paint OVER the rows. Drop to the panel's own level;
@@ -689,7 +703,7 @@ local function reskinLists()
   end
   for i = 1, 15 do reskinRow(_G["AuctionatorEntry" .. i], i) end
   if _G.AuctionatorScrollFrame then
-    buildBar(_G.AuctionatorScrollFrame, { x = -12, alwaysShow = false })
+    buildBar(_G.AuctionatorScrollFrame, { x = -11, alwaysShow = false })
   end
 
   -- Left column (recent searches / active items / shopping lists). Strip ALL texture regions
@@ -791,7 +805,7 @@ local function reskinSellControls()
     -- own edge -- sits inside the border instead of hanging beneath it.
     local wrap = CreateFrame("Frame", nil, p)
     wrap:SetPoint("TOPLEFT", sc, "TOPLEFT", -2, 6)
-    wrap:SetPoint("BOTTOMRIGHT", sc, "BOTTOMRIGHT", 2, -40)
+    wrap:SetPoint("BOTTOMRIGHT", sc, "BOTTOMRIGHT", 2, -47)
     wrap:SetFrameLevel(p:GetFrameLevel() or 1)
     wrap:EnableMouse(false)
     -- Sell-left background art, cropped to the sell-controls column's tall-narrow proportions so
@@ -1128,7 +1142,7 @@ local function anchorRemasteredMarketSummary()
   local pane = AH.frame and AH.frame.ExternalPane
   if ref and pane then
     ref:ClearAllPoints()
-    ref:SetPoint("TOPRIGHT", pane, "TOPRIGHT", -16, PANEL_Y - 83)
+    ref:SetPoint("TOPRIGHT", pane, "TOPRIGHT", -SIDE_MARGIN, PANEL_Y - 83)
   end
 end
 
