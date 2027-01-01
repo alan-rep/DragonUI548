@@ -1155,6 +1155,32 @@ local function neutralizeRemasteredLayout()
       hooksecurefunc("Atr_RedisplayAuctions", anchorRemasteredMarketSummary)
     end
   end
+
+  -- Standalone Remastered popups (Shopping Planner, Offline Browser, Price Chart) use DIALOG
+  -- strata -- the same strata as DragonUI's Auction House shell -- so their controls interleave
+  -- behind Atr_Main_Panel when opened over the AH. Elevate them to FULLSCREEN (above DIALOG,
+  -- below their own FULLSCREEN_DIALOG StaticPopups).
+  if not ATR._remasteredPopupHooks then
+    ATR._remasteredPopupHooks = true
+    local popups = {
+      { fn = "Atr_ShowBrowserShoppingLists", frame = "Atr_BrowserShoppingLists", level = 50 },
+      { fn = "Atr_ToggleOfflineBrowser",     frame = "Atr_OfflineBrowser",       level = 50 },
+      { fn = "Atr_ShowPriceChart",           frame = "Atr_PriceChart",           level = 100 },
+    }
+    for i = 1, #popups do
+      local spec = popups[i]
+      if type(_G[spec.fn]) == "function" then
+        hooksecurefunc(spec.fn, function()
+          local popup = _G[spec.frame]
+          if popup and popup.SetFrameStrata then
+            popup:SetFrameStrata("FULLSCREEN")
+            if popup.SetFrameLevel then popup:SetFrameLevel(spec.level) end
+            if popup.Raise then popup:Raise() end
+          end
+        end)
+      end
+    end
+  end
 end
 
 ----------------------------------------------------------------------
