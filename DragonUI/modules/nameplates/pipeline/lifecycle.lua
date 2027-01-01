@@ -109,6 +109,9 @@ function NP.lifecycle.PrepareNameplate(plateData)
 
     -- Clear visuals from previous occupant.
     NP.lifecycle.InvalidatePlateVisuals(plateData, false)
+    if NP.discovery and NP.discovery.SuppressNativeChrome then
+        NP.discovery.SuppressNativeChrome(plateData)
+    end
     if NP.module._fadeInEnabled and (NP.module._fadeInDuration or 0) > 0
         and NP.layout and NP.layout.SetPlateVisualAlpha then
         NP.layout.SetPlateVisualAlpha(plateData, 0)

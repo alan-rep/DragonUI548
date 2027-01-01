@@ -454,7 +454,16 @@ local function AcquireFadeOutGhost()
     brTex:SetAllPoints(br)
     brTex:SetTexture(C.MINA_TEX .. "bar-border")
     brTex:SetVertexColor(0.5, 0.5, 0.5)
+    bar.br = br
     ghost.bar = bar
+
+    -- Modern retail capsule slices so fade-out matches Modern nameplates pixel-for-pixel.
+    if NP.atlas and NP.atlas.CreateSlice then
+        ghost.retailBg = NP.atlas.CreateSlice(bar, "BACKGROUND")
+        ghost.retailFill = NP.atlas.CreateSlice(bar, "BORDER")
+        ghost.retailDeselected = NP.atlas.CreateSlice(bar, "OVERLAY")
+        ghost.retailSelected = NP.atlas.CreateSlice(bar, "OVERLAY")
+    end
 
     local nameRow = CreateFrame("Frame", nil, ghost)
     nameRow:EnableMouse(false)
@@ -590,8 +599,15 @@ function E.SpawnFadeOutGhost(plateData)
     ghost:ClearAllPoints()
     ghost:SetPoint("CENTER", WorldFrame, "BOTTOMLEFT", cx, cy)
 
+    local A = NP.atlas
     if headline then
         ghost.bar:Hide()
+        if A then
+            A.HideSlice(ghost.retailBg)
+            A.HideSlice(ghost.retailFill)
+            A.HideSlice(ghost.retailDeselected)
+            A.HideSlice(ghost.retailSelected)
+        end
         ghost.nameRow:ClearAllPoints()
         ghost.nameRow:SetAllPoints(ghost)
     else
@@ -604,18 +620,62 @@ function E.SpawnFadeOutGhost(plateData)
         end
         local pct = (maxV and maxV > minV) and ((val - minV) / (maxV - minV)) or 1
         if pct < 0 then pct = 0 elseif pct > 1 then pct = 1 end
-        ghost.bar:SetMinMaxValues(0, 1)
-        ghost.bar:SetValue(pct)
-        local tex = ghost.bar:GetStatusBarTexture()
-        if tex and tex.SetTexCoord then
-            tex:SetTexCoord(0, pct, 0, 1)
-        end
         local r = (hp and hp._colorR) or 1
         local g = (hp and hp._colorG) or 0.1
         local b = (hp and hp._colorB) or 0.1
-        ghost.bar:SetStatusBarColor(r, g, b, 1)
 
         local cfg = NP.config and NP.config.GetCfg and NP.config.GetCfg() or {}
+        local useRetail = NP.config and NP.config.IsRetailSkin and NP.config.IsRetailSkin() and A and ghost.retailBg
+        if useRetail then
+            if ghost.bar.bg then ghost.bar.bg:Hide() end
+            if ghost.bar.br then ghost.bar.br:Hide() end
+            ghost.bar:SetStatusBarColor(r, g, b, 0)
+
+            local m = (h / 10)
+            if m > 1 then m = 1 end
+            A.LayoutSlice(ghost.retailBg, "barBg", ghost.bar, w, h, 2 * m, 3 * m, 6 * m, 6 * m)
+            A.ShowSlice(ghost.retailBg)
+
+            if pct > 0.001 and A.LayoutSlice(ghost.retailFill, "barFill", ghost.bar, w * pct, h, 0, 0, 0, 0) then
+                A.SetSliceVertexColor(ghost.retailFill, r, g, b, 1)
+                A.ShowSlice(ghost.retailFill)
+            else
+                A.HideSlice(ghost.retailFill)
+            end
+
+            local wasTarget = plateData._targetVisual == true
+            if wasTarget and cfg.retailSelectionBorder ~= false and cfg.showTargetHighlight ~= false then
+                local sel = 4 * m
+                A.LayoutSlice(ghost.retailSelected, "selected", ghost.bar, w, h, sel, sel, sel, sel)
+                A.ShowSlice(ghost.retailSelected)
+            else
+                A.HideSlice(ghost.retailSelected)
+            end
+            if (not wasTarget) and cfg.retailDeselectedOverlay ~= false then
+                local des = 1 * m
+                A.LayoutSlice(ghost.retailDeselected, "deselected", ghost.bar, w, h, des, des, des, des)
+                A.ShowSlice(ghost.retailDeselected)
+            else
+                A.HideSlice(ghost.retailDeselected)
+            end
+        else
+            if A then
+                A.HideSlice(ghost.retailBg)
+                A.HideSlice(ghost.retailFill)
+                A.HideSlice(ghost.retailDeselected)
+                A.HideSlice(ghost.retailSelected)
+            end
+            if ghost.bar.bg then ghost.bar.bg:Show() end
+            if ghost.bar.br then ghost.bar.br:Show() end
+            ghost.bar:SetMinMaxValues(0, 1)
+            ghost.bar:SetValue(pct)
+            local tex = ghost.bar:GetStatusBarTexture()
+            if tex and tex.SetTexCoord then
+                tex:SetTexCoord(0, pct, 0, 1)
+            end
+            ghost.bar:SetStatusBarColor(r, g, b, 1)
+        end
+
         local namePos = NP.config and NP.config.GetNamePosition and NP.config.GetNamePosition() or "inside"
         local nameOverlayY = cfg.nameOverlayOffsetY or 0
         local padX = (cfg.nameRowPaddingX or 0) + ((namePos == "inside") and (C.BAR_TEXT_INSET or 4) or 0)
