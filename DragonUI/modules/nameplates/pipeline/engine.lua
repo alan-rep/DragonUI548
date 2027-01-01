@@ -399,7 +399,7 @@ end
 
 -- Single-container reveal fade (TidyPlates style): drives visualRoot alpha 0 -> 1 so all children fade uniformly.
 -- Advances by clamped per-frame dt so first-load texture/frame creation hitches never snap 0 -> 1 in a single frame.
-local MAX_FADE_DT = 0.033
+local MAX_FADE_DT = 0.025
 local function UpdateRevealFade(pd, dt, dur, fadeInActive)
     local root = pd.visualRoot
     if not root or not root.SetAlpha then return end
@@ -435,7 +435,7 @@ local function UpdateRevealFade(pd, dt, dur, fadeInActive)
         return
     end
     local t = age / dur
-    root:SetAlpha(1 - (1 - t) * (1 - t))
+    root:SetAlpha(t * t * (3 - 2 * t))
     if root.Show and not root:IsShown() then
         root:Show()
     end
