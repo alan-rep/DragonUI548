@@ -478,8 +478,8 @@ local function anchorExtras()
   end
 
   -- Unified right-column context header strip (panel y = -56 .. -112), shared across Buy, Sell,
-  -- and Undercuts. Compact spacing keeps the per-stack / per-item lines completely clear of the
-  -- Actuel/Historique/My Purchases/My Auctions top tabs both vertically and horizontally.
+  -- and Undercuts. Compact spacing keeps the per-stack / per-item lines completely clear of both
+  -- the 37x37 item icon (x=10..47) and the Actuel/Historique/My Purchases/My Auctions top tabs.
   local recIcon = _G.Atr_RecommendItem_Tex
   local recText = _G.Atr_Recommend_Text
   if panel and recIcon then
@@ -490,7 +490,7 @@ local function anchorExtras()
     local function syncRecommendTextAnchor()
       recText:ClearAllPoints()
       if recIcon and recIcon:IsShown() then
-        recText:SetPoint("TOPLEFT", panel, "TOPLEFT", 54, -58)
+        recText:SetPoint("TOPLEFT", panel, "TOPLEFT", 56, -58)
       else
         -- On Buy search summaries (no item icon), align flush left with the search box & table.
         recText:SetPoint("TOPLEFT", panel, "TOPLEFT", 10, -72)
@@ -510,26 +510,26 @@ local function anchorExtras()
     local stackPrice = _G.Atr_RecommendPerStack_Price
     local stackWrap = stackPrice and stackPrice:GetParent()
     if stackWrap and stackWrap ~= panel then
-      stackWrap:SetWidth(106)
+      stackWrap:SetWidth(122)
       stackWrap:ClearAllPoints()
       stackWrap:SetPoint("TOPLEFT", recText, "TOPLEFT", 0, -17)
     end
     local stackText = _G.Atr_RecommendPerStack_Text
     if stackText then
       stackText:ClearAllPoints()
-      stackText:SetPoint("TOPLEFT", recText, "TOPLEFT", 110, -20)
+      stackText:SetPoint("TOPLEFT", recText, "TOPLEFT", 126, -20)
     end
     local itemPrice = _G.Atr_RecommendPerItem_Price
     local itemWrap = itemPrice and itemPrice:GetParent()
     if itemWrap and itemWrap ~= panel then
-      itemWrap:SetWidth(106)
+      itemWrap:SetWidth(122)
       itemWrap:ClearAllPoints()
       itemWrap:SetPoint("TOPLEFT", recText, "TOPLEFT", 0, -34)
     end
     local itemText = _G.Atr_RecommendPerItem_Text
     if itemText then
       itemText:ClearAllPoints()
-      itemText:SetPoint("TOPLEFT", recText, "TOPLEFT", 110, -37)
+      itemText:SetPoint("TOPLEFT", recText, "TOPLEFT", 126, -37)
     end
   end
 
@@ -1234,6 +1234,57 @@ local function hookRowClickSafety()
   for _, fnName in ipairs({ "Atr_ShowSearchSummary", "Atr_ShowCurrentAuctions", "Atr_ShowHistory" }) do
     if type(_G[fnName]) == "function" then
       hooksecurefunc(fnName, ensureListChromeVisible)
+    end
+  end
+
+  -- Auctionator's Atr_EntryOnClick calls Atr_UpdateRecommendation(true) unconditionally on every
+  -- listing click, even on Buy and Undercuts. Whenever an item is slotted in Sell (so
+  -- Atr_StackSize() > 0), clicking any auction in Buy/Undercuts paints the Sell-only recommendation
+  -- block ("Recommended Buyout Price", basis, per-stack/per-item prices, and Sell's stack count)
+  -- directly over Buy's "This visit" text and Market % summary. Keep Sell and Buy/Undercuts
+  -- header strips strictly isolated.
+  local SELL_ONLY_REC = {
+    "Atr_Recommend_Basis_Text",
+    "Atr_RecommendPerStack_Price",
+    "Atr_RecommendPerStack_Text",
+    "Atr_RecommendPerItem_Price",
+    "Atr_RecommendPerItem_Text",
+  }
+  local function enforceHeaderIsolation()
+    local panel = _G.Atr_Main_Panel
+    if not (panel and panel:IsShown()) then return end
+    local isSell
+    if type(_G.Atr_IsModeCreateAuction) == "function" then
+      isSell = _G.Atr_IsModeCreateAuction() and true or false
+    else
+      local sc = _G.Atr_SellControls
+      local hl = _G.Atr_Hlist
+      isSell = (sc and sc:IsShown()) and not (hl and hl:IsShown())
+    end
+    if isSell then
+      if _G.Atr_MarketReferencePrice and _G.Atr_MarketReferencePrice:IsShown() then
+        _G.Atr_MarketReferencePrice:Hide()
+      end
+      if _G.Atr_MarketReferenceDetails and _G.Atr_MarketReferenceDetails:IsShown() then
+        _G.Atr_MarketReferenceDetails:Hide()
+      end
+    else
+      for i = 1, #SELL_ONLY_REC do
+        local f = _G[SELL_ONLY_REC[i]]
+        if f and f.Hide then f:Hide() end
+      end
+      local countTex = _G.Atr_RecommendItem_TexCount
+      if countTex and countTex.Hide then countTex:Hide() end
+      local pane = _G.Atr_GetCurrentPane and _G.Atr_GetCurrentPane()
+      local scn = pane and pane.activeScan
+      if scn and scn.IsNil and not scn:IsNil() and type(_G.Atr_ShowItemNameAndTexture) == "function" then
+        _G.Atr_ShowItemNameAndTexture(scn.itemName)
+      end
+    end
+  end
+  for _, fnName in ipairs({ "Atr_UpdateRecommendation", "Atr_ShowCurrentAuctions", "Atr_ShowSearchSummary", "Atr_ShowHistory" }) do
+    if type(_G[fnName]) == "function" then
+      hooksecurefunc(fnName, enforceHeaderIsolation)
     end
   end
 end
