@@ -638,6 +638,25 @@ local function coreAbilitiesSections(filters)
         end
     end
 
+    -- Map learned slots in active spellbook tabs so overridden or server-remapped spells
+    -- (e.g. Mind Flay) still resolve when FindSpellBookSlotBySpellID(baseID) returns nil.
+    local activeByID, activeByName = {}, {}
+    for tab = 1, GetNumSpellTabs() do
+        local _, _, offset, count, isGuild, offSpecID = GetSpellTabInfo(tab)
+        if not isGuild and (offSpecID == nil or offSpecID == 0) then
+            for s = (offset or 0) + 1, (offset or 0) + (count or 0) do
+                local sType, actionID = GetSpellBookItemInfo(s, "spell")
+                if sType and sType ~= "FUTURESPELL" then
+                    local linkID = Book.LinkSpellID(GetSpellLink(s, "spell"))
+                    local sName = (GetSpellBookItemName or GetSpellName)(s, "spell")
+                    if actionID and not activeByID[actionID] then activeByID[actionID] = s end
+                    if linkID and not activeByID[linkID] then activeByID[linkID] = s end
+                    if sName and not activeByName[sName] then activeByName[sName] = s end
+                end
+            end
+        end
+    end
+
     local sections = {}
     for _, specIndex in ipairs(order) do
         local specID, specName = GetSpecializationInfo(specIndex)
@@ -649,22 +668,43 @@ local function coreAbilitiesSections(filters)
             for i, spellID in ipairs(spellList) do
                 local name, rank, icon = GetSpellInfo(spellID)
                 if name and icon and Book.NameMatches(name, filters.query) then
-                    local slot = FindSpellBookSlotBySpellID and FindSpellBookSlotBySpellID(spellID) or nil
-                    local skillType = slot and GetSpellBookItemInfo and GetSpellBookItemInfo(slot, "spell") or nil
-                    local isKnown = isActive and slot ~= nil and skillType ~= "FUTURESPELL"
-                    local passive = ((slot and IsPassiveSpell(slot, "spell")) or IsPassiveSpell(spellID)) and true or false
+                    local slot, skillType
+                    if isActive then
+                        slot = FindSpellBookSlotBySpellID and FindSpellBookSlotBySpellID(spellID) or nil
+                        skillType = slot and GetSpellBookItemInfo and GetSpellBookItemInfo(slot, "spell") or nil
+                        if not slot or skillType == "FUTURESPELL" then
+                            local overrideID = FindSpellOverrideByID and FindSpellOverrideByID(spellID)
+                            if overrideID and overrideID ~= spellID then
+                                slot = FindSpellBookSlotBySpellID and FindSpellBookSlotBySpellID(overrideID) or nil
+                                skillType = slot and GetSpellBookItemInfo and GetSpellBookItemInfo(slot, "spell") or nil
+                            end
+                        end
+                        if not slot or skillType == "FUTURESPELL" then
+                            slot = activeByID[spellID] or activeByName[name]
+                            skillType = slot and GetSpellBookItemInfo and GetSpellBookItemInfo(slot, "spell") or nil
+                        end
+                    end
+                    local hasSlot = isActive and slot ~= nil and skillType ~= "FUTURESPELL"
+                    local isKnown = hasSlot
+                        or (isActive and ((IsPlayerSpell and IsPlayerSpell(spellID)) or (IsSpellKnown and IsSpellKnown(spellID))))
+                    local resolvedSpellID = spellID
+                    if hasSlot then
+                        local _, actionID = GetSpellBookItemInfo(slot, "spell")
+                        resolvedSpellID = Book.LinkSpellID(GetSpellLink(slot, "spell")) or actionID or spellID
+                    end
+                    local passive = ((hasSlot and IsPassiveSpell(slot, "spell")) or IsPassiveSpell(resolvedSpellID)) and true or false
                     local reqLevel = (GetSpellLevelLearned and GetSpellLevelLearned(spellID))
                         or (slot and GetSpellAvailableLevel and GetSpellAvailableLevel(slot, "spell")) or 0
                     local hint = hints[i] or ""
                     local subText = hint ~= "" and hint or (rank or "")
                     local entry = {
                         book = "spell",
-                        index = isKnown and slot or nil,
+                        index = hasSlot and slot or nil,
                         name = name,
                         sub = subText,
                         icon = icon,
                         passive = passive,
-                        spellID = spellID,
+                        spellID = resolvedSpellID,
                         coreAbility = true,
                         coreHint = hint,
                         level = reqLevel,
@@ -672,7 +712,7 @@ local function coreAbilitiesSections(filters)
                         key = "core:" .. specID .. ":" .. spellID,
                     }
                     if isKnown and not passive then
-                        entry.cast = spellID
+                        entry.cast = resolvedSpellID
                     end
                     entries[#entries + 1] = entry
                 end
