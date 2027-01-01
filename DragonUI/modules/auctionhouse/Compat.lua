@@ -529,9 +529,10 @@ local function setScrollAtlas(tex, atlas, useSize)
 end
 
 local function cbSetThumbState(bar, suffix)
-    setScrollAtlas(bar._thumbMid, "minimal-scrollbar-small-thumb-middle" .. suffix, false)
-    setScrollAtlas(bar._thumbTop, "minimal-scrollbar-small-thumb-top" .. suffix, true)
-    setScrollAtlas(bar._thumbBot, "minimal-scrollbar-small-thumb-bottom" .. suffix, true)
+    local c = (suffix == "-down") and 0.72 or ((suffix == "-over") and 1.15 or 1.0)
+    if bar._thumbMid then bar._thumbMid:SetVertexColor(c, c, c, 1) end
+    if bar._thumbTop then bar._thumbTop:SetVertexColor(c, c, c, 1) end
+    if bar._thumbBot then bar._thumbBot:SetVertexColor(c, c, c, 1) end
 end
 
 local function cbSync(bar)
@@ -602,16 +603,28 @@ local function cbOnThumbUpdate(thumb)
     end
 end
 
+local function applyArrowAtlas(tex, atlas, fallbackAtlas)
+    if not tex then return end
+    tex:SetTexture(nil)
+    if not NE.tex.SetAtlas(tex, atlas, false) and fallbackAtlas then
+        NE.tex.SetAtlas(tex, fallbackAtlas, false)
+    end
+end
+
 local function cbReskinArrow(button, normalAtlas, overAtlas, downAtlas, bar, anchor)
     if not button then return end
     local n = button:GetNormalTexture()
     local p = button:GetPushedTexture()
     local d = button:GetDisabledTexture()
     local h = button:GetHighlightTexture()
-    if n then setScrollAtlas(n, normalAtlas, false) end
-    if p then setScrollAtlas(p, downAtlas, false) end
-    if d then setScrollAtlas(d, normalAtlas, false); d:SetDesaturated(true) end
-    if h then setScrollAtlas(h, overAtlas, false); h:SetBlendMode("ADD") end
+    applyArrowAtlas(n, normalAtlas)
+    if n then n:SetVertexColor(1, 1, 1, 1) end
+    applyArrowAtlas(p, normalAtlas)
+    if p then p:SetVertexColor(0.65, 0.65, 0.65, 1) end
+    applyArrowAtlas(d, normalAtlas)
+    if d then d:SetDesaturated(true); d:SetAlpha(0.35) end
+    applyArrowAtlas(h, normalAtlas)
+    if h then h:SetBlendMode("ADD"); h:SetVertexColor(1, 1, 1, 0.35) end
     button:SetSize(CB_ARROW_W, CB_ARROW_H)
     button:ClearAllPoints()
     if anchor == "TOP" then
@@ -756,7 +769,27 @@ function NE.scrollbar.BuildCustom(scrollFrame, opts)
     thumb:SetScript("OnEnter", function() if not thumb._dragging then cbSetThumbState(bar, "-over") end end)
     thumb:SetScript("OnLeave", function() if not thumb._dragging then cbSetThumbState(bar, "") end end)
 
+    local function scrollByWheel(delta)
+        if not (slider and slider.GetMinMaxValues and slider.GetValue) then return end
+        local mn, mx = slider:GetMinMaxValues()
+        mn, mx = mn or 0, mx or 0
+        if mx <= mn then return end
+        local step = slider.GetValueStep and slider:GetValueStep() or 0
+        if not step or step <= 0 then step = 16 end
+        local v = (slider:GetValue() or mn) - ((delta or 0) * step * 3)
+        if v < mn then v = mn elseif v > mx then v = mx end
+        slider:SetValue(v)
+        cbSync(bar)
+    end
+    scrollFrame._neScrollWheel = scrollByWheel
+    bar._neScrollWheel = scrollByWheel
+
     scrollFrame:EnableMouseWheel(true)
+    scrollFrame:SetScript("OnMouseWheel", function(_, delta) scrollByWheel(delta) end)
+    bar:EnableMouseWheel(true)
+    bar:SetScript("OnMouseWheel", function(_, delta) scrollByWheel(delta) end)
+    thumb:EnableMouseWheel(true)
+    thumb:SetScript("OnMouseWheel", function(_, delta) scrollByWheel(delta) end)
 
     local function sync() cbSync(bar) end
     scrollFrame:HookScript("OnVerticalScroll", sync)

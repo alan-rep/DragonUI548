@@ -50,6 +50,13 @@ local ATR_W,  ATR_H  = 840, 538      -- matches base shell width so switching ta
 local PANEL_X, PANEL_Y = 209, -8
 local SIDE_MARGIN = 17
 local LIST_L, LIST_R = 6, 614
+-- Reclaim dead vertical space above the results list and below row 12 (Legacy Auctionator hardcodes
+-- 12 visible rows inside a 15-row XML layout). 12 rows x 24px = 288px fills -166..-454 cleanly.
+local HEADINGS_Y = -126
+local LIST_INSET_TOP = HEADINGS_Y - 14 -- -140
+local LIST_SCROLL_TOP = LIST_INSET_TOP - 26 -- -166 (clears 22px header strip + border)
+local LIST_ROW_H = 24
+local LIST_VISIBLE_ROWS = 12
 
 -- Auctionator natively anchors the Buy/More left column's dropdown at panel y=-49. The Sell tab's
 -- VISIBLE background box (the "wrap" frame built in reskinSellControls) sits 6px above
@@ -310,6 +317,16 @@ local function reskinInput(eb, flat)
     return
   end
   NE.StyleInputBox(eb)
+  -- Stock InputBoxTemplate draws its left border outside the EditBox (x=-5) with 0 text insets.
+  -- Give our flush-bordered boxes explicit inner padding so text & selection highlight stay inside.
+  if eb.SetTextInsets then
+    local w = eb.GetWidth and eb:GetWidth() or 0
+    if w > 0 and w <= 50 then
+      eb:SetTextInsets(5, 5, 2, 2)
+    else
+      eb:SetTextInsets(8, 8, 2, 2)
+    end
+  end
 end
 
 -- NE list-row treatment (zebra stripe + additive gold hover/pressed) for Auctionator's row
@@ -479,33 +496,53 @@ local function anchorExtras()
     end
   end
 
+  -- Lift Atr_HeadingsBar and AuctionatorScrollFrame to reclaim the large empty gap above the
+  -- results table and expand the 12 visible rows to fill the full height down to LEFTCOL_B.
+  local panel = _G.Atr_Main_Panel
+  local headings = _G.Atr_HeadingsBar
+  if panel and headings then
+    headings:ClearAllPoints()
+    headings:SetPoint("TOPLEFT", panel, "TOPLEFT", LIST_L, HEADINGS_Y)
+  end
+  local sf = _G.AuctionatorScrollFrame
+  if panel and sf then
+    sf:ClearAllPoints()
+    sf:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, LIST_SCROLL_TOP)
+    sf:SetHeight(LIST_VISIBLE_ROWS * LIST_ROW_H)
+  end
+  for i = 1, LIST_VISIBLE_ROWS do
+    local row = _G["AuctionatorEntry" .. i]
+    if row and row.SetHeight then row:SetHeight(LIST_ROW_H) end
+  end
+  for i = LIST_VISIBLE_ROWS + 1, 15 do
+    local row = _G["AuctionatorEntry" .. i]
+    if row and row.Hide then row:Hide() end
+  end
+
   -- Current/History/Other tabs sit on top of the results inset.
   local tabs = _G.Atr_ListTabs
-  if tabs and _G.Atr_HeadingsBar then
+  if tabs and headings then
     tabs:ClearAllPoints()
-    tabs:SetPoint("BOTTOMRIGHT", _G.Atr_HeadingsBar, "TOPRIGHT", -4, -15)
+    tabs:SetPoint("BOTTOMRIGHT", headings, "TOPRIGHT", -4, -15)
   end
 
   -- Lift the Sell recommendation block (icon + title + per-stack/per-item lines, all anchored
-  -- relative to Atr_Recommend_Text) so the bottom "per item" line clears the 4th top tab ("Actuel")
-  -- and the right item icon sits on the exact same y (-83) as Atr_SellControls_Tex on the left.
-  local panel = _G.Atr_Main_Panel
+  -- relative to Atr_Recommend_Text) so the bottom "per item" line clears the lifted inset top.
   local recIcon = _G.Atr_RecommendItem_Tex
   local recText = _G.Atr_Recommend_Text
   if panel and recIcon then
     recIcon:ClearAllPoints()
-    recIcon:SetPoint("TOPLEFT", panel, "TOPLEFT", 18, -83)
+    recIcon:SetPoint("TOPLEFT", panel, "TOPLEFT", 18, -76)
   end
   if panel and recText then
     recText:ClearAllPoints()
-    recText:SetPoint("TOPLEFT", panel, "TOPLEFT", 66, -82)
+    recText:SetPoint("TOPLEFT", panel, "TOPLEFT", 66, -74)
   end
 
   -- Drop-target highlight: Auctionator calls SetSize(805, 341) when Sell is empty (full area)
   -- and SetSize(610, 116) when an item is slotted (upper-right zone above the results list).
   -- Re-anchor both states to exact embedded panel coordinates so the hover frame aligns cleanly
   -- with the left column and right results inset.
-  local panel = _G.Atr_Main_Panel
   local hilite = _G.Atr_Hilite1
   local hiliteBtn = _G.Atr_Hilite1_btn
   local function applyHiliteRect(isFull)
@@ -513,7 +550,7 @@ local function anchorExtras()
     local x1 = isFull and LEFTCOL_L or LIST_L
     local y1 = LEFTCOL_T
     local w = LIST_R - x1
-    local h = isFull and (y1 - LEFTCOL_B) or (y1 - (-173))
+    local h = isFull and (y1 - LEFTCOL_B) or (y1 - (LIST_INSET_TOP + 4))
     for _, target in ipairs({ hilite, hiliteBtn }) do
       if target then
         target._neAtrClamping = true
@@ -649,12 +686,38 @@ local function anchorDialogs()
       Atr_StyleAdvancedSearchDialog = "Atr_Adv_Search_Dialog",
       Atr_StyleErrorDialog          = "Atr_Error_Frame",
     }
+    local function polishAdvancedSearchDialog(d)
+      if not d then return end
+      local searchBox = _G.Atr_AS_Searchtext
+      if searchBox then
+        -- Align flush with Atr_AS_Searchtext_Label (x=24) and the right button margin (520-24=496)
+        -- instead of Remastered's legacy x=28 indent, and give 24px height + insets so the
+        -- selection highlight never paints over the rounded border.
+        searchBox:ClearAllPoints()
+        searchBox:SetPoint("TOPLEFT", d, "TOPLEFT", 24, -66)
+        searchBox:SetSize(472, 24)
+        if searchBox.SetTextInsets then searchBox:SetTextInsets(8, 8, 2, 2) end
+      end
+      for _, n in ipairs({ "Atr_AS_Minlevel", "Atr_AS_Maxlevel", "Atr_AS_MinItemlevel", "Atr_AS_MaxItemlevel" }) do
+        local eb = _G[n]
+        if eb then
+          if eb.SetHeight then eb:SetHeight(24) end
+          if eb.SetTextInsets then eb:SetTextInsets(5, 5, 2, 2) end
+        end
+      end
+      if NE.SkinDropDown then
+        for _, ddName in ipairs({ "Atr_ASDD_Class", "Atr_ASDD_Subclass", "Atr_ASDD_Rarity" }) do
+          NE.SkinDropDown(_G[ddName])
+        end
+      end
+    end
     for fnName, frameName in pairs(dialogFns) do
       if type(_G[fnName]) == "function" then
         hooksecurefunc(fnName, function()
           local d = _G[frameName]
           if d then
             centerDialog(d)
+            if frameName == "Atr_Adv_Search_Dialog" then polishAdvancedSearchDialog(d) end
             if NE.buttonskin and NE.buttonskin.Watch then pcall(NE.buttonskin.Watch, d) end
           end
           if mask and mask:IsShown() then
@@ -676,14 +739,13 @@ end
 local function reskinLists()
   local p = _G.Atr_Main_Panel
 
-  -- Results list: one gold-trim inset wrapping the headings bar + the 15 row buttons, dark fill
-  -- behind -- replacing the CharacterCreate parchment label bar.
+  -- Results list: one gold-trim inset wrapping the headings bar + the 12 visible row buttons,
+  -- bottom-aligned to LEFTCOL_B so it matches the left column height with zero dead space.
   local headings = _G.Atr_HeadingsBar
-  local lastRow = _G.AuctionatorEntry15
-  if headings and lastRow and not ATR._listInset then
+  if headings and p and not ATR._listInset then
     local inset = CreateFrame("Frame", nil, p)
     inset:SetPoint("TOPLEFT", headings, "TOPLEFT", 0, -14)
-    inset:SetPoint("BOTTOMRIGHT", lastRow, "BOTTOMRIGHT", 22, -4)
+    inset:SetPoint("BOTTOMRIGHT", p, "TOPLEFT", LIST_R, LEFTCOL_B)
     inset:EnableMouse(false)
     -- Created AFTER the row buttons (same default level, later creation order = drawn on top),
     -- so without this the dark fill would paint OVER the rows. Drop to the panel's own level;
@@ -724,6 +786,23 @@ local function reskinLists()
   for i = 1, 15 do reskinRow(_G["AuctionatorEntry" .. i], i) end
   if _G.AuctionatorScrollFrame then
     buildBar(_G.AuctionatorScrollFrame, { x = -11, alwaysShow = false })
+    local sf = _G.AuctionatorScrollFrame
+    local function forwardListWheel(_, delta)
+      if sf._neScrollWheel then sf._neScrollWheel(delta) end
+    end
+    for i = 1, 15 do
+      local row = _G["AuctionatorEntry" .. i]
+      if row and not row._neAtrWheelHooked then
+        row._neAtrWheelHooked = true
+        row:EnableMouseWheel(true)
+        row:SetScript("OnMouseWheel", forwardListWheel)
+      end
+    end
+    if ATR._listInset and not ATR._listInset._neAtrWheelHooked then
+      ATR._listInset._neAtrWheelHooked = true
+      ATR._listInset:EnableMouseWheel(true)
+      ATR._listInset:SetScript("OnMouseWheel", forwardListWheel)
+    end
   end
 
   -- Left column (recent searches / active items / shopping lists). Strip ALL texture regions
@@ -800,6 +879,15 @@ local function reskinLists()
   -- any new ones after every display pass. Match the 178px symmetric width (8px left/right inside
   -- the 194px left column, flush with the dropdown & divider), shrinking to 168px only when the
   -- custom scrollbar is visible.
+  local function forwardHlistWheel(_, delta)
+    local sf = _G.Atr_Hlist_ScrollFrame
+    if sf and sf._neScrollWheel then sf._neScrollWheel(delta) end
+  end
+  if ATR._leftCol and not ATR._leftCol._neAtrWheelHooked then
+    ATR._leftCol._neAtrWheelHooked = true
+    ATR._leftCol:EnableMouseWheel(true)
+    ATR._leftCol:SetScript("OnMouseWheel", forwardHlistWheel)
+  end
   local function reskinHEntries()
     local sf = _G.Atr_Hlist_ScrollFrame
     local barShown = sf and sf._neCustomBar and sf._neCustomBar:IsShown()
@@ -808,6 +896,11 @@ local function reskinLists()
     while _G["AuctionatorHEntry" .. i] do
       local row = _G["AuctionatorHEntry" .. i]
       reskinRow(row, i)
+      if not row._neAtrWheelHooked then
+        row._neAtrWheelHooked = true
+        row:EnableMouseWheel(true)
+        row:SetScript("OnMouseWheel", forwardHlistWheel)
+      end
       if row.SetWidth then row:SetWidth(rowW) end
       local txt = _G["AuctionatorHEntry" .. i .. "_EntryText"]
       if txt and not txt._neAtrPadded then
@@ -1124,6 +1217,7 @@ local function hookRowClickSafety()
             row:SetFrameLevel(rowLevel)
           end
           if row.EnableMouse then row:EnableMouse(true) end
+          if row.EnableMouseWheel then row:EnableMouseWheel(true) end
           if row.RegisterForClicks then row:RegisterForClicks("LeftButtonUp") end
         end
       end
@@ -1137,6 +1231,32 @@ local function hookRowClickSafety()
   if _G.AuctionatorScrollFrame and not _G.AuctionatorScrollFrame._neAtrClickSafetyHook then
     _G.AuctionatorScrollFrame._neAtrClickSafetyHook = true
     _G.AuctionatorScrollFrame:HookScript("OnShow", apply)
+  end
+
+  -- Auctionator's Atr_AuctionFrameTab_OnClick hides Atr_HeadingsBar and Atr_ListTabs and only
+  -- re-shows them when gCurrentPane.currIndex ~= nil. On a multi-item search summary (e.g. Buy
+  -- search with multiple matching items), currIndex is nil, so switching tabs and returning leaves
+  -- the headings bar and top tabs hidden even while rows are displayed. Restore them whenever
+  -- results are actually being rendered.
+  local function ensureListChromeVisible()
+    local panel = _G.Atr_Main_Panel
+    if not (panel and panel:IsShown()) then return end
+    local pane = _G.Atr_GetCurrentPane and _G.Atr_GetCurrentPane()
+    local hasSummary = _G.Atr_ShowingSearchSummary and _G.Atr_ShowingSearchSummary()
+    local hasScan = pane and pane.activeScan and pane.activeScan.IsNil and not pane.activeScan:IsNil()
+    if hasSummary or hasScan then
+      if _G.Atr_HeadingsBar and not _G.Atr_HeadingsBar:IsShown() then
+        _G.Atr_HeadingsBar:Show()
+      end
+      if _G.Atr_ListTabs and not _G.Atr_ListTabs:IsShown() then
+        _G.Atr_ListTabs:Show()
+      end
+    end
+  end
+  for _, fnName in ipairs({ "Atr_ShowSearchSummary", "Atr_ShowCurrentAuctions", "Atr_ShowHistory" }) do
+    if type(_G[fnName]) == "function" then
+      hooksecurefunc(fnName, ensureListChromeVisible)
+    end
   end
 end
 
@@ -1228,7 +1348,7 @@ local function anchorRemasteredMarketSummary()
   local pane = AH.frame and AH.frame.ExternalPane
   if ref and pane then
     ref:ClearAllPoints()
-    ref:SetPoint("TOPRIGHT", pane, "TOPRIGHT", -SIDE_MARGIN, PANEL_Y - 83)
+    ref:SetPoint("TOPRIGHT", pane, "TOPRIGHT", -SIDE_MARGIN, PANEL_Y - 74)
   end
 end
 
