@@ -452,7 +452,7 @@ end
 
 local function buildMainTabs(f)
   local labels = {
-    AUCTION_HOUSE_BUY_TAB or L["Buy"],
+    BROWSE or AUCTION_HOUSE_BUY_TAB or L["Buy"],
     AUCTION_HOUSE_SELL_TAB or L["Sell"],
     AUCTION_HOUSE_AUCTIONS_SUB_TAB or AUCTIONS or L["Auctions"],
   }
