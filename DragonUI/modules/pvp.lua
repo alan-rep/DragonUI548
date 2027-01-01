@@ -155,7 +155,7 @@ local function skinDropDown(dd)
     local btn = (name and _G[name .. "Button"]) or dd.Button
     if btn then
         btn:ClearAllPoints()
-        btn:SetPoint("RIGHT", bg, "RIGHT", -2, 0)
+        btn:SetPoint("RIGHT", bg, "RIGHT", -3, 0)
         btn:SetSize(20, 20)
         local fAtlas = addon.ForeverAtlas
         if addon.ForeverUI and fAtlas and fAtlas["common-dropdown-a-button"] then
@@ -165,6 +165,9 @@ local function skinDropDown(dd)
                 btn["Set" .. kind .. "Texture"](btn, info[1])
                 local t = btn["Get" .. kind .. "Texture"](btn)
                 if t then
+                    -- XML defines 24x24 offset state textures; pin all states to btn so the chevron stays centered and never jumps on click.
+                    t:ClearAllPoints()
+                    t:SetAllPoints(btn)
                     t:SetTexCoord(info[4], info[5], info[6], info[7])
                     if blend then t:SetBlendMode(blend) end
                 end
@@ -182,7 +185,11 @@ local function skinDropDown(dd)
     if text then
         text:ClearAllPoints()
         text:SetPoint("LEFT", bg, "LEFT", 8, 0)
-        text:SetPoint("RIGHT", bg, "RIGHT", -24, 0)
+        if btn then
+            text:SetPoint("RIGHT", btn, "LEFT", -4, 0)
+        else
+            text:SetPoint("RIGHT", bg, "RIGHT", -24, 0)
+        end
         text:SetJustifyH("LEFT")
     end
 end
