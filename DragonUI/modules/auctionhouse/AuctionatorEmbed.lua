@@ -413,16 +413,45 @@ end
 -- Re-anchor the pieces whose XML positions poke past the shell's 800px width (they were tuned
 -- for the 832-wide legacy AuctionFrame). All of these are positioned ONLY in XML -- Auctionator's
 -- Lua never re-anchors them -- so a one-time re-anchor here is stable.
-local function anchorExtras()
-  local pane = AH.frame.ExternalPane
-
-  -- "Options" button (Atr_FullScanButton chains off its LEFT in XML and follows automatically).
-  -- Its XML slot (165px right of the Search button) lands at shell x ~809 -- off the frame.
+-- AuctionatorRemastered widens Atr_Adv_Search_Button to "Advanced..." (80px) and chains the
+-- entire top search row off AuctionFrame TOPRIGHT. Re-anchor that chain to ExternalPane instead.
+local function layoutRemasteredSearchBar()
+  local pane = AH.frame and AH.frame.ExternalPane
+  local panel = _G.Atr_Main_Panel
+  if not (pane and panel) then return end
   local opt = _G.Auctionator1Button
+  local fullScan = _G.Atr_FullScanButton
+  local adv = _G.Atr_Adv_Search_Button
+  local search = _G.Atr_Search_Button
+  local input = _G.Atr_Search_Box
   if opt then
     opt:ClearAllPoints()
     opt:SetPoint("TOPRIGHT", pane, "TOPRIGHT", -10, PANEL_Y - 46)
+    if _G.AuctionatorRemastered then opt:SetSize(70, 22) end
   end
+  if _G.AuctionatorRemastered and opt and fullScan and adv and search and input then
+    adv:SetText("Advanced...")
+    fullScan:ClearAllPoints()
+    fullScan:SetPoint("RIGHT", opt, "LEFT", -6, 0)
+    fullScan:SetSize(80, 22)
+    adv:ClearAllPoints()
+    adv:SetPoint("RIGHT", fullScan, "LEFT", -6, 0)
+    adv:SetSize(80, 22)
+    search:ClearAllPoints()
+    search:SetPoint("RIGHT", adv, "LEFT", -6, 0)
+    search:SetSize(74, 22)
+    input:ClearAllPoints()
+    input:SetPoint("LEFT", panel, "TOPLEFT", 14, -55)
+    input:SetPoint("RIGHT", search, "LEFT", -8, 0)
+    input:SetHeight(22)
+  end
+end
+
+local function anchorExtras()
+  local pane = AH.frame.ExternalPane
+
+  -- "Options" button (and Remastered's widened FullScan/Advanced/Search/SearchBox chain).
+  layoutRemasteredSearchBar()
 
   -- The CLOSE button duplicates the shell's own close X, and its OnClick
   -- (HideUIPanel(parent:GetParent())) would now target the shell's ContentRoot. Retire it.
@@ -564,6 +593,35 @@ local function anchorDialogs()
       end
     end
   end
+
+  -- AuctionatorRemastered re-centers its dialogs and Atr_Mask on the cloaked AuctionFrame inside
+  -- deferred OnUpdate calls after OnShow. Re-center on AH.frame after each of those runs.
+  if not ATR._remasteredDialogHooks then
+    ATR._remasteredDialogHooks = true
+    local dialogFns = {
+      Atr_StyleFullScanDialog       = "Atr_FullScanFrame",
+      Atr_StyleBuyConfirmDialog     = "Atr_Buy_Confirm_Frame",
+      Atr_StyleAdvancedSearchDialog = "Atr_Adv_Search_Dialog",
+      Atr_StyleErrorDialog          = "Atr_Error_Frame",
+    }
+    for fnName, frameName in pairs(dialogFns) do
+      if type(_G[fnName]) == "function" then
+        hooksecurefunc(fnName, function()
+          local d = _G[frameName]
+          if d then
+            centerDialog(d)
+            if NE.buttonskin and NE.buttonskin.Watch then pcall(NE.buttonskin.Watch, d) end
+          end
+          if mask and mask:IsShown() then
+            mask:ClearAllPoints()
+            mask:SetPoint("TOPLEFT", f, "TOPLEFT", 4, -20)
+            mask:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -4, 4)
+            mask:SetFrameStrata("FULLSCREEN")
+          end
+        end)
+      end
+    end
+  end
 end
 
 ----------------------------------------------------------------------
@@ -608,6 +666,16 @@ local function reskinLists()
     div:SetPoint("BOTTOMRIGHT", strip, "BOTTOMRIGHT", 0, 0)
     div:SetHeight(1)
   end
+  if ATR._listInset then
+    for _, msgName in ipairs({ "AuctionatorMessageFrame", "AuctionatorMessage2Frame" }) do
+      local msg = _G[msgName]
+      if msg then
+        msg:ClearAllPoints()
+        msg:SetPoint("TOPLEFT", ATR._listInset, "TOPLEFT", 16, -28)
+        msg:SetPoint("BOTTOMRIGHT", ATR._listInset, "BOTTOMRIGHT", -16, 16)
+      end
+    end
+  end
   for i = 1, 15 do reskinRow(_G["AuctionatorEntry" .. i], i) end
   if _G.AuctionatorScrollFrame then
     buildBar(_G.AuctionatorScrollFrame, { x = -12, alwaysShow = false })
@@ -616,6 +684,9 @@ local function reskinLists()
   -- Left column (recent searches / active items / shopping lists). Strip ALL texture regions
   -- on Atr_Hlist (including its unnamed vertical UI-Tooltip-Border divider at x=174).
   local hl = _G.Atr_Hlist
+  if hl and hl.atrListSurface and hl.atrListSurface.Hide then
+    hl.atrListSurface:Hide()
+  end
   if hl and not hl._neAtrSkinned then
     hl._neAtrSkinned = true
     if hl.SetBackdrop then hl:SetBackdrop(nil) end
@@ -833,7 +904,7 @@ end
 -- bottom tabs) sitting on TOP of the list -- reskin then flip upward.
 local function reskinListTabs()
   if not (NE.tabs and NE.tabs.ReskinClassicTab) then return end
-  for i = 1, 3 do
+  for i = 1, 4 do
     local name = "Atr_ListTabsTab" .. i
     if _G[name] then
       NE.tabs.ReskinClassicTab(name)
@@ -1033,6 +1104,59 @@ function ATR.HideRemasteredPanels()
   end
 end
 
+-- AuctionatorRemastered runs its own native shell/layout pass (AuctionLayout.Apply/StyleSidebar,
+-- AuctionDialogs.StyleAdvancedButton, MarketPercent referencePrice) anchored to the cloaked
+-- AuctionFrame on every tab switch/OnUpdate, which scatters controls across the screen when
+-- Atr_Main_Panel is embedded inside DragonUI's ExternalPane. Neutralize the conflicting passes
+-- and redirect its search bar and Market % summary to ExternalPane.
+local function anchorRemasteredMarketSummary()
+  local ref = _G.Atr_MarketReferencePrice
+  local pane = AH.frame and AH.frame.ExternalPane
+  if ref and pane then
+    ref:ClearAllPoints()
+    ref:SetPoint("TOPRIGHT", pane, "TOPRIGHT", -16, PANEL_Y - 83)
+  end
+end
+
+local function neutralizeRemasteredLayout()
+  local rem = _G.AuctionatorRemastered
+  local ui = rem and rem.UI
+  if not ui then return end
+
+  local layout = ui.AuctionLayout
+  if layout and not ATR._remasteredLayoutNeutralized then
+    ATR._remasteredLayoutNeutralized = true
+    if type(layout.IsActive) == "function" and layout.IsActive() and type(layout.Restore) == "function" then
+      pcall(layout.Restore)
+    end
+    layout.Apply = function() end
+    layout.StyleSidebar = function() end
+    layout.SyncHeadings = function() end
+    layout.Restore = function() end
+  end
+
+  local dialogs = ui.AuctionDialogs
+  if dialogs and not ATR._remasteredSearchRedirected then
+    ATR._remasteredSearchRedirected = true
+    dialogs.StyleAdvancedButton = layoutRemasteredSearchBar
+  end
+
+  if _G.Atr_Hlist and _G.Atr_Hlist.atrListSurface and _G.Atr_Hlist.atrListSurface.Hide then
+    _G.Atr_Hlist.atrListSurface:Hide()
+  end
+
+  anchorRemasteredMarketSummary()
+  if not ATR._remasteredMarketHooked then
+    ATR._remasteredMarketHooked = true
+    if type(_G.Atr_ShowCurrentAuctions) == "function" then
+      hooksecurefunc("Atr_ShowCurrentAuctions", anchorRemasteredMarketSummary)
+    end
+    if type(_G.Atr_RedisplayAuctions) == "function" then
+      hooksecurefunc("Atr_RedisplayAuctions", anchorRemasteredMarketSummary)
+    end
+  end
+end
+
 ----------------------------------------------------------------------
 -- Driver
 ----------------------------------------------------------------------
@@ -1043,6 +1167,7 @@ local function tryEmbed()
 
   if not ATR._embedded then
     local steps = {
+      neutralizeRemasteredLayout,
       embedPanel, anchorExtras, alignBuyMoreColumn, anchorDialogs,
       reskinLists, reskinSellControls, reskinSearchRow, reskinListTabs, reskinDialogs,
       hookTitle, hookTabSync, hookRowClickSafety, embedRemasteredPanels,
