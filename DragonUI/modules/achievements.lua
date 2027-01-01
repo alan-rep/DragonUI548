@@ -180,7 +180,9 @@ local function skinDropDown(dd, isCompact)
     bg:EnableMouse(false)
     bg:SetFrameLevel(math_max(0, (dd:GetFrameLevel() or 1) - 1))
     if isCompact then
-        bg:SetAllPoints(dd)
+        bg:SetPoint("TOPLEFT", dd, "TOPLEFT", 0, 0)
+        bg:SetPoint("TOPRIGHT", dd, "TOPRIGHT", 0, 0)
+        bg:SetHeight(18)
     else
         bg:SetPoint("TOPLEFT", dd, "TOPLEFT", 16, -2)
         bg:SetPoint("BOTTOMRIGHT", dd, "BOTTOMRIGHT", -16, 4)
@@ -269,12 +271,14 @@ local function anchorFilterDropDown()
     filterDD:SetFrameLevel((frame:GetFrameLevel() or 1) + 16)
     if filterDD._duiAchDropBg then
         filterDD._duiAchDropBg:ClearAllPoints()
-        filterDD._duiAchDropBg:SetAllPoints(filterDD)
+        filterDD._duiAchDropBg:SetPoint("TOPLEFT", filterDD, "TOPLEFT", 0, 0)
+        filterDD._duiAchDropBg:SetPoint("TOPRIGHT", filterDD, "TOPRIGHT", 0, 0)
+        filterDD._duiAchDropBg:SetHeight(18)
     end
     local mouseOver = _G.AchievementFrameFilterDropDownMouseOver
     if mouseOver then
         mouseOver:ClearAllPoints()
-        mouseOver:SetAllPoints(filterDD)
+        mouseOver:SetAllPoints(filterDD._duiAchDropBg or filterDD)
     end
     repositioningFilterDD = false
 end
@@ -287,6 +291,7 @@ local function hookFilterMenuAnchor()
         if (level or 1) ~= 1 then return end
         local filterDD = _G.AchievementFrameFilterDropDown
         if dropDownFrame ~= filterDD or not (filterDD and filterDD._duiAchDropBg) then return end
+        anchorFilterDropDown()
         local list = _G.DropDownList1
         if list and list:IsShown() then
             list:ClearAllPoints()
@@ -381,11 +386,14 @@ local function dressHeader()
     if filterDD and frame then
         if not filterDD._duiAchPointHooked then
             filterDD._duiAchPointHooked = true
-            hooksecurefunc(filterDD, "SetPoint", function()
+            local function keepCompact()
                 if IsModuleEnabled() and not repositioningFilterDD then
                     anchorFilterDropDown()
                 end
-            end)
+            end
+            hooksecurefunc(filterDD, "SetPoint", keepCompact)
+            hooksecurefunc(filterDD, "SetHeight", keepCompact)
+            hooksecurefunc(filterDD, "SetSize", keepCompact)
         end
         hookFilterMenuAnchor()
         anchorFilterDropDown()
