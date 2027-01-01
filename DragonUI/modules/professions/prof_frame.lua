@@ -85,6 +85,29 @@ function Frame.SetPortrait(icon)
     end
 end
 
+local function restorePosition()
+    if not Frame.position or InCombatLockdown() then return end
+    local host = TradeSkillFrame
+    if not host or not host:IsShown() then return end
+    host:ClearAllPoints()
+    host:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", Frame.position[1], Frame.position[2])
+end
+
+local function startMove()
+    if InCombatLockdown() then return end
+    TradeSkillFrame:StartMoving()
+end
+
+local function stopMove()
+    local host = TradeSkillFrame
+    host:StopMovingOrSizing()
+    host:SetUserPlaced(false)
+    local left, top = host:GetLeft(), host:GetTop()
+    if left and top then
+        Frame.position = { left, top }
+    end
+end
+
 function Frame.ApplyScale(scale)
     if not Frame.built then return end
     scale = tonumber(scale) or 1
@@ -93,6 +116,7 @@ function Frame.ApplyScale(scale)
     TradeSkillFrameCloseButton:SetScale(scale)
     host:SetSize(Frame.HOST_WIDTH * scale, Frame.HEIGHT * scale)
     host:SetHitRectInsets(0, (Frame.HOST_WIDTH - Frame.WIDTH) * scale, 0, 0)
+    host:SetClampRectInsets(0, (Frame.HOST_WIDTH - Frame.WIDTH) * scale, 0, 0)
     P.Fire("Scale", scale)
 end
 
@@ -187,8 +211,8 @@ function Frame.Build()
     portraitHolder:EnableMouse(false)
     portraitHolder:SetFrameLevel(level + CHROME_LEVEL - 1)
     Frame.portrait = portraitHolder:CreateTexture(nil, "ARTWORK", nil, 1)
-    Frame.portrait:SetSize(56, 56)
-    Frame.portrait:SetPoint("TOPLEFT", win, "TOPLEFT", -2, 4)
+    Frame.portrait:SetSize(58, 58)
+    Frame.portrait:SetPoint("TOPLEFT", win, "TOPLEFT", -3, 7)
 
     -- Unified DragonUI PortraitFrameTemplate nine-slice chrome (matches Character, Spellbook, AH, etc.).
     local chrome = CreateFrame("Frame", nil, scaler)
@@ -213,6 +237,29 @@ function Frame.Build()
     Frame.title:SetPoint("TOPLEFT", win, "TOPLEFT", 58, -5)
     Frame.title:SetPoint("TOPRIGHT", win, "TOPRIGHT", -26, -5)
     Frame.title:SetJustifyH("CENTER")
+
+    -- Make the Professions window freely movable from its title bar or background without tainting UIPanelWindows.
+    host:SetMovable(true)
+    host:SetClampedToScreen(true)
+    host:EnableMouse(true)
+    host:RegisterForDrag("LeftButton")
+    host:SetScript("OnDragStart", startMove)
+    host:SetScript("OnDragStop", stopMove)
+
+    local dragBar = CreateFrame("Frame", nil, scaler)
+    dragBar:SetPoint("TOPLEFT", win, "TOPLEFT", 0, 0)
+    dragBar:SetPoint("TOPRIGHT", win, "TOPRIGHT", -26, 0)
+    dragBar:SetHeight(24)
+    dragBar:SetFrameLevel(level + CHROME_LEVEL + 1)
+    dragBar:EnableMouse(true)
+    dragBar:RegisterForDrag("LeftButton")
+    dragBar:SetScript("OnDragStart", startMove)
+    dragBar:SetScript("OnDragStop", stopMove)
+
+    if UpdateUIPanelPositions and not Frame.panelHooked then
+        Frame.panelHooked = true
+        hooksecurefunc("UpdateUIPanelPositions", restorePosition)
+    end
 
     -- Its click hides the parent panel, so it stays TradeSkillFrame's child and only moves above the chrome.
     local close = TradeSkillFrameCloseButton
@@ -263,6 +310,7 @@ P.On("Show", function()
     if not Frame.built then return end
     Frame.ShowPage(Frame.openOnOverview and "overview" or "crafting")
     addon.ForeverUI.EnforceLayering(Frame.scaler)
+    restorePosition()
 end)
 
 -- The Overview reads skill lines and the spellbook, so it opens with no trade skill behind the window.
