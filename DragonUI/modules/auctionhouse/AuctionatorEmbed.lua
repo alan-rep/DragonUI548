@@ -1286,8 +1286,15 @@ local function hookRowClickSafety()
     else
       local pane = _G.Atr_GetCurrentPane and _G.Atr_GetCurrentPane()
       local scn = pane and pane.activeScan
-      if scn and scn.IsNil and not scn:IsNil() and type(_G.Atr_ShowItemNameAndTexture) == "function" then
-        _G.Atr_ShowItemNameAndTexture(scn.itemName)
+      if scn and scn.IsNil and not scn:IsNil() then
+        if type(_G.Atr_ShowItemNameAndTexture) == "function" then
+          _G.Atr_ShowItemNameAndTexture(scn.itemName)
+        end
+      else
+        -- On Buy search summaries (no specific item selected), hide the duplicate search term
+        -- already shown in Atr_Search_Box and the left recent-searches list.
+        if _G.Atr_Recommend_Text and _G.Atr_Recommend_Text.Hide then _G.Atr_Recommend_Text:Hide() end
+        if _G.Atr_RecommendItem_Tex and _G.Atr_RecommendItem_Tex.Hide then _G.Atr_RecommendItem_Tex:Hide() end
       end
     end
     inIsolation = false
