@@ -43,8 +43,8 @@ local ATR = AH.atr
 -- grown window: panel + 196 == ATR_W/2. PANEL_Y = -8 lifts the layout so the search row (panel
 -- y -45) lands near the shell's own top-bar controls and the 447-tall layout clears the money bar.
 ----------------------------------------------------------------------
-local BASE_W, BASE_H = 800, 538      -- shell's own default (Window.lua createWindow)
-local ATR_W,  ATR_H  = 840, 538      -- footprint while an Auctionator tab is active (tunable)
+local BASE_W, BASE_H = 840, 538      -- shell's own default (Window.lua createWindow)
+local ATR_W,  ATR_H  = 840, 538      -- matches base shell width so switching tabs never resizes
 -- Content spans panel x -192 (left col) .. +614 (results inset incl. scrollbar) = 806px.
 -- Centered inside ATR_W (840) -> 17px symmetric margin on both left and right edges.
 local PANEL_X, PANEL_Y = 209, -8
