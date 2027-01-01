@@ -43,8 +43,8 @@ L["Heal prediction, absorb shields and animated health loss."] = true
 L["Change columns, rows, and buttons shown per action bar."] = true
 L["Switch micro menu icons between colored and grayscale style."] = true
 L["About"] = true
-L["Bringing the retail WoW look to 3.3.5a."] = true
-L["Created and maintained by NeticSoul, with community contributions."] = true
+L["Bringing the retail WoW look to MoP 5.4.8."] = true
+L["MoP 5.4.8 port of NeticSoul's DragonUI, with community contributions."] = true
 
 -- Language
 L["Language"] = true

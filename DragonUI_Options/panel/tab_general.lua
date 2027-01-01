@@ -367,11 +367,11 @@ local function BuildGeneralTab(scroll)
     -- ====================================================================
     local about = C:AddSection(scroll, LO["About"])
 
-    C:AddLabel(about, "|cff" .. C.Theme.accentHex .. LO["DragonUI"] .. " v" .. addon.RELEASE_VERSION .. "|r")
-    C:AddDescription(about, LO["Bringing the retail WoW look to 3.3.5a."])
-    C:AddDescription(about, LO["Created and maintained by NeticSoul, with community contributions."])
+    C:AddLabel(about, "|cff" .. C.Theme.accentHex .. LO["DragonUI"] .. " v" .. addon.RELEASE_VERSION .. " (MoP 5.4.8)|r")
+    C:AddDescription(about, LO["Bringing the retail WoW look to MoP 5.4.8."])
+    C:AddDescription(about, LO["MoP 5.4.8 port of NeticSoul's DragonUI, with community contributions."])
     C:AddDescription(about, LO["GitHub (select and Ctrl+C to copy):"])
-    C:AddCopyableText(about, "https://github.com/NeticSoul/DragonUI")
+    C:AddCopyableText(about, "https://github.com/alan-rep/DragonUI548")
 
     local update = addon.VersionCheck and addon.VersionCheck.GetUpdateVersion()
     if update then
