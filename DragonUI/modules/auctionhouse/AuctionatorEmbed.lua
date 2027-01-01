@@ -1240,12 +1240,12 @@ local function hookRowClickSafety()
     end
   end
 
-  -- Auctionator's Atr_EntryOnClick calls Atr_UpdateRecommendation(true) unconditionally on every
-  -- listing click, even on Buy and Undercuts. Whenever an item is slotted in Sell (so
-  -- Atr_StackSize() > 0), clicking any auction in Buy/Undercuts paints the Sell-only recommendation
-  -- block ("Recommended Buyout Price", basis, per-stack/per-item prices, and Sell's stack count)
-  -- directly over Buy's "This visit" text and Market % summary. Keep Sell and Buy/Undercuts
-  -- header strips strictly isolated.
+  -- Hide the entire Sell recommendation block on all tabs:
+  -- - On Buy/Undercuts, Atr_EntryOnClick calls Atr_UpdateRecommendation(true) unconditionally
+  --   whenever an item is slotted in Sell, which would otherwise paint Sell's recommendation over
+  --   Buy's header.
+  -- - On Sell, the left Sell Controls panel already displays the slotted item icon, name, stack
+  --   price, and per-item price, making the upper-right recommendation block redundant.
   local SELL_ONLY_REC = {
     "Atr_Recommend_Basis_Text",
     "Atr_RecommendPerStack_Price",
@@ -1259,6 +1259,13 @@ local function hookRowClickSafety()
     local panel = _G.Atr_Main_Panel
     if not (panel and panel:IsShown()) then return end
     inIsolation = true
+    for i = 1, #SELL_ONLY_REC do
+      local f = _G[SELL_ONLY_REC[i]]
+      if f and f.Hide then f:Hide() end
+    end
+    local countTex = _G.Atr_RecommendItem_TexCount
+    if countTex and countTex.Hide then countTex:Hide() end
+
     local isSell
     if type(_G.Atr_IsModeCreateAuction) == "function" then
       isSell = _G.Atr_IsModeCreateAuction() and true or false
@@ -1268,11 +1275,8 @@ local function hookRowClickSafety()
       isSell = (sc and sc:IsShown()) and not (hl and hl:IsShown())
     end
     if isSell then
-      -- On Sell, hide the redundant "Recommended Buyout Price" header and duplicate item icon
-      -- (the left Sell Controls panel already shows the slotted item icon and name).
       if _G.Atr_Recommend_Text and _G.Atr_Recommend_Text.Hide then _G.Atr_Recommend_Text:Hide() end
       if _G.Atr_RecommendItem_Tex and _G.Atr_RecommendItem_Tex.Hide then _G.Atr_RecommendItem_Tex:Hide() end
-      if _G.Atr_RecommendItem_TexCount and _G.Atr_RecommendItem_TexCount.Hide then _G.Atr_RecommendItem_TexCount:Hide() end
       if _G.Atr_MarketReferencePrice and _G.Atr_MarketReferencePrice:IsShown() then
         _G.Atr_MarketReferencePrice:Hide()
       end
@@ -1280,12 +1284,6 @@ local function hookRowClickSafety()
         _G.Atr_MarketReferenceDetails:Hide()
       end
     else
-      for i = 1, #SELL_ONLY_REC do
-        local f = _G[SELL_ONLY_REC[i]]
-        if f and f.Hide then f:Hide() end
-      end
-      local countTex = _G.Atr_RecommendItem_TexCount
-      if countTex and countTex.Hide then countTex:Hide() end
       local pane = _G.Atr_GetCurrentPane and _G.Atr_GetCurrentPane()
       local scn = pane and pane.activeScan
       if scn and scn.IsNil and not scn:IsNil() and type(_G.Atr_ShowItemNameAndTexture) == "function" then
