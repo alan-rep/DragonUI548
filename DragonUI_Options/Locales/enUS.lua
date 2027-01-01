@@ -2044,3 +2044,7 @@ L["Fade In on Reveal"] = true
 L["Smoothly fade nameplates in when they appear instead of popping in instantly."] = true
 L["Fade-In Duration (s)"] = true
 L["How long nameplates take to fade in when revealed (seconds)."] = true
+L["Fade Out on Hide"] = true
+L["Smoothly fade nameplates out when they disappear instead of vanishing instantly."] = true
+L["Fade-Out Duration (s)"] = true
+L["How long nameplates take to fade out when hidden (seconds)."] = true

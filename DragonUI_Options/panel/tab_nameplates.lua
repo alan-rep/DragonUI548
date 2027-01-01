@@ -524,6 +524,25 @@ local function BuildGeneralSubTab(scroll)
         callback = RefreshNameplates,
     })
 
+    C:AddToggle(opacity, {
+        label = LO["Fade Out on Hide"],
+        desc = LO["Smoothly fade nameplates out when they disappear instead of vanishing instantly."],
+        dbPath = DB .. ".fadeOutOnHide",
+        callback = RefreshAndRebuildNameplates,
+    })
+
+    C:AddSlider(opacity, {
+        label = LO["Fade-Out Duration (s)"],
+        desc = LO["How long nameplates take to fade out when hidden (seconds)."],
+        dbPath = DB .. ".fadeOutDuration",
+        min = 0.05, max = 0.6, step = 0.05,
+        width = 200,
+        disabled = function()
+            return C:GetDBValue(DB .. ".fadeOutOnHide") == false
+        end,
+        callback = RefreshNameplates,
+    })
+
     local addonCompat = C:AddSection(scroll, LO["Addon Compatibility"])
     C:AddDescription(addonCompat, LO["Enable this if you use an external nameplate addon (PlateBuffs, Crosshairs, ...) that isn't detecting DragonUI's nameplates correctly."])
     C:AddToggle(addonCompat, {

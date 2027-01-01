@@ -353,6 +353,8 @@ function E.SyncConfigSnapshot(skipStackingCVar)
     NP.module._opacityFullParty = (cfg.opacityFullParty == true)
     NP.module._fadeInEnabled = (cfg.fadeInOnShow ~= false)
     NP.module._fadeInDuration = cfg.fadeInDuration or 0.2
+    NP.module._fadeOutEnabled = (cfg.fadeOutOnHide ~= false)
+    NP.module._fadeOutDuration = cfg.fadeOutDuration or 0.2
     NP.module._onlyTargetPlates = (cfg.onlyTargetPlates == true)
     NP.module._retailBehavior = NP.config.IsRetailBehavior()
     NP.module._healthTextFormat = NP.config.GetHealthTextFormat()
@@ -417,6 +419,272 @@ local function ApplyRevealFade(pd, targetAlpha, now, dur)
     local t = age / dur
     local factor = 1 - (1 - t) * (1 - t)
     return targetAlpha * factor
+end
+
+-- Pooled WorldFrame ghosts for smooth fade-out when Blizzard hides a plate on range/death.
+local fadeOutPool = {}
+local activeFadeOutGhosts = {}
+local MAX_FADE_OUT_GHOSTS = 24
+
+local function AcquireFadeOutGhost()
+    local ghost = table.remove(fadeOutPool)
+    if ghost then
+        return ghost
+    end
+    ghost = CreateFrame("Frame", nil, WorldFrame)
+    ghost:EnableMouse(false)
+    ghost:SetFrameStrata("BACKGROUND")
+    ghost:SetFrameLevel(1)
+
+    local bar = CreateFrame("StatusBar", nil, ghost)
+    bar:EnableMouse(false)
+    bar:SetAllPoints(ghost)
+    bar:SetStatusBarTexture(C.MINA_TEX .. "bar-fill")
+    bar:SetMinMaxValues(0, 1)
+    bar:SetValue(1)
+    local bg = bar:CreateTexture(nil, "BACKGROUND")
+    bg:SetAllPoints(bar)
+    bg:SetTexture(C.MINA_TEX .. "bar-bg-health")
+    bar.bg = bg
+    local br = CreateFrame("Frame", nil, bar)
+    br:EnableMouse(false)
+    br:SetPoint("TOPLEFT", bar, "TOPLEFT", -1, 1)
+    br:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", 1, -1)
+    local brTex = br:CreateTexture(nil, "OVERLAY")
+    brTex:SetAllPoints(br)
+    brTex:SetTexture(C.MINA_TEX .. "bar-border")
+    brTex:SetVertexColor(0.5, 0.5, 0.5)
+    ghost.bar = bar
+
+    local nameRow = CreateFrame("Frame", nil, ghost)
+    nameRow:EnableMouse(false)
+    nameRow:SetFrameLevel(bar:GetFrameLevel() + 3)
+    ghost.nameRow = nameRow
+
+    local nameFS = nameRow:CreateFontString(nil, "OVERLAY")
+    nameFS:SetNonSpaceWrap(false)
+    nameFS:SetWordWrap(false)
+    ghost.nameFS = nameFS
+
+    local hpPctFS = nameRow:CreateFontString(nil, "OVERLAY")
+    hpPctFS:SetJustifyH("RIGHT")
+    hpPctFS:SetNonSpaceWrap(false)
+    hpPctFS:SetWordWrap(false)
+    ghost.hpPctFS = hpPctFS
+
+    ghost:Hide()
+    return ghost
+end
+
+local function ReleaseFadeOutGhost(ghost)
+    if not ghost then return end
+    ghost:Hide()
+    ghost:ClearAllPoints()
+    fadeOutPool[#fadeOutPool + 1] = ghost
+end
+
+function E.ClearFadeOutGhosts()
+    for i = #activeFadeOutGhosts, 1, -1 do
+        local ghost = activeFadeOutGhosts[i]
+        activeFadeOutGhosts[i] = nil
+        ReleaseFadeOutGhost(ghost)
+    end
+end
+
+local function CopyFontStringStyle(dst, src)
+    if not dst or not src then return end
+    local font, size, flags = src:GetFont()
+    if font and size then
+        dst:SetFont(font, size, flags or "")
+    end
+    local r, g, b, a = src:GetTextColor()
+    if r then
+        dst:SetTextColor(r, g, b, a or 1)
+    end
+    local sr, sg, sb, sa = src:GetShadowColor()
+    if sr then
+        dst:SetShadowColor(sr, sg, sb, sa or 1)
+    end
+    local sx, sy = src:GetShadowOffset()
+    if sx then
+        dst:SetShadowOffset(sx, sy)
+    end
+    if src.GetJustifyH then
+        dst:SetJustifyH(src:GetJustifyH() or "LEFT")
+    end
+end
+
+local function SnapshotFadeOutPos(pd, visualAlpha, now, fadeOutActive)
+    if not fadeOutActive or visualAlpha <= 0.03 then
+        pd._fadeOutX = nil
+        return
+    end
+    local hp = pd.minaHp
+    local headline = not (hp and hp.IsShown and hp:IsShown())
+    local anchor = headline and pd.minaNameRow or hp
+    if anchor and anchor.IsShown and anchor:IsShown() and anchor.GetCenter then
+        local cx, cy = anchor:GetCenter()
+        if cx and cy then
+            pd._fadeOutX = cx
+            pd._fadeOutY = cy
+            pd._fadeOutScale = anchor:GetEffectiveScale() or 1
+            pd._fadeOutAlpha = visualAlpha
+            pd._fadeOutAt = now
+            pd._fadeOutHeadline = headline
+            return
+        end
+    end
+    pd._fadeOutX = nil
+end
+
+function E.SpawnFadeOutGhost(plateData)
+    if not plateData or plateData._onlyTargetHidden then return end
+    local cx, cy = plateData._fadeOutX, plateData._fadeOutY
+    local srcScale = plateData._fadeOutScale
+    local startAlpha = plateData._fadeOutAlpha
+    local now = GetTime and GetTime() or 0
+    if not cx or not cy or not srcScale or srcScale <= 0 then return end
+    if not startAlpha or startAlpha <= 0.03 then return end
+    if (now - (plateData._fadeOutAt or 0)) > 0.15 then return end
+
+    -- Skip plates already clipped at the viewport edge (camera turn) so ghosts don't linger on screen borders.
+    local uiScale = (UIParent and UIParent.GetEffectiveScale and UIParent:GetEffectiveScale()) or 1
+    local screenW = ((UIParent and UIParent.GetWidth and UIParent:GetWidth()) or 1024) * uiScale
+    local screenH = ((UIParent and UIParent.GetHeight and UIParent:GetHeight()) or 768) * uiScale
+    local px, py = cx * srcScale, cy * srcScale
+    local margin = 12
+    if px < margin or px > (screenW - margin) or py < margin or py > (screenH - margin) then
+        return
+    end
+
+    local dur = NP.module._fadeOutDuration or 0.2
+    if dur <= 0 then return end
+
+    if #activeFadeOutGhosts >= MAX_FADE_OUT_GHOSTS then
+        local oldest = table.remove(activeFadeOutGhosts, 1)
+        ReleaseFadeOutGhost(oldest)
+    end
+
+    local ghost = AcquireFadeOutGhost()
+    local wfScale = (WorldFrame and WorldFrame.GetEffectiveScale and WorldFrame:GetEffectiveScale()) or 1
+    if wfScale <= 0 then wfScale = 1 end
+    ghost:SetScale(srcScale / wfScale)
+
+    local headline = plateData._fadeOutHeadline == true
+    local hp = plateData.minaHp
+    local nameRow = plateData.minaNameRow
+    local w, h = 148, 16
+    if not headline and hp and hp.GetSize then
+        local hw, hh = hp:GetSize()
+        if hw and hw > 1 and hh and hh > 1 then
+            w, h = hw, hh
+        end
+    elseif nameRow and nameRow.GetSize then
+        local nw, nh = nameRow:GetSize()
+        if nw and nw > 1 and nh and nh > 1 then
+            w, h = nw, nh
+        end
+    end
+
+    ghost:SetSize(w, h)
+    ghost:ClearAllPoints()
+    ghost:SetPoint("CENTER", WorldFrame, "BOTTOMLEFT", cx, cy)
+
+    if headline then
+        ghost.bar:Hide()
+        ghost.nameRow:ClearAllPoints()
+        ghost.nameRow:SetAllPoints(ghost)
+    else
+        ghost.bar:Show()
+        local minV, maxV = 0, 1
+        local val = 1
+        if hp and hp.GetMinMaxValues and hp.GetValue then
+            minV, maxV = hp:GetMinMaxValues()
+            val = hp:GetValue()
+        end
+        local pct = (maxV and maxV > minV) and ((val - minV) / (maxV - minV)) or 1
+        if pct < 0 then pct = 0 elseif pct > 1 then pct = 1 end
+        ghost.bar:SetMinMaxValues(0, 1)
+        ghost.bar:SetValue(pct)
+        local tex = ghost.bar:GetStatusBarTexture()
+        if tex and tex.SetTexCoord then
+            tex:SetTexCoord(0, pct, 0, 1)
+        end
+        local r = (hp and hp._colorR) or 1
+        local g = (hp and hp._colorG) or 0.1
+        local b = (hp and hp._colorB) or 0.1
+        ghost.bar:SetStatusBarColor(r, g, b, 1)
+
+        local cfg = NP.config and NP.config.GetCfg and NP.config.GetCfg() or {}
+        local namePos = NP.config and NP.config.GetNamePosition and NP.config.GetNamePosition() or "inside"
+        local nameOverlayY = cfg.nameOverlayOffsetY or 0
+        local padX = (cfg.nameRowPaddingX or 0) + ((namePos == "inside") and (C.BAR_TEXT_INSET or 4) or 0)
+        ghost.nameRow:ClearAllPoints()
+        ghost.nameRow:SetHeight(math.max(10, h + 2))
+        if namePos == "inside" then
+            ghost.nameRow:SetPoint("LEFT", ghost.bar, "LEFT", padX, nameOverlayY)
+            ghost.nameRow:SetPoint("RIGHT", ghost.bar, "RIGHT", -padX, nameOverlayY)
+        elseif namePos == "below" then
+            ghost.nameRow:SetPoint("TOPLEFT", ghost.bar, "BOTTOMLEFT", padX, nameOverlayY)
+            ghost.nameRow:SetPoint("TOPRIGHT", ghost.bar, "BOTTOMRIGHT", -padX, nameOverlayY)
+        else
+            ghost.nameRow:SetPoint("BOTTOMLEFT", ghost.bar, "TOPLEFT", padX, 3 + nameOverlayY)
+            ghost.nameRow:SetPoint("BOTTOMRIGHT", ghost.bar, "TOPRIGHT", -padX, 3 + nameOverlayY)
+        end
+    end
+
+    local srcName = plateData.minaName
+    local srcPct = plateData.minaHpPct
+    local showPct = (not headline) and srcPct and srcPct.IsShown and srcPct:IsShown()
+        and (srcPct:GetText() or "") ~= ""
+    if showPct then
+        CopyFontStringStyle(ghost.hpPctFS, srcPct)
+        ghost.hpPctFS:SetText(srcPct:GetText() or "")
+        ghost.hpPctFS:ClearAllPoints()
+        ghost.hpPctFS:SetPoint("RIGHT", ghost.nameRow, "RIGHT", 0, 0)
+        ghost.hpPctFS:Show()
+    else
+        ghost.hpPctFS:Hide()
+    end
+
+    if srcName and srcName.GetText and (srcName:GetText() or "") ~= "" then
+        CopyFontStringStyle(ghost.nameFS, srcName)
+        ghost.nameFS:SetText(srcName:GetText() or "")
+        ghost.nameFS:ClearAllPoints()
+        ghost.nameFS:SetPoint("LEFT", ghost.nameRow, "LEFT", 0, 0)
+        if showPct then
+            ghost.nameFS:SetPoint("RIGHT", ghost.hpPctFS, "LEFT", -(C.NAME_TEXT_GAP or 4), 0)
+        else
+            ghost.nameFS:SetPoint("RIGHT", ghost.nameRow, "RIGHT", 0, 0)
+        end
+        ghost.nameFS:Show()
+    else
+        ghost.nameFS:Hide()
+    end
+
+    ghost._startAt = now
+    ghost._dur = dur
+    ghost._startAlpha = startAlpha
+    ghost:SetAlpha(startAlpha)
+    ghost:Show()
+    activeFadeOutGhosts[#activeFadeOutGhosts + 1] = ghost
+end
+
+local function TickFadeOutGhosts(now)
+    local count = #activeFadeOutGhosts
+    if count == 0 then return end
+    for i = count, 1, -1 do
+        local ghost = activeFadeOutGhosts[i]
+        local age = now - (ghost._startAt or now)
+        local dur = ghost._dur or 0.2
+        if age >= dur or dur <= 0 then
+            table.remove(activeFadeOutGhosts, i)
+            ReleaseFadeOutGhost(ghost)
+        else
+            local rem = 1 - (age / dur)
+            ghost:SetAlpha((ghost._startAlpha or 1) * rem * rem)
+        end
+    end
 end
 
 local function EngineOnUpdate(_, elapsed)
@@ -550,6 +818,7 @@ local function EngineOnUpdate(_, elapsed)
     local canResize = not InCombatLockdown()
     local fadeInDur = NP.module._fadeInDuration or 0.2
     local fadeInActive = NP.module._fadeInEnabled and fadeInDur > 0
+    local fadeOutActive = NP.module._fadeOutEnabled and (NP.module._fadeOutDuration or 0) > 0
     if NP.module._opacityEnabled or onlyTarget then
         local opacityEnabled = NP.module._opacityEnabled
         local fullParty = NP.module._opacityFullParty
@@ -575,6 +844,7 @@ local function EngineOnUpdate(_, elapsed)
                     visualAlpha = ApplyRevealFade(pd, visualAlpha, levelSettleNow, fadeInDur)
                 end
                 NP.layout.SetPlateVisualAlpha(pd, visualAlpha)
+                SnapshotFadeOutPos(pd, visualAlpha, levelSettleNow, fadeOutActive)
             end
         end
     else
@@ -587,6 +857,7 @@ local function EngineOnUpdate(_, elapsed)
                     visualAlpha = ApplyRevealFade(pd, visualAlpha, levelSettleNow, fadeInDur)
                 end
                 NP.layout.SetPlateVisualAlpha(pd, visualAlpha)
+                SnapshotFadeOutPos(pd, visualAlpha, levelSettleNow, fadeOutActive)
                 pd._onlyTargetHidden = nil
                 if canResize and pl._duiOnlyTargetShrunk then
                     NP.layout.SetPlateShrunk(pd, false)
@@ -594,6 +865,7 @@ local function EngineOnUpdate(_, elapsed)
             end
         end
     end
+    TickFadeOutGhosts(levelSettleNow)
 
     -- 8. Rescan when WorldFrame child count changes.
     local n = NP.WorldGetNumChildren(WorldFrame)
@@ -1115,6 +1387,7 @@ local function RunNameplatesRestore()
         NP.module.eventFrame:Hide()
     end
     E.ResetQueues()
+    E.ClearFadeOutGhosts()
 
     if NP.castbar and NP.castbar.Shutdown then
         NP.castbar.Shutdown()
