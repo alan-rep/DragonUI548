@@ -302,7 +302,9 @@ local function buildCategoryList(parent)
       row.HighlightTexture:SetPoint("LEFT", row, "LEFT", 0, 0)
 
       row.Text:SetFontObject(GameFontNormal)
+      row.Text:ClearAllPoints()
       row.Text:SetPoint("LEFT", row, "LEFT", 8, 0)
+      row.Text:SetPoint("RIGHT", row.SelectedTexture, "RIGHT", -8, 0)
       row.Text:SetTextColor(1.0, 0.82, 0.0)
     else
       if NE.tex and NE.tex.SetAtlas then
@@ -333,7 +335,7 @@ local function buildCategoryList(parent)
       row.Text:ClearAllPoints()
       local indent = (info.kind == "invType") and 28 or 18
       row.Text:SetPoint("LEFT", row, "LEFT", indent, 0)
-      row.Text:SetPoint("RIGHT", row, "RIGHT", -4, 0)
+      row.Text:SetPoint("RIGHT", row.SelectedTexture, "RIGHT", -8, 0)
       row.Text:SetTextColor(0.88, 0.9, 0.95)
       row.Line:Show()
     end
@@ -387,8 +389,9 @@ local function buildCategoryList(parent)
 
         local text = row:CreateFontString(nil, "OVERLAY", "GameFontNormal")
         text:SetPoint("LEFT", row, "LEFT", 8, 0)
-        text:SetPoint("RIGHT", row, "RIGHT", -6, 0)
+        text:SetPoint("RIGHT", row, "LEFT", 124, 0)
         text:SetJustifyH("LEFT")
+        if text.SetWordWrap then text:SetWordWrap(false) end
         row.Text = text
 
         row:SetScript("OnEnter", function(self)
