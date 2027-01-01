@@ -44,7 +44,7 @@ L["Change columns, rows, and buttons shown per action bar."] = true
 L["Switch micro menu icons between colored and grayscale style."] = true
 L["About"] = true
 L["Bringing the retail WoW look to MoP 5.4.8."] = true
-L["MoP 5.4.8 port of NeticSoul's DragonUI, with community contributions."] = true
+L["Port for MoP 5.4.8, based on the original DragonUI addon by NeticSoul."] = true
 
 -- Language
 L["Language"] = true

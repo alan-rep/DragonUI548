@@ -369,7 +369,7 @@ local function BuildGeneralTab(scroll)
 
     C:AddLabel(about, "|cff" .. C.Theme.accentHex .. LO["DragonUI"] .. " v" .. addon.RELEASE_VERSION .. " (MoP 5.4.8)|r")
     C:AddDescription(about, LO["Bringing the retail WoW look to MoP 5.4.8."])
-    C:AddDescription(about, LO["MoP 5.4.8 port of NeticSoul's DragonUI, with community contributions."])
+    C:AddDescription(about, LO["Port for MoP 5.4.8, based on the original DragonUI addon by NeticSoul."])
     C:AddDescription(about, LO["GitHub (select and Ctrl+C to copy):"])
     C:AddCopyableText(about, "https://github.com/alan-rep/DragonUI548")
 
