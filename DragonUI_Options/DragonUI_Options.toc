@@ -1,8 +1,8 @@
 ## Interface: 50400
 ## Title: |cff1784d1DragonUI|r |cffffffffOptions|r
 ## Notes: |cffcaf7faConfiguration UI for DragonUI|r
-## Author: NeticSoul
-## Version: 1.0.20
+## Author: NeticSoul (5.4.8 port by Fetch)
+## Version: 1.0.23
 ## LoadOnDemand: 1
 ## Dependencies: DragonUI
 ## X-License: MIT for project-authored code; Blizzard art, fonts and bundled libraries keep their own terms (see THIRD_PARTY_NOTICES)
