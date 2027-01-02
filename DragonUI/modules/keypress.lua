@@ -358,11 +358,85 @@ local function GetNativeKeyDown()
     return GetCVar("ActionButtonUseKeyDown") == "1"
 end
 
-local function SetNativeKeyDown(enabled)
-    if SetCVar then
-        pcall(SetCVar, "ActionButtonUseKeyDown", enabled and "1" or "0")
+local cachedBlizzKeyDownCheck
+local blizzCheckHooked = false
+
+local function FindBlizzardKeyDownCheckbox()
+    if cachedBlizzKeyDownCheck then
+        return cachedBlizzKeyDownCheck
     end
-    KeyPressModule.applied = enabled and true or false
+    local direct = _G.InterfaceOptionsCombatPanelActionButtonUseKeyDown
+        or _G.InterfaceOptionsActionBarsPanelActionButtonUseKeyDown
+    if direct then
+        cachedBlizzKeyDownCheck = direct
+        return direct
+    end
+    for _, panelName in ipairs({ "InterfaceOptionsCombatPanel", "InterfaceOptionsActionBarsPanel" }) do
+        local panel = _G[panelName]
+        if panel and panel.GetChildren then
+            for _, child in ipairs({ panel:GetChildren() }) do
+                if child and type(child.cvar) == "string"
+                    and child.cvar:lower() == "actionbuttonusekeydown" then
+                    cachedBlizzKeyDownCheck = child
+                    return child
+                end
+            end
+        end
+    end
+    return nil
+end
+
+local function NotifyListeners(on)
+    if addon._OnKeyPressCVarChanged then
+        addon._OnKeyPressCVarChanged(on)
+    end
+end
+
+local function SyncBlizzardCheckbox(on)
+    local ctrl = FindBlizzardKeyDownCheckbox()
+    if not ctrl then return end
+    local valStr = on and "1" or "0"
+    ctrl.value = valStr
+    ctrl.oldValue = valStr
+    if ctrl.SetChecked then
+        ctrl:SetChecked(on and true or false)
+    end
+end
+
+local function HookBlizzardCheckbox()
+    if blizzCheckHooked then return end
+    local ctrl = FindBlizzardKeyDownCheckbox()
+    if ctrl and ctrl.HookScript then
+        blizzCheckHooked = true
+        ctrl:HookScript("OnClick", function(self)
+            local on = self:GetChecked() and true or false
+            KeyPressModule.applied = on
+            NotifyListeners(on)
+        end)
+    end
+    if _G.InterfaceOptionsFrame and _G.InterfaceOptionsFrame.HookScript and not _G.InterfaceOptionsFrame._dragonKeyPressHooked then
+        _G.InterfaceOptionsFrame._dragonKeyPressHooked = true
+        _G.InterfaceOptionsFrame:HookScript("OnHide", function()
+            if HasNativeKeyDownCVar() then
+                local on = GetNativeKeyDown()
+                KeyPressModule.applied = on
+                NotifyListeners(on)
+            end
+        end)
+    end
+end
+
+local function SetNativeKeyDown(enabled)
+    local on = enabled and true or false
+    local valStr = on and "1" or "0"
+    if SetCVar then
+        -- Pass "ACTION_BUTTON_USE_KEY_DOWN" as 3rd arg so WoW 5.4.8 fires CVAR_UPDATE
+        -- and ActionButton_OnEvent switches RegisterForClicks("AnyDown"/"AnyUp") immediately.
+        pcall(SetCVar, "ActionButtonUseKeyDown", valStr, "ACTION_BUTTON_USE_KEY_DOWN")
+    end
+    KeyPressModule.applied = on
+    SyncBlizzardCheckbox(on)
+    NotifyListeners(on)
 end
 
 local function Enable()
@@ -394,7 +468,11 @@ local function Refresh()
     if HasNativeKeyDownCVar() then
         -- On MoP 5.4.8+, WoW natively handles key-down casting via ActionButtonUseKeyDown.
         -- Never overwrite the user's existing CVar on login/profile refresh; mirror it instead.
-        KeyPressModule.applied = GetNativeKeyDown()
+        owner:RegisterEvent("CVAR_UPDATE")
+        HookBlizzardCheckbox()
+        local on = GetNativeKeyDown()
+        KeyPressModule.applied = on
+        NotifyListeners(on)
         return
     end
     if InCombatLockdown() then
@@ -429,8 +507,15 @@ local function SetKeyPressState(enabled)
     end
 end
 
-owner:SetScript("OnEvent", function(self, event)
-    if event == "UPDATE_BINDINGS" then
+owner:SetScript("OnEvent", function(self, event, arg1)
+    if event == "CVAR_UPDATE" then
+        if arg1 == "ACTION_BUTTON_USE_KEY_DOWN" or arg1 == "ActionButtonUseKeyDown" then
+            local on = GetNativeKeyDown()
+            KeyPressModule.applied = on
+            SyncBlizzardCheckbox(on)
+            NotifyListeners(on)
+        end
+    elseif event == "UPDATE_BINDINGS" then
         Rebuild()
     elseif event == "PLAYER_REGEN_ENABLED" then
         self:UnregisterEvent("PLAYER_REGEN_ENABLED")

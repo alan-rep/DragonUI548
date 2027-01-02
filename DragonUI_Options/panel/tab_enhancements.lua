@@ -160,7 +160,7 @@ local function BuildEnhancementsTab(scroll)
 
     C:AddDescription(kpSection, LO["Fires action bar abilities the instant you press a key instead of when you release it, shaving reaction-time latency. Most useful for interrupts, dispels, and PvP."])
 
-    C:AddToggle(kpSection, {
+    local kpToggle = C:AddToggle(kpSection, {
         label = LO["Enable Key Press"],
         desc = LO["Fire abilities on key press instead of key release."],
         getFunc = function()
@@ -177,6 +177,13 @@ local function BuildEnhancementsTab(scroll)
         end,
         requiresReload = false,
     })
+
+    addon._OnKeyPressCVarChanged = function(on)
+        if kpToggle and kpToggle.SetValue and kpToggle.frame and kpToggle.frame:IsVisible()
+            and Panel and Panel.currentTab == "enhancements" then
+            kpToggle:SetValue(on and true or false)
+        end
+    end
 
     -- ====================================================================
     -- ITEM QUALITY BORDERS
