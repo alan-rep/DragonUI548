@@ -372,9 +372,8 @@ local function BuildGeneralTab(scroll)
     C:AddDescription(about, LO["Port for MoP 5.4.8, based on the original DragonUI addon by NeticSoul."])
     C:AddDescription(about, LO["GitHub (select and Ctrl+C to copy):"])
     C:AddCopyableText(about, "https://github.com/alan-rep/DragonUI548")
-    local goldIcon = "|TInterface\\MoneyFrame\\UI-GoldIcon:14:14:0:-1|t"
     local mailIcon = "|TInterface\\Minimap\\Tracking\\Mailbox:15:15:0:-2|t"
-    C:AddDescription(about, goldIcon .. " " .. mailIcon .. "  " .. LO["In-game support (Stormstout):"])
+    C:AddDescription(about, mailIcon .. "  " .. LO["In-game support (Stormstout):"])
     local supportRow = C:AddRow(about)
     local allianceIcon = "|TInterface\\AddOns\\DragonUI\\Textures\\UnitFrames\\pvpforever:18:16:0:-2:256:128:80:128:0:54|t"
     local hordeIcon = "|TInterface\\AddOns\\DragonUI\\Textures\\UnitFrames\\pvpforever:18:16:0:-2:256:128:130:178:0:54|t"
