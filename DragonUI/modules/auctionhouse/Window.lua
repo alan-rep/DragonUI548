@@ -671,6 +671,40 @@ local function createWindow()
     if buy and buy.ResetSearch then pcall(buy.ResetSearch) end
   end)
 
+  -- Click-outside-to-unfocus for every EditBox inside the Auction House (Buy search/filter boxes,
+  -- Sell quantity/price inputs, and embedded Auctionator inputs). Runs only while AH.frame is shown
+  -- and uses rising-edge mouse detection so clicks pass through normally without being swallowed
+  -- and dragging a text selection out of an input does not clear focus.
+  local focusWatcher = CreateFrame("Frame", nil, f)
+  local wasMouseDown = false
+  local function isAHInput(widget)
+    if not widget or not widget.GetParent then return false end
+    local cur = widget
+    for _ = 1, 20 do
+      if not cur then return false end
+      if cur == f or cur == _G.AuctionFrame then return true end
+      cur = cur:GetParent()
+    end
+    return false
+  end
+  focusWatcher:SetScript("OnUpdate", function()
+    local isDown = IsMouseButtonDown("LeftButton") or IsMouseButtonDown("RightButton")
+    if isDown and not wasMouseDown then
+      local focus = GetCurrentKeyBoardFocus and GetCurrentKeyBoardFocus()
+      if focus and isAHInput(focus) and not focus:IsMouseOver() then
+        focus:ClearFocus()
+      end
+    end
+    wasMouseDown = isDown
+  end)
+  f:HookScript("OnHide", function()
+    wasMouseDown = false
+    local focus = GetCurrentKeyBoardFocus and GetCurrentKeyBoardFocus()
+    if focus and isAHInput(focus) then
+      focus:ClearFocus()
+    end
+  end)
+
   -- Per-window scaling via NE.scale (mode: ui / none / custom; options tab > Window Scaling).
   -- DEFAULTS["auctionhouse"] is "ui" = a plain SetScale(1.0), i.e. exactly what this window did
   -- before it had a setting.
