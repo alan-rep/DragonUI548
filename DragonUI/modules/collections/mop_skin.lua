@@ -748,6 +748,19 @@ local function buildRebuffedCollections()
         closeBtn:SetFrameLevel((frame:GetFrameLevel() or 1) + 22)
     end
 
+    if addon.MakeFrameMovable then
+        addon.MakeFrameMovable(frame)
+    end
+    if addon.AttachFrameDragHandle and not frame._duiTitleDrag then
+        local titleDrag = CreateFrame("Frame", nil, frame)
+        titleDrag:SetPoint("TOPLEFT", rcChrome, "TOPLEFT", 56, 0)
+        titleDrag:SetPoint("TOPRIGHT", rcChrome, "TOPRIGHT", -26, 0)
+        titleDrag:SetHeight(24)
+        titleDrag:SetFrameLevel((frame:GetFrameLevel() or 1) + 20)
+        addon.AttachFrameDragHandle(titleDrag, frame)
+        frame._duiTitleDrag = titleDrag
+    end
+
     polishRebuffedCollections()
 
     frame:HookScript("OnShow", function()

@@ -166,6 +166,7 @@ local LOGIN_FRAMES = {
     { "ColorPickerFrame" },
     { "ChannelFrame" },
     { "RaidParentFrame" },
+    { "RebuffedCollectionsFrame" },
 }
 
 -- Load-on-Demand Blizzard UIs hooked on ADDON_LOADED.
@@ -227,6 +228,9 @@ boot:SetScript("OnEvent", function(_, event, addonName)
         local list = LOD_FRAMES[addonName]
         if list then
             applyList(list)
+        end
+        if _G.RebuffedCollectionsFrame then
+            makeMovable("RebuffedCollectionsFrame")
         end
     elseif event == "PLAYER_REGEN_ENABLED" then
         for fName, handles in pairs(pendingCombat) do
