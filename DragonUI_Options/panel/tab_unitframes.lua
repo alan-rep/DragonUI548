@@ -215,13 +215,14 @@ end
 local activeSubTab = "player"
 
 local subTabs = {
-    { key = "player",  label = LO["Player"] },
-    { key = "target",  label = LO["Target"] },
-    { key = "focus",   label = LO["Focus"] },
-    { key = "pet",     label = LO["Pet"] },
-    { key = "tot",     label = LO["ToT / ToF"] },
-    { key = "party",   label = LO["Party"] },
-    { key = "boss",    label = LO["Boss"] },
+    { key = "player",      label = LO["Player"] },
+    { key = "target",      label = LO["Target"] },
+    { key = "focus",       label = LO["Focus"] },
+    { key = "pet",         label = LO["Pet"] },
+    { key = "tot",         label = LO["ToT / ToF"] },
+    { key = "party",       label = LO["Party"] },
+    { key = "boss",        label = LO["Boss"] },
+    { key = "portrait_cc", label = LO["Portrait CC"] },
 }
 
 -- Search navigation sub-tab setter.
@@ -946,18 +947,165 @@ local function BuildBossSection(scroll)
     })
 end
 
+local function BuildPortraitCCSection(scroll)
+    local PCC_DB = "modules.portrait_cc"
+    local function RefreshPortraitCC()
+        if addon.RefreshPortraitCCSystem then
+            addon.RefreshPortraitCCSystem()
+        end
+    end
+    local function IsDisabled()
+        return C:GetDBValue(PCC_DB .. ".enabled") == false
+    end
+    local function IsTimerDisabled()
+        return IsDisabled() or C:GetDBValue(PCC_DB .. ".showTimer") == false
+    end
+
+    if Panel and Panel.frame and not Panel._portraitCCHideHooked then
+        Panel._portraitCCHideHooked = true
+        Panel.frame:HookScript("OnHide", function()
+            if addon.PortraitCCModule and addon.PortraitCCModule.IsTestMode and addon.PortraitCCModule.IsTestMode() then
+                addon.PortraitCCModule.SetTestMode(false)
+            end
+        end)
+    end
+
+    local s = C:AddSection(scroll, LO["Portrait CC"])
+    C:AddDescription(s, LO["Show crowd control and major cooldown icons on unit frame portraits."])
+
+    local topRow = C:AddRow(s)
+    C:AddToggle(topRow, {
+        label = LO["Enable Portrait CC"],
+        dbPath = PCC_DB .. ".enabled",
+        callback = function()
+            RefreshPortraitCC()
+            Panel:SelectTab("unitframes")
+        end,
+    })
+    C:AddToggle(topRow, {
+        label = LO["Test Mode"],
+        desc = LO["Preview circular portrait icons and timers on visible unit frames."],
+        getFunc = function()
+            return addon.PortraitCCModule and addon.PortraitCCModule.IsTestMode and addon.PortraitCCModule.IsTestMode() or false
+        end,
+        setFunc = function(val)
+            if addon.PortraitCCModule and addon.PortraitCCModule.SetTestMode then
+                addon.PortraitCCModule.SetTestMode(val)
+            end
+        end,
+        disabled = IsDisabled,
+    })
+
+    local framesSec = C:AddSection(scroll, LO["Unit Frames"])
+    local fRow = C:AddRow(framesSec)
+    C:AddToggle(fRow, { label = LO["Player"], dbPath = PCC_DB .. ".showPlayer", disabled = IsDisabled, callback = RefreshPortraitCC })
+    C:AddToggle(fRow, { label = LO["Target"], dbPath = PCC_DB .. ".showTarget", disabled = IsDisabled, callback = RefreshPortraitCC })
+    C:AddToggle(fRow, { label = LO["Focus"],  dbPath = PCC_DB .. ".showFocus",  disabled = IsDisabled, callback = RefreshPortraitCC })
+    C:AddToggle(fRow, { label = LO["Party"],  dbPath = PCC_DB .. ".showParty",  disabled = IsDisabled, callback = RefreshPortraitCC })
+
+    local styleSec = C:AddSection(scroll, LO["Timers"])
+    local swRow = C:AddRow(styleSec)
+    C:AddToggle(swRow, {
+        label = LO["Show Cooldown Swipe"],
+        dbPath = PCC_DB .. ".showSwipe",
+        disabled = IsDisabled,
+        callback = RefreshPortraitCC,
+    })
+    C:AddToggle(swRow, {
+        label = LO["Show Cooldown Text"],
+        dbPath = PCC_DB .. ".showTimer",
+        disabled = IsDisabled,
+        callback = function()
+            RefreshPortraitCC()
+            Panel:SelectTab("unitframes")
+        end,
+    })
+
+    local fontRow = C:AddRow(styleSec)
+    C:AddDropdown(fontRow, {
+        label = LO["Font"],
+        dbPath = PCC_DB .. ".timerFont",
+        values = {
+            teen_bold = LO["Teen Bold (NC)"],
+            primary   = LO["Primary Font"],
+            actionbar = LO["Actionbar Font"],
+            narrow    = LO["Narrow Font"],
+            arial     = LO["Arial Font"],
+            roboto    = LO["Roboto Condensed"],
+            system    = LO["System Font"],
+        },
+        width = 180,
+        disabled = IsTimerDisabled,
+        callback = RefreshPortraitCC,
+    })
+    C:AddDropdown(fontRow, {
+        label = LO["Timer Color"],
+        dbPath = PCC_DB .. ".timerColorMode",
+        values = {
+            white      = LO["White"],
+            category   = LO["Category Color"],
+            redToGreen = LO["Timer Red-to-Green"],
+            nc_green   = LO["NameplateCooldowns Green"],
+            yellow     = LO["Yellow"],
+        },
+        width = 200,
+        disabled = IsTimerDisabled,
+        callback = RefreshPortraitCC,
+    })
+
+    local sizeRow = C:AddRow(styleSec)
+    C:AddSlider(sizeRow, {
+        label = LO["Font Size"],
+        dbPath = PCC_DB .. ".timerFontSize",
+        min = 8, max = 28, step = 1, width = 180,
+        disabled = IsTimerDisabled,
+        callback = RefreshPortraitCC,
+    })
+    C:AddSlider(sizeRow, {
+        label = LO["Decimal Threshold (s)"],
+        dbPath = PCC_DB .. ".timerDecimalThreshold",
+        min = 0, max = 10, step = 1, width = 180,
+        disabled = IsTimerDisabled,
+        callback = RefreshPortraitCC,
+    })
+
+    local catSec = C:AddSection(scroll, LO["Tracked Categories"])
+    C:AddDescription(catSec, LO["Higher priority categories take precedence when multiple effects are active (Immunity > CC > Interrupt > Spell Immunity > Defensive > Disarm > Offensive > Root > Snare)."])
+    local catDefs = {
+        { key = "immunity",      label = LO["Cat_immunity"] },
+        { key = "cc",            label = LO["Cat_cc"] },
+        { key = "interrupt",     label = LO["Cat_interrupt"] },
+        { key = "spellimmunity", label = LO["Cat_spellimmunity"] },
+        { key = "defensive",     label = LO["Cat_defensive"] },
+        { key = "disarm",        label = LO["Cat_disarm"] },
+        { key = "offensive",     label = LO["Cat_offensive"] },
+        { key = "root",          label = LO["Cat_root"] },
+        { key = "snare",         label = LO["Cat_snare"] },
+    }
+    local catRow = C:AddRow(catSec, { layout = "Flow" })
+    for _, entry in ipairs(catDefs) do
+        C:AddToggle(catRow, {
+            label = entry.label,
+            dbPath = PCC_DB .. ".categories." .. entry.key,
+            disabled = IsDisabled,
+            callback = RefreshPortraitCC,
+        })
+    end
+end
+
 -- ============================================================================
 -- SUB-TAB DISPATCH
 -- ============================================================================
 
 local subTabBuilders = {
-    player = BuildPlayerSection,
-    target = BuildTargetSection,
-    focus  = BuildFocusSection,
-    pet    = BuildPetSection,
-    tot    = BuildToTSection,
-    party  = BuildPartySection,
-    boss   = BuildBossSection,
+    player      = BuildPlayerSection,
+    target      = BuildTargetSection,
+    focus       = BuildFocusSection,
+    pet         = BuildPetSection,
+    tot         = BuildToTSection,
+    party       = BuildPartySection,
+    boss        = BuildBossSection,
+    portrait_cc = BuildPortraitCCSection,
 }
 
 -- Combo points live on the player and the target at once, so they sit above the per-frame sub-tabs too.

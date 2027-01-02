@@ -1001,6 +1001,30 @@ local defaults = {
                     font_size = 11,
                 }
             },
+            portrait_cc = {
+                enabled = true,
+                showPlayer = true,
+                showTarget = true,
+                showFocus = true,
+                showParty = true,
+                showSwipe = true,
+                showTimer = true,
+                timerFont = "teen_bold", -- "system" | "primary" | "actionbar" | "narrow" | "arial" | "roboto" | "teen_bold"
+                timerFontSize = 16,
+                timerColorMode = "white", -- "white" | "category" | "redToGreen" | "nc_green" | "yellow"
+                timerDecimalThreshold = 3,
+                categories = {
+                    immunity = true,
+                    cc = true,
+                    interrupt = true,
+                    spellimmunity = true,
+                    defensive = true,
+                    disarm = true,
+                    offensive = true,
+                    root = true,
+                    snare = false,
+                },
+            },
             rage_indicator = {
                 enabled = true, -- Tint action button icons by range and usability
                 oor_color = { r = 0.8, g = 0.2, b = 0.2 }, -- out of range

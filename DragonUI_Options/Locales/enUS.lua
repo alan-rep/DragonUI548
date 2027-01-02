@@ -2045,3 +2045,14 @@ L["Fade In on Reveal"] = true
 L["Smoothly fade nameplates in when they appear instead of popping in instantly."] = true
 L["Fade-In Duration (s)"] = true
 L["How long nameplates take to fade in when revealed (seconds)."] = true
+
+-- Portrait CC
+L["Portrait CC"] = true
+L["Show crowd control and major cooldown icons on unit frame portraits."] = true
+L["Enable Portrait CC"] = true
+L["Test Mode"] = true
+L["Preview circular portrait icons and timers on visible unit frames."] = true
+L["Category Color"] = true
+L["Yellow"] = true
+L["Tracked Categories"] = true
+L["Higher priority categories take precedence when multiple effects are active (Immunity > CC > Interrupt > Spell Immunity > Defensive > Disarm > Offensive > Root > Snare)."] = true
