@@ -915,7 +915,20 @@ function Controls:AddDropdown(parent, opts)
     end
     local dd = AceGUI:Create("Dropdown")
     dd:SetLabel(NormalizeText(opts.label, "Select"))
-    dd:SetList(NormalizeDropdownValues(opts.values))
+    local normalized = NormalizeDropdownValues(opts.values)
+    if type(opts.order) == "table" then
+        dd:SetList({})
+        for _, key in ipairs(opts.order) do
+            if normalized[key] ~= nil then
+                dd:AddItem(key, normalized[key])
+            end
+        end
+    else
+        dd:SetList(normalized)
+    end
+    if opts.maxHeight and dd.pullout and dd.pullout.SetMaxHeight then
+        dd.pullout:SetMaxHeight(opts.maxHeight)
+    end
     if opts.width then dd:SetWidth(opts.width) end
 
     local val

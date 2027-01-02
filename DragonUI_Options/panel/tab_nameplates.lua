@@ -1975,7 +1975,110 @@ local function BuildQuestSubTab(scroll)
     AddIconRow(ptrS, function() return "pointer" end)
 end
 
+local CUSTOM_OVERRIDE_KEY = "__custom__"
+local pendingOverrideSelection = nil
 local pendingOverrideSpellId = ""
+
+local function CollectSpellbookOverrideChoices(existingOverrides)
+    local values = {}
+    local order = {}
+    local entries = {}
+    local seenId = {}
+    local nameCount = {}
+
+    local function AddSpell(spellID, fallbackName, fallbackIcon)
+        spellID = tonumber(spellID)
+        if not spellID or spellID <= 0 or seenId[spellID] then return end
+        if type(existingOverrides) == "table"
+            and (existingOverrides[tostring(spellID)] ~= nil or existingOverrides[spellID] ~= nil) then
+            return
+        end
+        local name, _, icon = GetSpellInfo and GetSpellInfo(spellID)
+        name = name or fallbackName
+        if not name or name == "" then return end
+        icon = icon or fallbackIcon or "Interface\\Icons\\INV_Misc_QuestionMark"
+        seenId[spellID] = true
+        nameCount[name] = (nameCount[name] or 0) + 1
+        entries[#entries + 1] = { id = spellID, name = name, icon = icon }
+    end
+
+    local getName = GetSpellBookItemName or GetSpellName
+    local numTabs = GetNumSpellTabs and GetNumSpellTabs() or 0
+    for tab = 1, numTabs do
+        local _, _, offset, numSlots, isGuild, offSpecID = GetSpellTabInfo(tab)
+        if not isGuild and (offSpecID == nil or offSpecID == 0) then
+            local startSlot = (offset or 0) + 1
+            local endSlot = (offset or 0) + (numSlots or 0)
+            for slot = startSlot, endSlot do
+                local skillType, actionID
+                if GetSpellBookItemInfo then
+                    skillType, actionID = GetSpellBookItemInfo(slot, "spell")
+                end
+                if skillType == "FLYOUT" and actionID and GetFlyoutInfo and GetFlyoutSlotInfo then
+                    local _, _, numFlyoutSlots, isKnown = GetFlyoutInfo(actionID)
+                    if isKnown and numFlyoutSlots and numFlyoutSlots > 0 then
+                        for i = 1, numFlyoutSlots do
+                            local fSpellID, _, fKnown, fName = GetFlyoutSlotInfo(actionID, i)
+                            if fKnown and fSpellID and not (IsPassiveSpell and IsPassiveSpell(fSpellID)) then
+                                AddSpell(fSpellID, fName)
+                            end
+                        end
+                    end
+                elseif skillType ~= "FUTURESPELL" and not (IsPassiveSpell and IsPassiveSpell(slot, "spell")) then
+                    local sName = getName and getName(slot, "spell")
+                    local sLink = GetSpellLink and GetSpellLink(slot, "spell")
+                    local sId = (sLink and tonumber(sLink:match("spell:(%d+)"))) or actionID
+                    local sIcon = GetSpellTexture and GetSpellTexture(slot, "spell")
+                    if sId then
+                        AddSpell(sId, sName, sIcon)
+                    end
+                end
+            end
+        end
+    end
+
+    if HasPetSpells then
+        local numPet = HasPetSpells()
+        if type(numPet) == "number" and numPet > 0 then
+            for slot = 1, numPet do
+                if not (IsPassiveSpell and IsPassiveSpell(slot, "pet")) then
+                    local sName = getName and getName(slot, "pet")
+                    local sLink = GetSpellLink and GetSpellLink(slot, "pet")
+                    local _, actionID
+                    if GetSpellBookItemInfo then
+                        _, actionID = GetSpellBookItemInfo(slot, "pet")
+                    end
+                    local sId = (sLink and tonumber(sLink:match("spell:(%d+)"))) or actionID
+                    local sIcon = GetSpellTexture and GetSpellTexture(slot, "pet")
+                    if sId then
+                        AddSpell(sId, sName, sIcon)
+                    end
+                end
+            end
+        end
+    end
+
+    table.sort(entries, function(a, b)
+        local la, lb = string.lower(a.name), string.lower(b.name)
+        if la ~= lb then return la < lb end
+        return a.id < b.id
+    end)
+
+    for _, entry in ipairs(entries) do
+        local key = tostring(entry.id)
+        local label = string.format("|T%s:14:14:0:0:64:64:4:60:4:60|t %s", entry.icon, entry.name)
+        if nameCount[entry.name] and nameCount[entry.name] > 1 then
+            label = label .. " (" .. entry.id .. ")"
+        end
+        values[key] = label
+        order[#order + 1] = key
+    end
+
+    values[CUSTOM_OVERRIDE_KEY] = (LO["Spell ID"] or "Spell ID") .. "..."
+    order[#order + 1] = CUSTOM_OVERRIDE_KEY
+
+    return values, order
+end
 
 local function BuildDebuffsSubTab(scroll)
     C:AddSpacer(scroll)
@@ -2851,51 +2954,101 @@ local function BuildDebuffsSubTab(scroll)
             -- Per-spell overrides
             local ovSec = C:AddSection(parent, LO["Per-Spell Overrides"])
             C:AddDescription(ovSec, LO["PerSpellOverridesDesc"])
+            local overrides = C:GetDBValue(ADV_DB .. ".spellOverrides")
+            local function RebuildOverridesKeepingScroll()
+                RefreshNameplates()
+                if not Panel or not Panel.SelectTab then return end
+                local savedScroll = Panel.scrollWidget and Panel.scrollWidget.scrollbar
+                    and Panel.scrollWidget.scrollbar:GetValue() or 0
+                Panel:SelectTab("nameplates")
+                if savedScroll > 0 and Panel.scrollWidget and Panel.scrollWidget.scrollbar then
+                    Panel.scrollWidget.scrollbar:SetValue(savedScroll)
+                    Panel.scrollWidget:SetScroll(savedScroll)
+                end
+            end
+
+            local spellValues, spellOrder = {}, {}
+            if not (Panel and Panel.indexing) then
+                spellValues, spellOrder = CollectSpellbookOverrideChoices(overrides)
+                if pendingOverrideSelection and pendingOverrideSelection ~= CUSTOM_OVERRIDE_KEY
+                    and spellValues[pendingOverrideSelection] == nil then
+                    pendingOverrideSelection = nil
+                end
+            end
+
             local addRow = C:AddRow(ovSec)
             local overrideSpellBox
             local function CommitSpellOverride(rawText)
-                local text = rawText
-                if (not text or text == "") and overrideSpellBox and overrideSpellBox.GetText then
-                    text = overrideSpellBox:GetText()
+                local id
+                if rawText ~= nil or pendingOverrideSelection == CUSTOM_OVERRIDE_KEY then
+                    local text = rawText
+                    if (not text or text == "") and overrideSpellBox and overrideSpellBox.GetText then
+                        text = overrideSpellBox:GetText()
+                    end
+                    if not text or text == "" then
+                        text = pendingOverrideSpellId
+                    end
+                    local digits = type(text) == "string" and text:match("%d+") or tostring(text or "")
+                    id = tonumber(digits)
+                elseif pendingOverrideSelection then
+                    id = tonumber(pendingOverrideSelection)
                 end
-                if not text or text == "" then
-                    text = pendingOverrideSpellId
-                end
-                local digits = type(text) == "string" and text:match("%d+") or tostring(text or "")
-                local id = tonumber(digits)
                 if not id or id <= 0 then return end
                 local key = tostring(id)
-                local overrides = C:GetDBValue(ADV_DB .. ".spellOverrides")
-                if type(overrides) ~= "table" then
-                    overrides = {}
-                    C:SetDBValue(ADV_DB .. ".spellOverrides", overrides)
+                local tbl = C:GetDBValue(ADV_DB .. ".spellOverrides")
+                if type(tbl) ~= "table" then
+                    tbl = {}
+                    C:SetDBValue(ADV_DB .. ".spellOverrides", tbl)
                 end
                 -- Normalize any legacy numeric key into string key so dbPath lookups match
-                if overrides[id] ~= nil and overrides[key] == nil then
-                    overrides[key] = overrides[id]
-                    overrides[id] = nil
+                if tbl[id] ~= nil and tbl[key] == nil then
+                    tbl[key] = tbl[id]
+                    tbl[id] = nil
                 end
-                if not overrides[key] then
-                    overrides[key] = { mode = "show", scale = 1.0, glow = "inherit", row = "inherit", priority = 0 }
+                if not tbl[key] then
+                    tbl[key] = { mode = "show", scale = 1.0, glow = "inherit", row = "inherit", priority = 0 }
                 end
                 pendingOverrideSpellId = ""
-                RefreshNameplates()
-                RebuildAuraUI()
+                pendingOverrideSelection = nil
+                RebuildOverridesKeepingScroll()
             end
-            overrideSpellBox = C:AddEditBox(addRow, {
-                label = LO["Spell ID"],
-                getFunc = function() return pendingOverrideSpellId end,
-                setFunc = function(v) pendingOverrideSpellId = v or "" end,
-                callback = function(v) CommitSpellOverride(v) end,
+
+            C:AddDropdown(addRow, {
+                label = LO["Spell"],
+                values = spellValues,
+                order = spellOrder,
+                width = 240,
+                maxHeight = 320,
+                getFunc = function() return pendingOverrideSelection end,
+                setFunc = function(v)
+                    local wasCustom = (pendingOverrideSelection == CUSTOM_OVERRIDE_KEY)
+                    pendingOverrideSelection = v
+                    if v ~= CUSTOM_OVERRIDE_KEY then
+                        pendingOverrideSpellId = ""
+                    end
+                    if wasCustom ~= (v == CUSTOM_OVERRIDE_KEY) then
+                        RebuildOverridesKeepingScroll()
+                    end
+                end,
                 disabled = IsDebuffsDisabled,
             })
+
+            if (Panel and Panel.indexing) or pendingOverrideSelection == CUSTOM_OVERRIDE_KEY then
+                overrideSpellBox = C:AddEditBox(addRow, {
+                    label = LO["Spell ID"],
+                    width = 140,
+                    getFunc = function() return pendingOverrideSpellId end,
+                    setFunc = function(v) pendingOverrideSpellId = v or "" end,
+                    callback = function(v) CommitSpellOverride(v) end,
+                    disabled = IsDebuffsDisabled,
+                })
+            end
+
             C:AddButton(addRow, {
                 label = LO["Add Override"],
                 disabled = IsDebuffsDisabled,
                 callback = function() CommitSpellOverride() end,
             })
-
-            local overrides = C:GetDBValue(ADV_DB .. ".spellOverrides")
             if type(overrides) == "table" then
                 -- Migrate any legacy numeric keys to string keys so GetDBValue/SetDBValue stay in sync
                 local toMigrate = {}
@@ -2972,8 +3125,7 @@ local function BuildDebuffsSubTab(scroll)
                         callback = function()
                             overrides[key] = nil
                             overrides[sid] = nil
-                            RefreshNameplates()
-                            RebuildAuraUI()
+                            RebuildOverridesKeepingScroll()
                         end,
                     })
                 end

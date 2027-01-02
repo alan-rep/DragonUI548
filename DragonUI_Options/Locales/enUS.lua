@@ -1918,6 +1918,7 @@ L["Show on Neutral"] = true
 L["Show on Players"] = true
 L["ShowInterruptsDesc"] = "Track spell interrupts from the combat log and display school lockouts as debuff icons on enemy nameplates."
 L["Simple Mode (1 Line)"] = true
+L["Spell"] = true
 L["Spell ID"] = true
 L["Stack Font Size"] = true
 L["Stacks & Swipe"] = true
