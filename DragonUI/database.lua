@@ -1157,7 +1157,7 @@ local defaults = {
                 debuffIconSize = 24, -- debuff icon size in pixels
                 showDebuffCooldown = true, -- show remaining debuff time text on icons
                 debuffCooldownSwipe = true, -- also show a radial cooldown swipe on debuff icons
-                debuffCooldownSwipeStyle = "squareSwirl", -- "vertical" | "pie" | "squareSwirl"
+                debuffCooldownSwipeStyle = "squareSwirlClean", -- "vertical" | "pie" | "squareSwirl" | "squareSwirlClean"
                 debuffCooldownFontSize = 13, -- font size for debuff remaining time text (retail: 0.55 of the icon)
                 debuffCooldownFont = "system", -- "system" | "primary" | "roboto" | "teen_bold" | "actionbar" | "narrow" | "arial"
                 debuffCooldownColorMode = "white", -- "white" | "nc_green" | "redToGreen"
@@ -1226,7 +1226,7 @@ local defaults = {
                     timerAnchor = "CENTER",
                     timerOffsetX = 0,
                     timerOffsetY = 0,
-                    timerDecimalThreshold = 3, -- show decimals under N seconds (0 = never)
+                    timerDecimalThreshold = 0, -- show decimals under N seconds (0 = never)
                     timerDecimalPrecision = 1, -- 0, 1, or 2
                     timerMaxDuration = 600, -- hide timer text if remaining > N sec (0 = no cap)
                     timerColorMode = "white", -- "white" | "redToGreen" | "nc_green"
@@ -1242,7 +1242,7 @@ local defaults = {
                     stackOffsetY = -1,
                     -- Cooldown swipe
                     showSwipe = true,
-                    swipeStyle = "radial", -- "vertical" | "radial" | "edge"
+                    swipeStyle = "radial_clean", -- "vertical" | "radial" | "radial_clean" | "edge"
                     swipeAlpha = 0.80,
                     swipeTargetOnly = false,
                     -- Expiration animations
@@ -1253,12 +1253,12 @@ local defaults = {
                     fadeThreshold = 3.0,
                     fadeMinAlpha = 0.35,
                     -- Glows
-                    glowStyle = "border", -- "none" | "border" | "pixel" | "shine" | "button" | "proc"
+                    glowStyle = "border", -- "none" | "border" | "pixel" | "shine" | "proc"
                     glowPulse = true,
                     glowColorMode = "category", -- "default" | "type" | "category"
                     glowCustomColor = { r = 1.0, g = 0.82, b = 0.0 },
                     dispelGlowEnabled = true,
-                    dispelGlowStyle = "button", -- "border" | "pixel" | "shine" | "button" | "proc"
+                    dispelGlowStyle = "same", -- "same" | "border" | "pixel" | "shine" | "proc"
                     dispelGlowColor = { r = 0.2, g = 0.85, b = 1.0 },
                     -- Interrupts (simulated debuffs via CLEU SPELL_INTERRUPT)
                     interruptsEnabled = true,

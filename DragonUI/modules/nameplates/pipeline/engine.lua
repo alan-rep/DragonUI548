@@ -1279,6 +1279,9 @@ end
 function addon:RefreshNameplates()
     if InCombatLockdown() and addon.CombatQueue then
         addon.CombatQueue:Add("nameplates_refresh", RunNameplatesRefresh)
+        if NP.module.applied and NP.config.IsModuleEnabled() then
+            E.QueueMass(CB.OnUpdateAuras)
+        end
         return
     end
     RunNameplatesRefresh()

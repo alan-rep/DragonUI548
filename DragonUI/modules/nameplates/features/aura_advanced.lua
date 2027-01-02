@@ -594,6 +594,10 @@ local function ApplyIconGlow(icon, style, r, g, b, pulse)
         return
     end
 
+    if style == "button" then
+        style = "border"
+    end
+
     local w = icon:GetWidth() or 24
     local h = icon:GetHeight() or 24
     local glowKey = format("%s:%d:%d:%.2f:%.2f:%.2f:%s", style, floor(w + 0.5), floor(h + 0.5), r, g, b, tostring(pulse == true))
@@ -1397,8 +1401,16 @@ function ADV.SyncPlate(plateData, unit, guid)
 
         -- Glow (Dispel glow overrides category glow when enabled)
         if aura.canDispel and adv.dispelGlowEnabled then
-            local gr, gg, gb = ResolveGlowColor(aura, cfg, adv, true)
-            ApplyIconGlow(icon, adv.dispelGlowStyle or "border", gr, gg, gb, adv.glowPulse)
+            local dStyle = adv.dispelGlowStyle
+            if not dStyle or dStyle == "same" then
+                dStyle = adv.glowStyle
+            end
+            if dStyle and dStyle ~= "none" then
+                local gr, gg, gb = ResolveGlowColor(aura, cfg, adv, true)
+                ApplyIconGlow(icon, dStyle, gr, gg, gb, adv.glowPulse)
+            else
+                ApplyIconGlow(icon, "none")
+            end
         elseif aura.wantGlow and adv.glowStyle and adv.glowStyle ~= "none" then
             local gr, gg, gb = ResolveGlowColor(aura, cfg, adv, false)
             ApplyIconGlow(icon, adv.glowStyle, gr, gg, gb, adv.glowPulse)
@@ -1635,7 +1647,6 @@ local SHOWCASE_STYLES = {
     { key = "border", label = "Border", spellId = 642 },
     { key = "pixel",  label = "Pixel",  spellId = 45438 },
     { key = "shine",  label = "Shine",  spellId = 31884 },
-    { key = "button", label = "Button", spellId = 33786 },
     { key = "proc",   label = "Proc",   spellId = 115078 },
 }
 local SHOWCASE_PALETTES = {
@@ -1665,7 +1676,7 @@ function ADV.ToggleGlowShowcase()
     end
     if not showcaseFrame then
         local f = CreateFrame("Frame", "DragonUIGlowShowcaseFrame", UIParent)
-        f:SetSize(440, 154)
+        f:SetSize(368, 154)
         f:SetPoint("CENTER", UIParent, "CENTER", 0, 120)
         f:SetFrameStrata("DIALOG")
         f:SetMovable(true)
@@ -1690,7 +1701,7 @@ function ADV.ToggleGlowShowcase()
         close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -2, -2)
 
         f.previewIcons = {}
-        local startX = 32
+        local startX = 33
         for i = 1, #SHOWCASE_STYLES do
             local st = SHOWCASE_STYLES[i]
             local icon = CreateFrame("Frame", nil, f)

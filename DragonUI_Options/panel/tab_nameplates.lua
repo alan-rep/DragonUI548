@@ -2174,10 +2174,22 @@ local function BuildDebuffsSubTab(scroll)
         desc = LO["Apply the default multi-row aura setup (your debuffs on top, CC & interrupts on the right, immunities & defensives on the left)."],
         disabled = IsDebuffsDisabled,
         callback = function()
-            if addon.ApplyNameplateAuraPreset then
-                addon:ApplyNameplateAuraPreset("advanced")
-            end
-            RebuildAuraUI()
+            StaticPopupDialogs["DRAGONUI_RESET_AURA_PRESET"] = StaticPopupDialogs["DRAGONUI_RESET_AURA_PRESET"] or {
+                text = LO["Reset all Advanced Aura settings to defaults?"],
+                button1 = LO["Yes"],
+                button2 = LO["No"],
+                OnAccept = function()
+                    if addon.ApplyNameplateAuraPreset then
+                        addon:ApplyNameplateAuraPreset("advanced")
+                    end
+                    RebuildAuraUI()
+                end,
+                timeout = 0,
+                whileDead = true,
+                hideOnEscape = true,
+                preferredIndex = 3,
+            }
+            StaticPopup_Show("DRAGONUI_RESET_AURA_PRESET")
         end,
     })
     C:AddButton(presetRow, {
@@ -2222,9 +2234,9 @@ local function BuildDebuffsSubTab(scroll)
             border = LO["Glow Border"],
             pixel = LO["Glow Pixel"],
             shine = LO["Glow Shine"],
-            button = LO["Glow Button"],
             proc = LO["Glow Proc"],
         }
+        local glowStyleOrder = { "none", "border", "pixel", "shine", "proc" }
 
         local anchorValues = {
             CENTER = LO["Center"],
@@ -2280,16 +2292,6 @@ local function BuildDebuffsSubTab(scroll)
                     end
                 end,
                 disabled = IsDebuffsDisabled,
-            })
-            C:AddButton(topRow, {
-                label = LO["Glow Showcase"],
-                desc = LO["GlowShowcaseDesc"],
-                disabled = IsDebuffsDisabled,
-                callback = function()
-                    if addon.Nameplates and addon.Nameplates.aura_advanced then
-                        addon.Nameplates.aura_advanced.ToggleGlowShowcase()
-                    end
-                end,
             })
 
             local r1 = C:AddRow(sec)
@@ -2771,24 +2773,57 @@ local function BuildDebuffsSubTab(scroll)
         end
 
         local function BuildAdvCategories(parent)
+            local function GetNormalizedGlowStyle()
+                local v = C:GetDBValue(ADV_DB .. ".glowStyle")
+                if v == "button" or not v then return "border" end
+                return v
+            end
+            local function GetNormalizedDispelGlowStyle()
+                local v = C:GetDBValue(ADV_DB .. ".dispelGlowStyle")
+                if v == "button" then return "border" end
+                return v or "same"
+            end
+            local function IsPulseGlowDisabled()
+                if IsDebuffsDisabled() then return true end
+                local g = GetNormalizedGlowStyle()
+                local dOn = C:GetDBValue(ADV_DB .. ".dispelGlowEnabled") == true
+                local d = GetNormalizedDispelGlowStyle()
+                local effD = (d == "same") and g or d
+                return (g ~= "border") and not (dOn and effD == "border")
+            end
+            local function IsGlowColorModeDisabled()
+                return IsDebuffsDisabled() or GetNormalizedGlowStyle() == "none"
+            end
+            local function IsGlowCustomColorDisabled()
+                return IsGlowColorModeDisabled() or (C:GetDBValue(ADV_DB .. ".glowColorMode") or "category") ~= "default"
+            end
+            local function IsDispelGlowOptsDisabled()
+                return IsDebuffsDisabled() or not C:GetDBValue(ADV_DB .. ".dispelGlowEnabled")
+            end
+
             local gSec = C:AddSection(parent, LO["Category Glows"])
             local g1 = C:AddRow(gSec)
             C:AddDropdown(g1, {
                 label = LO["Glow Style"],
-                dbPath = ADV_DB .. ".glowStyle",
                 values = glowStyleValues,
+                order = glowStyleOrder,
                 width = 180,
+                getFunc = GetNormalizedGlowStyle,
+                setFunc = function(val)
+                    C:SetDBValue(ADV_DB .. ".glowStyle", val)
+                end,
                 disabled = IsDebuffsDisabled,
-                callback = RefreshNameplates,
+                callback = RefreshDisabledStates,
             })
-            C:AddToggle(g1, {
+            Track(C:AddToggle(g1, {
                 label = LO["Pulse Glow"],
                 dbPath = ADV_DB .. ".glowPulse",
-                disabled = IsDebuffsDisabled,
+                disabled = IsPulseGlowDisabled,
                 callback = RefreshNameplates,
-            })
+            }), IsPulseGlowDisabled)
             C:AddButton(g1, {
                 label = LO["Glow Showcase"],
+                desc = LO["GlowShowcaseDesc"],
                 disabled = IsDebuffsDisabled,
                 callback = function()
                     if addon.Nameplates and addon.Nameplates.aura_advanced then
@@ -2798,24 +2833,25 @@ local function BuildDebuffsSubTab(scroll)
             })
 
             local g2 = C:AddRow(gSec)
-            C:AddDropdown(g2, {
+            Track(C:AddDropdown(g2, {
                 label = LO["Glow Color Mode"],
                 dbPath = ADV_DB .. ".glowColorMode",
                 values = {
-                    default = LO["Custom Color"],
-                    type = LO["Dispel Type"],
                     category = LO["PvP Category"],
+                    type = LO["Dispel Type"],
+                    default = LO["Custom Color"],
                 },
+                order = { "category", "type", "default" },
                 width = 180,
-                disabled = IsDebuffsDisabled,
-                callback = RefreshNameplates,
-            })
-            C:AddColorPicker(g2, {
+                disabled = IsGlowColorModeDisabled,
+                callback = RefreshDisabledStates,
+            }), IsGlowColorModeDisabled)
+            Track(C:AddColorPicker(g2, {
                 label = LO["Custom Glow Color"],
                 dbPath = ADV_DB .. ".glowCustomColor",
-                disabled = IsDebuffsDisabled,
+                disabled = IsGlowCustomColorDisabled,
                 callback = RefreshNameplates,
-            })
+            }), IsGlowCustomColorDisabled)
 
             local dSec = C:AddSection(parent, LO["Dispel & Purge Glow"])
             local d1 = C:AddRow(dSec)
@@ -2824,28 +2860,32 @@ local function BuildDebuffsSubTab(scroll)
                 desc = LO["DispelGlowDesc"],
                 dbPath = ADV_DB .. ".dispelGlowEnabled",
                 disabled = IsDebuffsDisabled,
-                callback = RefreshNameplates,
+                callback = RefreshDisabledStates,
             })
-            C:AddDropdown(d1, {
-                label = LO["Glow Style"],
-                dbPath = ADV_DB .. ".dispelGlowStyle",
+            Track(C:AddDropdown(d1, {
+                label = LO["Dispel Glow Style"],
                 values = {
+                    same = LO["Same as Glow Style"],
                     border = LO["Glow Border"],
                     pixel = LO["Glow Pixel"],
                     shine = LO["Glow Shine"],
-                    button = LO["Glow Button"],
                     proc = LO["Glow Proc"],
                 },
-                width = 160,
-                disabled = IsDebuffsDisabled,
-                callback = RefreshNameplates,
-            })
-            C:AddColorPicker(d1, {
+                order = { "same", "border", "pixel", "shine", "proc" },
+                width = 180,
+                getFunc = GetNormalizedDispelGlowStyle,
+                setFunc = function(val)
+                    C:SetDBValue(ADV_DB .. ".dispelGlowStyle", val)
+                end,
+                disabled = IsDispelGlowOptsDisabled,
+                callback = RefreshDisabledStates,
+            }), IsDispelGlowOptsDisabled)
+            Track(C:AddColorPicker(d1, {
                 label = LO["Dispel Glow Color"],
                 dbPath = ADV_DB .. ".dispelGlowColor",
-                disabled = IsDebuffsDisabled,
+                disabled = IsDispelGlowOptsDisabled,
                 callback = RefreshNameplates,
-            })
+            }), IsDispelGlowOptsDisabled)
 
             local iSec = C:AddSection(parent, LO["Interrupts as Debuffs"])
             local i1 = C:AddRow(iSec)
