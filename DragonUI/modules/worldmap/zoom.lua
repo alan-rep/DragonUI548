@@ -71,7 +71,9 @@ local function liftOverlay(overlay)
     overlayLevels[overlay] = overlay:GetFrameLevel() or 1
     overlayAlphas[overlay] = overlay:GetAlpha() or 1
     overlay:SetParent(WorldMapFrame)
-    overlay:SetFrameLevel(math.max(overlayLevels[overlay], (WORLDMAP_POI_FRAMELEVEL or 10) + 100))
+    overlay:SetFrameStrata(WM.IsWindowed() and "MEDIUM" or WorldMapFrame:GetFrameStrata())
+    local poiLevel = WORLDMAP_POI_FRAMELEVEL or 100
+    overlay:SetFrameLevel(math.min(math.max(overlayLevels[overlay], poiLevel + 5), poiLevel + 8))
 end
 
 -- In WoW 5.4.8, moving Zygor's overlay (whose markers force explicit FrameStrata) into a

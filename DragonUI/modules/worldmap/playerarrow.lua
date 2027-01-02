@@ -20,27 +20,64 @@ local function tick()
     arrow:SetRotation(now)
 end
 
-local function placeMarker(marker, scale)
+local function placeMarker(marker, scale, strata, level)
+    if not marker then return end
     -- Zoom hands these to the scroll child, which lacks the scale Blizzard's anchor offsets assume.
     marker:SetScale(WorldMapButton:GetEffectiveScale() / marker:GetParent():GetEffectiveScale())
     marker:SetSize(CORPSE_SIZE / scale, CORPSE_SIZE / scale)
-    -- Over the pins and the arrow, as retail: its stock level ties our pins and they bury it.
-    marker:SetFrameLevel(WORLDMAP_POI_FRAMELEVEL + 102)
+    marker:SetFrameStrata(strata)
+    -- Over the pins and the arrow, but below WM.border (WORLDMAP_POI_FRAMELEVEL + 10).
+    marker:SetFrameLevel(level)
 end
 
 -- WorldMapPlayer hangs off WorldMapButton, which carries the canvas scale; retail keeps pins one size.
--- The level is re-asserted here because a size toggle re-levels the button and leaves its children put.
+-- Strata and levels are re-asserted here because Blizzard's ResetFrameLevels / size toggles reset them.
 function WM.RefreshPlayerArrow()
-    if not arrow then return end
-    local scale = WM.canvasScale or 1
-    arrow:SetSize(SIZE / scale, SIZE / scale)
-    -- Where the client drew its own arrow: over the quest pins, which would bury it otherwise.
-    WorldMapPlayer:SetFrameLevel(WORLDMAP_POI_FRAMELEVEL + 100)
-    placeMarker(WorldMapCorpse, scale)
-    placeMarker(WorldMapDeathRelease, scale)
+    local strata = WM.IsWindowed() and "MEDIUM" or WorldMapFrame:GetFrameStrata()
+    local poiLevel = WORLDMAP_POI_FRAMELEVEL or 100
+
+    -- Keep party/raid blips above quest POIs but below the player arrow and WM.border.
+    for i = 1, MAX_PARTY_MEMBERS or 4 do
+        local pin = _G["WorldMapParty" .. i]
+        if pin then
+            pin:SetFrameStrata(strata)
+            pin:SetFrameLevel(poiLevel + 4)
+        end
+    end
+    for i = 1, MAX_RAID_MEMBERS or 40 do
+        local pin = _G["WorldMapRaid" .. i]
+        if pin then
+            pin:SetFrameStrata(strata)
+            pin:SetFrameLevel(poiLevel + 4)
+        end
+    end
+
+    if WorldMapPlayer then
+        WorldMapPlayer:SetFrameStrata(strata)
+        WorldMapPlayer:SetFrameLevel(poiLevel + 5)
+    end
+    for _, name in ipairs({ "PlayerArrowFrame", "PlayerArrowEffectFrame" }) do
+        local model = _G[name]
+        if model then
+            model:SetFrameStrata(strata)
+            model:SetFrameLevel(poiLevel + 5)
+        end
+    end
+
+    if arrow then
+        local scale = WM.canvasScale or 1
+        arrow:SetSize(SIZE / scale, SIZE / scale)
+        placeMarker(WorldMapCorpse, scale, strata, poiLevel + 7)
+        placeMarker(WorldMapDeathRelease, scale, strata, poiLevel + 7)
+    end
+
     -- A carried flag sits on its carrier, you included; under the arrow it would vanish.
-    for i = 1, NUM_WORLDMAP_FLAGS do
-        _G["WorldMapFlag" .. i]:SetFrameLevel(WORLDMAP_POI_FRAMELEVEL + 101)
+    for i = 1, NUM_WORLDMAP_FLAGS or 0 do
+        local flag = _G["WorldMapFlag" .. i]
+        if flag then
+            flag:SetFrameStrata(strata)
+            flag:SetFrameLevel(poiLevel + 6)
+        end
     end
 end
 

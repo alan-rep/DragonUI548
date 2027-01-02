@@ -240,6 +240,7 @@ local function CreateInventoryFrame(name, parent)
     f:EnableMouse(true)
     f:SetMovable(true)
     f:SetFrameStrata("HIGH")
+    f:SetToplevel(true)
     f:Hide()
     f:SetHitRectInsets(0, 35, 0, 75)
 
