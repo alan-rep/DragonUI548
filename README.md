@@ -10,7 +10,6 @@
 
 <br>
 
-<!-- HERO SCREENSHOT: Replace .github/readme/cover.jpg with a MoP 5.4.8 full-UI screenshot -->
 <kbd><img alt="DragonUI MoP 5.4.8 in game" src=".github/readme/cover.jpg" width="100%"></kbd>
 
 </div>
@@ -27,9 +26,8 @@ Based on [NeticSoul/DragonUI](https://github.com/NeticSoul/DragonUI), **DragonUI
 
 One consistent dark Dragonflight style across your entire interface — with **Dark Mode** presets, a custom color picker, and freely draggable windows.
 
-<!-- REPLACE src WITH YOUR IMAGE OR GIF (e.g. .github/readme/showcase-reskin.png) -->
 <p align="center">
-  <kbd><img alt="Full Retail Reskin Showcase" src=".github/readme/placeholder-reskin.svg" width="100%"></kbd>
+  <kbd><img alt="Full Retail Reskin Showcase" src=".github/readme/showcase-reskin.png" width="100%"></kbd>
 </p>
 
 | Area | Included |
@@ -46,10 +44,16 @@ One consistent dark Dragonflight style across your entire interface — with **D
 
 ### 🏷️ Nameplates, Auras & Castbars
 
-<!-- REPLACE src WITH YOUR IMAGE OR GIF (e.g. .github/readme/showcase-nameplates.gif) -->
-<p align="center">
-  <kbd><img alt="Nameplates, Auras, Glows and Castbars" src=".github/readme/placeholder-nameplates.svg" width="100%"></kbd>
-</p>
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <kbd><img alt="Nameplates, Auras and Glows" src=".github/readme/showcase-nameplates-auras.png" width="100%"></kbd>
+    </td>
+    <td width="50%" align="center">
+      <kbd><img alt="Nameplates, Silence and Castbars" src=".github/readme/showcase-nameplates-silence.png" width="100%"></kbd>
+    </td>
+  </tr>
+</table>
 
 - **Modern & Heritage Styles:** Threat colors, quest/rare icons, target class resources, smooth fade animations, and a name-only mode for friendly plates.
 - **Advanced Auras & Enemy Cooldowns:** Aura presets, enemy cooldown bar, and **Per-Spell Overrides** where you can pick spells straight from your spellbook with custom priorities and *Mine vs. All* filtering.
@@ -60,9 +64,8 @@ One consistent dark Dragonflight style across your entire interface — with **D
 
 ### 🏛️ Retail Auction House
 
-<!-- REPLACE src WITH YOUR IMAGE OR GIF (e.g. .github/readme/showcase-auctionhouse.png) -->
 <p align="center">
-  <kbd><img alt="Retail Auction House and Auctionator Embed" src=".github/readme/placeholder-auctionhouse.svg" width="100%"></kbd>
+  <kbd><img alt="Retail Auction House and Auctionator Embed" src=".github/readme/showcase-auctionhouse.png" width="100%"></kbd>
 </p>
 
 - **Modern Buy, Sell & Auctions Tabs:** Multi-page aggregated search, unit-price sorting, rarity/level/usable filters, and one-click drill-down to individual listings.
@@ -72,9 +75,8 @@ One consistent dark Dragonflight style across your entire interface — with **D
 
 ### 🗺️ World Map
 
-<!-- REPLACE src WITH YOUR IMAGE OR GIF (e.g. .github/readme/showcase-worldmap.gif) -->
 <p align="center">
-  <kbd><img alt="World Map Features" src=".github/readme/placeholder-worldmap.svg" width="100%"></kbd>
+  <kbd><img alt="World Map Features" src=".github/readme/showcase-worldmap.png" width="100%"></kbd>
 </p>
 
 - **Combat Indicator on Map Pins:** Pulsing red/orange combat halo on party and raid members currently in combat.
@@ -85,9 +87,8 @@ One consistent dark Dragonflight style across your entire interface — with **D
 
 ### 💚 Unit Frames, Portrait CC & Edit Mode
 
-<!-- REPLACE src WITH YOUR IMAGE OR GIF (e.g. .github/readme/showcase-unitframes.gif) -->
 <p align="center">
-  <kbd><img alt="Unit Frames and Portrait CC" src=".github/readme/placeholder-unitframes.svg" width="100%"></kbd>
+  <kbd><img alt="Unit Frames and Portrait CC" src=".github/readme/showcase-unitframes-cc.png" width="100%"></kbd>
 </p>
 
 - **Portrait CC Icons:** Displays active crowd control icons neatly under the portrait ring with configurable timer size and color.
