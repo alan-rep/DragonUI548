@@ -21,6 +21,11 @@ local SEL_UNITS = 4
 local DESEL_UNITS = 1
 -- castFrame 214x16: rail on rows 2/13; a +/-2 inset suits a plain stretch, not a nine-slice.
 local CAST_FRAME_UNITS = 3
+-- Dark castbar backgrounds so empty bar space never reads as an uninterruptible grey fill.
+local CAST_BG_INTERRUPTIBLE = { 0.22, 0.22, 0.25, 0.92 }
+local CAST_BG_UNINTERRUPTIBLE = { 0.28, 0.29, 0.34, 0.92 }
+local CAST_FRAME_INTERRUPTIBLE = { 0.50, 0.50, 0.52, 1 }
+local CAST_FRAME_UNINTERRUPTIBLE = { 1, 1, 1, 1 }
 
 local MOUSEOVER_TEX = "Interface\\TargetingFrame\\UI-TargetingFrame-BarFill"
 local MOUSEOVER_ALPHA = 0.25
@@ -472,12 +477,12 @@ local function LayoutChrome(plateData)
         end
         if cast.minaBg then
             A.Apply(cast.minaBg, "castBg")
-            cast.minaBg:SetVertexColor(1, 1, 1, 1)
         end
         local cp = CAST_FRAME_UNITS * SliceScale(castH)
         A.LayoutSlice(plateData._retailCastFrame, "castFrame", cast, w, castH, cp, cp, cp, cp)
         -- Children of the cast bar: it hides them with itself, so show once here.
         A.ShowSlice(plateData._retailCastFrame)
+        NP.retail_chrome.SyncCastChrome(plateData)
 
         if cast._successFlash then
             A.Apply(cast._successFlash, "castGlow")
@@ -517,6 +522,7 @@ local function HideChrome(plateData, restoreLegacy)
         if cast and cast.minaBg then
             cast.minaBg:SetTexCoord(0, 1, 0, 1)
             cast.minaBg:SetTexture(C.MINA_TEX .. "bar-bg")
+            cast.minaBg:SetVertexColor(0.28, 0.28, 0.31, 0.92)
         end
         if cast then
             cast._cachedCastH = nil
@@ -631,6 +637,24 @@ function NP.retail_chrome.SyncFlare(plateData)
     SyncFlareInternal(plateData, NP.config.GetCfg())
 end
 
+function NP.retail_chrome.SyncCastChrome(plateData, isNotInt)
+    local cast = plateData and plateData.minaCast
+    if not cast or not NP.config.IsRetailSkin() then
+        return
+    end
+    if isNotInt == nil then
+        isNotInt = cast._notInterruptible == true
+    end
+    if cast.minaBg then
+        local bg = isNotInt and CAST_BG_UNINTERRUPTIBLE or CAST_BG_INTERRUPTIBLE
+        cast.minaBg:SetVertexColor(bg[1], bg[2], bg[3], bg[4])
+    end
+    if plateData._retailCastFrame then
+        local fr = isNotInt and CAST_FRAME_UNINTERRUPTIBLE or CAST_FRAME_INTERRUPTIBLE
+        A.SetSliceVertexColor(plateData._retailCastFrame, fr[1], fr[2], fr[3], fr[4])
+    end
+end
+
 
 local function SyncChrome(plateData, isTarget)
     local cfg = NP.config.GetCfg()
@@ -662,6 +686,7 @@ local function SyncChrome(plateData, isTarget)
 
     -- Headline hides it too, and LayoutChrome only shows it again when the bar size changes.
     A.ShowSlice(plateData._retailCastFrame)
+    NP.retail_chrome.SyncCastChrome(plateData)
 
     local cast = plateData.minaCast
     if cast and cast._successFlash then
