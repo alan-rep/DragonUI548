@@ -906,6 +906,7 @@ L["Bringing the retail WoW look to MoP 5.4.8."] = "O visual do WoW retail no MoP
 L["Port for MoP 5.4.8, based on the original DragonUI addon by NeticSoul."] = "Porte para MoP 5.4.8, baseado no addon original DragonUI de NeticSoul."
 L["Commands: /dragonui, /dui, /pi — /dragonui edit (editor) — /dragonui help"] = "Comandos: /dragonui, /dui, /pi — /dragonui edit (editor) — /dragonui help"
 L["GitHub (select and Ctrl+C to copy):"] = "GitHub (selecione e Ctrl+C para copiar):"
+L["In-game support (Stormstout):"] = "Apoio no jogo (Stormstout):"
 L["New version available! (v%s)"] = "Nova versão disponível! (v%s)"
 L["Error:"] = "Erro:"
 L["Error: DragonUI addon not found!"] = "Erro: addon DragonUI não encontrado!"
