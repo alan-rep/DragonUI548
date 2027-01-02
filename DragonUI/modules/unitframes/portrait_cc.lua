@@ -270,7 +270,7 @@ end
 local function ApplyOverlayFont(ov, cfg)
     if not (ov and ov.timerText and cfg) then return end
     local fontKey = cfg.timerFont or "teen_bold"
-    local baseSize = tonumber(cfg.timerFontSize) or 16
+    local baseSize = tonumber(cfg.timerFontSize) or 28
     local size = max(8, floor(baseSize * (ov.slot.scaleFactor or 1) + 0.5))
     if ov._fontKey == fontKey and ov._fontSize == size then return end
     local path = ResolveFontPath(fontKey)

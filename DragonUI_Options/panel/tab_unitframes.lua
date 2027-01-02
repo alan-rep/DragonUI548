@@ -1057,7 +1057,7 @@ local function BuildPortraitCCSection(scroll)
     C:AddSlider(sizeRow, {
         label = LO["Font Size"],
         dbPath = PCC_DB .. ".timerFontSize",
-        min = 8, max = 28, step = 1, width = 180,
+        min = 12, max = 44, step = 1, width = 180,
         disabled = IsTimerDisabled,
         callback = RefreshPortraitCC,
     })
