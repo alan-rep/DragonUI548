@@ -1115,7 +1115,7 @@ local defaults = {
                 barWidth = 148, -- Modern's baked art is cut for 148x16; Heritage seeds 150x9 when picked
                 barHeight = 16, -- height of the nameplate in pixels
                 fontSize = 2, -- Scale 1-10, maps to name/HP font px
-                nameFont = "roboto", -- font for name/level text (primary, actionbar, narrow, arial, roboto, teen_bold, system)
+                nameFont = "primary", -- font for name/level text (primary, actionbar, narrow, arial, roboto, teen_bold, system)
                 healthTextFormat = "percent", -- "none" | "percent" | "value" | "valuePercent" (value then percent)
                 healthTextPosition = "afterName", -- "afterName" (the name truncates first) | "barRight" | "barCenter" | "barSplit"; a name inside the bar forces "afterName"
                 healthNumberFontSize = 2, -- Scale 1-10, font px of health text drawn inside the bar
@@ -1174,7 +1174,7 @@ local defaults = {
                 debuffCroppedStyle = true, -- TidyPlates wide/cropped rectangular debuff icons (26.5x14.5 ratio)
                 debuffTidyPlatesTimer = false, -- TidyPlates original timer placement (above top-right edge) for cropped icons
                 debuffBorderStyle = "default", -- "default" | "thin" | "square" | "thinsquare" | "tidyplates" | "nameplatecooldowns" | "none"
-                debuffBorderColorMode = "type", -- "type" | "category" | "custom" | "off"
+                debuffBorderColorMode = "off", -- "type" | "category" | "custom" | "off"
                 debuffBorderCustomColor = { r = 0.25, g = 0.25, b = 0.25 },
                 -- Advanced multi-row aura engine (SkomsPlateBuffs-style)
                 auraAdv = {
@@ -1243,7 +1243,7 @@ local defaults = {
                     -- Cooldown swipe
                     showSwipe = true,
                     swipeStyle = "radial_clean", -- "vertical" | "radial" | "radial_clean" | "edge"
-                    swipeAlpha = 0.80,
+                    swipeAlpha = 0.65,
                     swipeTargetOnly = false,
                     -- Expiration animations
                     blinkEnabled = false,
@@ -1253,7 +1253,7 @@ local defaults = {
                     fadeThreshold = 3.0,
                     fadeMinAlpha = 0.35,
                     -- Glows
-                    glowStyle = "border", -- "none" | "border" | "pixel" | "shine" | "proc"
+                    glowStyle = "button", -- "none" | "border" | "pixel" | "shine" | "proc" | "button"
                     glowPulse = true,
                     glowColorMode = "category", -- "default" | "type" | "category"
                     glowCustomColor = { r = 1.0, g = 0.82, b = 0.0 },
@@ -1297,7 +1297,7 @@ local defaults = {
                 },
                 -- Bottom Row Enemy Cooldowns (NameplateCooldowns MoP 5.4.8 integration)
                 cooldowns = {
-                    enabled = false,
+                    enabled = true,
                     followPlateAlpha = true, -- true = dim with non-target nameplate opacity; false = always full opacity
                     anchorBelowCastbar = true, -- shift below castbar while unit is casting
                     iconSize = 24,
@@ -1356,10 +1356,10 @@ local defaults = {
                 showEliteIcon = true, -- show elite/rare dragon icon on nameplates
                 eliteIconStyle = "dragon", -- "dragon" | "star" (star uses *-icon-old textures)
                 showComboPoints = false, -- show combo points on target nameplate
-                showClassResources = false, -- show class resources (Chi, Holy Power, Shadow Orbs, Soul Shards, Burning Embers, Arcane Charges) on target nameplate
-                classResourceColorMode = "class", -- "class" | "power"
-                alwaysShowClassResources = false, -- keep combo points / class resource sockets visible at 0 on attackable targets
-                classResourcePosition = "top", -- "top" | "barTop" | "barBottom"
+                showClassResources = true, -- show class resources (Chi, Holy Power, Shadow Orbs, Soul Shards, Burning Embers, Arcane Charges) on target nameplate
+                classResourceColorMode = "power", -- "class" | "power"
+                alwaysShowClassResources = true, -- keep combo points / class resource sockets visible at 0 on attackable targets
+                classResourcePosition = "barTop", -- "top" | "barTop" | "barBottom"
                 classResourceNoAuraGap = false, -- keep auras at their normal Y position (resource pips slightly overlap auras)
                 questIcons = { -- quest objective icons on nameplates (kill/loot); stock: target/mouseover/focus only, awesome_wotlk: all plates
                     enabled = true,
@@ -1410,9 +1410,9 @@ local defaults = {
                 friendlyNPCNameOnlyTitle = false, -- show <Title/Occupation> subtitle for friendly NPCs (token or unit cache)
                 unitCacheRemember = true, -- keep learned players and NPC titles between sessions (per realm / per locale)
                 headlineExcludeTarget = false, -- keep health/power/cast bars on the current target while headline mode is active
-                enemyPlayerClassColors = false, -- use class colors for enemy player nameplates (ShowClassColorInNameplate)
+                enemyPlayerClassColors = true, -- use class colors for enemy player nameplates (ShowClassColorInNameplate)
                 disableNonTargetFade = false, -- when true, target/non-target use the same full opacity
-                opacityNonTarget = 0.5, -- default non-target opacity
+                opacityNonTarget = 0.3, -- default non-target opacity
                 opacityFullNoTarget = true, -- when no target exists, use full target opacity
                 opacityFullParty = false, -- always show party/raid member nameplates at full opacity
                 fadeInOnShow = true, -- smoothly fade nameplates in when they appear
