@@ -43,7 +43,6 @@ L["Heal prediction, absorb shields and animated health loss."] = true
 L["Change columns, rows, and buttons shown per action bar."] = true
 L["Switch micro menu icons between colored and grayscale style."] = true
 L["About"] = true
-L["Bringing the retail WoW look to MoP 5.4.8."] = true
 L["Port for MoP 5.4.8, based on the original DragonUI addon by NeticSoul."] = true
 
 -- Language
@@ -70,7 +69,6 @@ L["Auto Scale"] = true
 L["Use the scale that draws one interface pixel per screen pixel at your resolution."] = true
 
 L["Commands: /dragonui, /dui, /pi \226\128\148 /dragonui edit (editor) \226\128\148 /dragonui help"] = true
-L["GitHub (select and Ctrl+C to copy):"] = true
 L["In-game support (Stormstout):"] = true
 L["New version available! (v%s)"] = true
 L["All"] = true
