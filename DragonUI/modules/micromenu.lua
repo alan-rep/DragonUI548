@@ -2194,21 +2194,6 @@ function MainMenuMicroButtonMixin:bagbuttons_refresh()
     HideUnwantedBagFrames()
 end
 
-local function MigrateMicroIconSpacingToPadding()
-    local mm = addon.db and addon.db.profile and addon.db.profile.micromenu
-    if not mm or mm.spacing_is_padding then
-        return
-    end
-    mm.spacing_is_padding = true
-    -- Old values were origin-to-origin stride; convert once to edge padding.
-    if mm.grayscale and mm.grayscale.icon_spacing ~= nil then
-        mm.grayscale.icon_spacing = mm.grayscale.icon_spacing - 14
-    end
-    if mm.normal and mm.normal.icon_spacing ~= nil then
-        mm.normal.icon_spacing = mm.normal.icon_spacing - 32
-    end
-end
-
 -- dragonUISuppressed marks a button whose own module has been switched off. Skipping it here as well
 -- as in the skin pass is what closes the gap it would otherwise leave in the strip.
 local function CollectPresentMicroButtons()
@@ -2251,8 +2236,6 @@ LayoutMicroButtons = function()
     if not menu or not addon.db or not addon.db.profile or not addon.db.profile.micromenu then
         return
     end
-
-    MigrateMicroIconSpacingToPadding()
 
     local useGrayscale = addon.db.profile.micromenu.grayscale_icons
     local config = addon.db.profile.micromenu[useGrayscale and "grayscale" or "normal"]
@@ -2333,8 +2316,6 @@ local function SetMicroStateTexture(button, getter, setter, path, coords)
 end
 
 local function layoutMicroButtons(xOffset)
-    MigrateMicroIconSpacingToPadding()
-
     local useGrayscale = addon.db.profile.micromenu.grayscale_icons
     local configMode = useGrayscale and "grayscale" or "normal"
     local config = addon.db.profile.micromenu[configMode]
