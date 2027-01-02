@@ -138,6 +138,32 @@ local function cloakFrame(frame)
   if frame.SetAlpha then pcall(frame.SetAlpha, frame, 0) end
 end
 
+local function detachSideDressUpFromAuctionFrame()
+  local side = _G.SideDressUpFrame
+  local legacyAH = _G.AuctionFrame
+  if not side or not legacyAH then return end
+  local isAttached = side.parentFrame == legacyAH or (side.GetParent and side:GetParent() == legacyAH)
+  if isAttached then
+    if side.parentFrame == legacyAH then
+      side.parentFrame = nil
+    end
+    if side.GetParent and side:GetParent() == legacyAH and UIParent then
+      pcall(side.SetParent, side, UIParent)
+    end
+    if side.IsShown and side:IsShown() then
+      side:Hide()
+    end
+  end
+end
+
+if _G.SetUpSideDressUpFrame and hooksecurefunc then
+  hooksecurefunc("SetUpSideDressUpFrame", function(parentFrame)
+    if isModuleEnabled() and parentFrame == _G.AuctionFrame then
+      detachSideDressUpFromAuctionFrame()
+    end
+  end)
+end
+
 local function suppressLegacyAuctionFrame()
   local f = _G.AuctionFrame
   if not f then return end
@@ -146,11 +172,13 @@ local function suppressLegacyAuctionFrame()
   if _G.AuctionFrameAuctions and not _G.AuctionFrameAuctions.duration then
     _G.AuctionFrameAuctions.duration = 2
   end
+  detachSideDressUpFromAuctionFrame()
   cloakFrame(f)
 
   if not f._neAHCloakHooked then
     f._neAHCloakHooked = true
     f:HookScript("OnShow", function(self)
+      detachSideDressUpFromAuctionFrame()
       cloakFrame(self)
     end)
   end
