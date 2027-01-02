@@ -36,7 +36,7 @@ One consistent dark Dragonflight style across your entire interface — with **D
 | **Character & Progress** | Character Panel (with spec equipment sets), Inspect (with race backdrops), Spellbook (Core Abilities & Professions), Talents & Glyphs, Professions & Archaeology, Collections (Mounts, Pets, Transmog) & Dressing Room |
 | **World, PvE & PvP** | World Map + Quest Log side panel, Quest Log, Dungeon Journal, Group Finder (LFG), PvP, Achievements, Quest Dialogs & Flight Map |
 | **Social & Economy** | Retail Auction House, Social / Friends, Guild, Merchant, Mailbox, Loot, Bags & Bagster |
-| **Addon Integrations** | **Auctionator / AuctionatorRemastered** (embedded inside the Auction House), **Details!** (matching skin), **DBM** (Boss Timers in Edit Mode) & **Zygor** (World Map waypoints) |
+| **Addon Integrations** | [**Auctionator Remastered**](https://github.com/alan-rep/Auctionator-Remastered-MoP) (embedded inside the Auction House), **Details!** (matching skin), **DBM** (Boss Timers in Edit Mode) & **Zygor** (World Map waypoints) |
 
 ---
 
@@ -65,11 +65,11 @@ One consistent dark Dragonflight style across your entire interface — with **D
 ### 🏛️ Retail Auction House
 
 <p align="center">
-  <kbd><img alt="Retail Auction House and Auctionator Embed" src=".github/readme/showcase-auctionhouse.png" width="100%"></kbd>
+  <kbd><img alt="Retail Auction House and Auctionator Remastered Embed" src=".github/readme/showcase-auctionhouse.png" width="100%"></kbd>
 </p>
 
 - **Modern Buy, Sell & Auctions Tabs:** Multi-page aggregated search, unit-price sorting, rarity/level/usable filters, and one-click drill-down to individual listings.
-- **Seamless Auctionator Embed:** Automatically embeds **Auctionator** and **AuctionatorRemastered** tabs (including **Deals** and **Logs**) right inside DragonUI's Auction House window.
+- **Seamless Auctionator Remastered Embed:** Automatically embeds [**Auctionator Remastered**](https://github.com/alan-rep/Auctionator-Remastered-MoP) tabs (including **Deals** and **Logs**) right inside DragonUI's Auction House window.
 
 ---
 
