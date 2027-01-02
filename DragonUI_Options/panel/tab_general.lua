@@ -367,11 +367,16 @@ local function BuildGeneralTab(scroll)
     -- ====================================================================
     local about = C:AddSection(scroll, LO["About"])
 
-    C:AddLabel(about, "|cff" .. C.Theme.accentHex .. LO["DragonUI"] .. " v" .. addon.RELEASE_VERSION .. "|r")
-    C:AddDescription(about, LO["Bringing the retail WoW look to 3.3.5a."])
-    C:AddDescription(about, LO["Created and maintained by NeticSoul, with community contributions."])
-    C:AddDescription(about, LO["GitHub (select and Ctrl+C to copy):"])
-    C:AddCopyableText(about, "https://github.com/NeticSoul/DragonUI")
+    C:AddLabel(about, "|cff" .. C.Theme.accentHex .. LO["DragonUI"] .. " v" .. addon.RELEASE_VERSION .. " (MoP 5.4.8)|r")
+    C:AddDescription(about, LO["Port for MoP 5.4.8, based on the original DragonUI addon by NeticSoul."])
+    C:AddCopyableText(about, "https://github.com/alan-rep/DragonUI548")
+    local mailIcon = "|TInterface\\Minimap\\Tracking\\Mailbox:15:15:0:-2|t"
+    C:AddDescription(about, mailIcon .. "  " .. LO["In-game support (Stormstout):"])
+    local supportRow = C:AddRow(about)
+    local allianceIcon = "|TInterface\\AddOns\\DragonUI\\Textures\\UnitFrames\\pvpforever:18:16:0:-2:256:128:80:128:0:54|t"
+    local hordeIcon = "|TInterface\\AddOns\\DragonUI\\Textures\\UnitFrames\\pvpforever:18:16:0:-2:256:128:130:178:0:54|t"
+    C:AddCopyableText(supportRow, "Fetch", { label = allianceIcon .. " |cff4a9effAlliance|r", width = 180 })
+    C:AddCopyableText(supportRow, "Vite", { label = hordeIcon .. " |cffe04545Horde|r", width = 180 })
 
     local update = addon.VersionCheck and addon.VersionCheck.GetUpdateVersion()
     if update then

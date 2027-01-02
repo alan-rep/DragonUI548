@@ -976,7 +976,7 @@ E.Register("player", { settings = Join({
         after = function() E.SyncFrames(); E.Rebuild() end }),
     Check(T("Hide Mana Bar"), "unitframe.player.fat_manabar_hidden", R.player, {
         hidden = function() return not FatOn() end,
-        after = function() E.Rebuild() end }),
+        after = function() E.SyncFrames(); E.Rebuild() end }),
     Drop(T("Dragon Decoration"), "unitframe.player.dragon_decoration", {
         { "none", T("None") },
         { "elite", T("Elite (Retail)") },
@@ -1009,7 +1009,9 @@ E.Register("player", { settings = Join({
 }) })
 
 E.Register("fat_manabar", { settings = {
-    Slider(T("Mana Bar Width"), "unitframe.player.fat_manabar_width", 50, 300, 1, R.player, { resize = true }),
+    Slider(T("Mana Bar Width"), "unitframe.player.fat_manabar_width", 50, 300, 1, R.player, {
+        resize = true,
+        disabled = function() return not GetDB("unitframe.player.fat_manabar_detached") end }),
     Slider(T("Mana Bar Height"), "unitframe.player.fat_manabar_height", 4, 30, 1, R.player, { resize = true }),
     Drop(T("Mana Bar Texture"), "unitframe.player.manabar_texture", {
         { "dragonui", T("DragonUI (Default)") },

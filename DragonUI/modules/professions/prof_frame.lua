@@ -13,22 +13,29 @@ Frame.WIDTH, Frame.HEIGHT, Frame.HOST_WIDTH = 673, 594, 750
 local CHROME_LEVEL, TOP_LEVEL = 20, 22
 Frame.OVERVIEW_ICON = addon._dir .. "Professions\\OverviewIcon"
 
+local ROCK = addon._dir .. "UI\\ui-background-rock"
+local STREAK_Y, STREAK_H = 21, 43
+local WINDOW_NINESLICE = {
+    "TopLeftCorner", "TopRightCorner", "BottomLeftCorner", "BottomRightCorner",
+    "TopEdge", "BottomEdge", "LeftEdge", "RightEdge",
+}
+
 local function ForeverAtlas()
     return addon.ForeverAtlas
 end
 
-local function chromeLayout()
-    ForeverAtlas()["dragonui-professions-portraitcorner"] = P.Atlas["portrait-corner"]
-    return {
-        corners = {
-            TopLeft = { "dragonui-professions-portraitcorner", -13, 16 },
-            TopRight = { "ui-frame-metal-cornertopright", 2, 16 },
-            BottomLeft = { "ui-frame-metal-cornerbottomleft", -13, -8 },
-            BottomRight = { "ui-frame-metal-cornerbottomright", 2, -8 },
-        },
-        edges = { Top = "_ui-frame-metal-edgetop", Bottom = "_ui-frame-metal-edgebottom",
-                  Left = "!ui-frame-metal-edgeleft", Right = "!ui-frame-metal-edgeright" },
-    }
+local function CP()
+    return addon.CharacterPanel
+end
+
+local function tintBody()
+    if not Frame.rock then return end
+    local cp = CP()
+    local tint = (cp and cp.BodyTint and cp.BodyTint()) or { body = 1.0, streak = 1.0 }
+    Frame.rock:SetVertexColor(tint.body, tint.body, tint.body)
+    if Frame.streaks then
+        Frame.streaks:SetAlpha(tint.streak)
+    end
 end
 
 local function skinCloseButton(button)
@@ -78,6 +85,29 @@ function Frame.SetPortrait(icon)
     end
 end
 
+local function restorePosition()
+    if not Frame.position or InCombatLockdown() then return end
+    local host = TradeSkillFrame
+    if not host or not host:IsShown() then return end
+    host:ClearAllPoints()
+    host:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", Frame.position[1], Frame.position[2])
+end
+
+local function startMove()
+    if InCombatLockdown() then return end
+    TradeSkillFrame:StartMoving()
+end
+
+local function stopMove()
+    local host = TradeSkillFrame
+    host:StopMovingOrSizing()
+    host:SetUserPlaced(false)
+    local left, top = host:GetLeft(), host:GetTop()
+    if left and top then
+        Frame.position = { left, top }
+    end
+end
+
 function Frame.ApplyScale(scale)
     if not Frame.built then return end
     scale = tonumber(scale) or 1
@@ -86,6 +116,7 @@ function Frame.ApplyScale(scale)
     TradeSkillFrameCloseButton:SetScale(scale)
     host:SetSize(Frame.HOST_WIDTH * scale, Frame.HEIGHT * scale)
     host:SetHitRectInsets(0, (Frame.HOST_WIDTH - Frame.WIDTH) * scale, 0, 0)
+    host:SetClampRectInsets(0, (Frame.HOST_WIDTH - Frame.WIDTH) * scale, 0, 0)
     P.Fire("Scale", scale)
 end
 
@@ -99,14 +130,7 @@ function Frame.ShowPage(page)
     local overview = page == "overview"
     Frame.craft:SetShownCompat(not overview)
     Frame.overview:SetShownCompat(overview)
-    if overview then
-        Art.Set(Frame.bg, "bg-overview")
-        Frame.bg:SetPoint("TOPLEFT", Frame.win, "TOPLEFT", 2, -21)
-        Frame.bg:SetSize(669, 571)
-    else
-        Art.Set(Frame.bg, "bg-crafting", true)
-        Frame.bg:SetPoint("TOPLEFT", Frame.win, "TOPLEFT", 3, -21)
-    end
+    tintBody()
     P.Fire("Page", page)
 end
 
@@ -153,12 +177,24 @@ function Frame.Build()
     win:SetSize(Frame.WIDTH, Frame.HEIGHT)
     Frame.win = win
 
-    -- Regions of the scaler draw under every child: page background, then the portrait under the corner ring.
-    Frame.bg = scaler:CreateTexture(nil, "BACKGROUND")
-    Frame.portrait = scaler:CreateTexture(nil, "BORDER")
-    -- 1 left of Forever's mask, on the ring's centre: the metal must hide the icon border SetPortraitToTexture keeps.
-    Frame.portrait:SetSize(58, 58)
-    Frame.portrait:SetPoint("TOPLEFT", win, "TOPLEFT", -4, 7)
+    -- Unified DragonUI Retail body: tiled rock + top streaks, tinted with DragonUI's Dark/Stone theme.
+    local rock = scaler:CreateTexture(nil, "BACKGROUND", nil, -6)
+    rock:SetTexture(ROCK, "REPEAT", "REPEAT")
+    rock:SetHorizTile(true)
+    rock:SetVertTile(true)
+    rock:SetPoint("TOPLEFT", win, "TOPLEFT", 2, -STREAK_Y)
+    rock:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", -2, 2)
+    Frame.rock = rock
+    Frame.bg = rock
+
+    local streaks = scaler:CreateTexture(nil, "BORDER")
+    streaks:SetAtlasTexture("_UI-Frame-TopTileStreaks")
+    streaks:SetHorizTile(true)
+    streaks:SetHeight(STREAK_H)
+    streaks:SetPoint("TOPLEFT", win, "TOPLEFT", 6, -STREAK_Y)
+    streaks:SetPoint("TOPRIGHT", win, "TOPRIGHT", -2, -STREAK_Y)
+    Frame.streaks = streaks
+    tintBody()
 
     local level = scaler:GetFrameLevel()
     Frame.craft = CreateFrame("Frame", nil, scaler)
@@ -169,24 +205,72 @@ function Frame.Build()
     Frame.overview:SetFrameLevel(level + 2)
     Frame.overview:Hide()
 
-    -- The metal frame sits above the pages, as in the approved target; it takes no mouse input.
+    -- Portrait sits above page content and directly under the PortraitFrameTemplate ring.
+    local portraitHolder = CreateFrame("Frame", nil, scaler)
+    portraitHolder:SetAllPoints(win)
+    portraitHolder:EnableMouse(false)
+    portraitHolder:SetFrameLevel(level + CHROME_LEVEL - 1)
+    Frame.portrait = portraitHolder:CreateTexture(nil, "ARTWORK", nil, 1)
+    Frame.portrait:SetSize(58, 58)
+    Frame.portrait:SetPoint("TOPLEFT", win, "TOPLEFT", -3, 7)
+
+    -- Unified DragonUI PortraitFrameTemplate nine-slice chrome (matches Character, Spellbook, AH, etc.).
     local chrome = CreateFrame("Frame", nil, scaler)
     chrome:SetAllPoints(win)
+    chrome:EnableMouse(false)
     chrome:SetFrameLevel(level + CHROME_LEVEL)
-    addon.ForeverUI.ApplyNineSlice(chrome, chromeLayout(), "BORDER")
+    local layout = _G.DragonUI_NineSlice and _G.DragonUI_NineSlice.GetLayout and _G.DragonUI_NineSlice.GetLayout("PortraitFrameTemplate")
+    if layout then
+        for _, key in ipairs(WINDOW_NINESLICE) do
+            chrome[key] = chrome:CreateTexture(nil, layout[key].layer or "OVERLAY")
+        end
+        _G.DragonUI_NineSlice.ApplyLayout(chrome, layout)
+    end
     Frame.chrome = chrome
 
-    Frame.title = chrome:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    Frame.title:SetHeight(12)
+    local titleHolder = CreateFrame("Frame", nil, scaler)
+    titleHolder:SetAllPoints(win)
+    titleHolder:EnableMouse(false)
+    titleHolder:SetFrameLevel(level + CHROME_LEVEL + 1)
+    Frame.title = titleHolder:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    Frame.title:SetHeight(16)
     Frame.title:SetPoint("TOPLEFT", win, "TOPLEFT", 58, -5)
-    Frame.title:SetPoint("TOPRIGHT", win, "TOPRIGHT", -24, -5)
+    Frame.title:SetPoint("TOPRIGHT", win, "TOPRIGHT", -26, -5)
     Frame.title:SetJustifyH("CENTER")
+
+    -- Make the Professions window freely movable from its title bar or background without tainting UIPanelWindows.
+    host:SetMovable(true)
+    host:SetClampedToScreen(true)
+    host:EnableMouse(true)
+    host:RegisterForDrag("LeftButton")
+    host:SetScript("OnDragStart", startMove)
+    host:SetScript("OnDragStop", stopMove)
+
+    local dragBar = CreateFrame("Frame", nil, scaler)
+    dragBar:SetPoint("TOPLEFT", win, "TOPLEFT", 0, 0)
+    dragBar:SetPoint("TOPRIGHT", win, "TOPRIGHT", -26, 0)
+    dragBar:SetHeight(24)
+    dragBar:SetFrameLevel(level + CHROME_LEVEL + 1)
+    dragBar:EnableMouse(true)
+    dragBar:RegisterForDrag("LeftButton")
+    dragBar:SetScript("OnDragStart", startMove)
+    dragBar:SetScript("OnDragStop", stopMove)
+
+    if UpdateUIPanelPositions and not Frame.panelHooked then
+        Frame.panelHooked = true
+        hooksecurefunc("UpdateUIPanelPositions", restorePosition)
+    end
 
     -- Its click hides the parent panel, so it stays TradeSkillFrame's child and only moves above the chrome.
     local close = TradeSkillFrameCloseButton
-    close:ClearAllPoints()
-    close:SetPoint("TOPRIGHT", win, "TOPRIGHT", -2, 1)
-    skinCloseButton(close)
+    local cp = CP()
+    if cp and cp.ModernizeCloseButton then
+        cp.ModernizeCloseButton(close, win, 1, 0)
+    else
+        close:ClearAllPoints()
+        close:SetPoint("TOPRIGHT", win, "TOPRIGHT", 1, 0)
+        skinCloseButton(close)
+    end
     close:SetFrameLevel(level + TOP_LEVEL)
 
     Frame.Retire(TradeSkillCancelButton)
@@ -226,6 +310,7 @@ P.On("Show", function()
     if not Frame.built then return end
     Frame.ShowPage(Frame.openOnOverview and "overview" or "crafting")
     addon.ForeverUI.EnforceLayering(Frame.scaler)
+    restorePosition()
 end)
 
 -- The Overview reads skill lines and the spellbook, so it opens with no trade skill behind the window.

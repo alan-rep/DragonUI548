@@ -522,11 +522,18 @@ function NP.discovery.ReassertMoPChrome(plateData)
         if host.GetNumChildren and host.GetChildren then
             for i = 1, host:GetNumChildren() do
                 local child = select(i, host:GetChildren())
-                if child and child.SetAlpha and child.GetAlpha and child:GetAlpha() ~= 0 then
-                    if child == plateData.healthBar and NP.module._barAlphaCompat then
-                        NP.native_style.NeutralizeStatusBarVisual(child)
-                    else
-                        child:SetAlpha(0)
+                if child then
+                    if child == plateData.healthBar and not NP.module._barAlphaCompat and not plateData._alphaOnlyChrome then
+                        if child.Hide and child.IsShown and child:IsShown() then
+                            child:Hide()
+                        end
+                    end
+                    if child.SetAlpha and child.GetAlpha and child:GetAlpha() ~= 0 then
+                        if child == plateData.healthBar and NP.module._barAlphaCompat then
+                            NP.native_style.NeutralizeStatusBarVisual(child)
+                        else
+                            child:SetAlpha(0)
+                        end
                     end
                 end
             end
@@ -540,8 +547,13 @@ function NP.discovery.ReassertMoPChrome(plateData)
             end
         end
     end
-    if plateData.nameFrame and plateData.nameFrame.GetAlpha and plateData.nameFrame:GetAlpha() ~= 0 then
-        plateData.nameFrame:SetAlpha(0)
+    if plateData.nameFrame then
+        if not plateData._alphaOnlyChrome and plateData.nameFrame.Hide and plateData.nameFrame.IsShown and plateData.nameFrame:IsShown() then
+            plateData.nameFrame:Hide()
+        end
+        if plateData.nameFrame.GetAlpha and plateData.nameFrame:GetAlpha() ~= 0 then
+            plateData.nameFrame:SetAlpha(0)
+        end
     end
 end
 
@@ -600,6 +612,10 @@ function NP.discovery.RestoreNativeChrome(plateData)
     RestoreNativeFontString(plateData.ogNameText, plate)
     if plateData.ogNameText and plateData.ogNameText.SetText and plateData.plateName then
         plateData.ogNameText:SetText(plateData.plateName)
+    end
+    if plateData.nameFrame then
+        if plateData.nameFrame.SetAlpha then plateData.nameFrame:SetAlpha(1) end
+        if plateData.nameFrame.Show then plateData.nameFrame:Show() end
     end
     RestoreNativeFontString(plateData.levelText, plate)
     if NP.widgets and NP.widgets.RestoreNativeRaidIcon then

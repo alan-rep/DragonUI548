@@ -227,18 +227,18 @@ end
 
 local function layoutCreateControls(craft, win)
     local F = P.Frame
-    local createAll = F.Adopt(TradeSkillCreateAllButton, craft, "BOTTOMLEFT", win, "BOTTOMRIGHT", -362, 7)
+    local createAll = F.Adopt(TradeSkillCreateAllButton, craft, "BOTTOMLEFT", win, "BOTTOMRIGHT", -362, 9)
     createAll:SetSize(80, 22)
     addon.ForeverUI.SkinButton(createAll)
 
-    F.Adopt(TradeSkillDecrementButton, craft, "BOTTOMLEFT", win, "BOTTOMRIGHT", -185, 8)
+    F.Adopt(TradeSkillDecrementButton, craft, "BOTTOMLEFT", win, "BOTTOMRIGHT", -185, 10)
     TradeSkillInputBox:SetParent(craft)
     TradeSkillInputBox:SetWidth(32)
     addon.ForeverUI.SkinEditBox(TradeSkillInputBox, { height = 20 })
     TradeSkillInputBox:SetJustifyH("CENTER")
     F.Adopt(TradeSkillIncrementButton, craft, "LEFT", TradeSkillInputBox, "RIGHT", 2, 0)
 
-    local create = F.Adopt(TradeSkillCreateButton, craft, "BOTTOMRIGHT", win, "BOTTOMRIGHT", -9, 7)
+    local create = F.Adopt(TradeSkillCreateButton, craft, "BOTTOMRIGHT", win, "BOTTOMRIGHT", -9, 9)
     create:SetSize(80, 22)
     addon.ForeverUI.SkinButton(create)
 end

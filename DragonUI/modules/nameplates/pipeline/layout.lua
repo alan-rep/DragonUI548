@@ -1079,6 +1079,10 @@ function NP.layout.EnsureMinaStack(plateData)
         plateData.visualRoot = CreateFrame("Frame", nil, plate)
         plateData.visualRoot:SetPoint("TOP", plate, "TOP", 0, 0)
         plateData.visualRoot:SetSize(baseW, baseH)
+        if NP.module._fadeInEnabled and (NP.module._fadeInDuration or 0) > 0 and not plateData._fadeInDone then
+            plateData.visualRoot:Hide()
+            plateData.visualRoot:SetAlpha(0)
+        end
     end
     local visualRoot = plateData.visualRoot
 

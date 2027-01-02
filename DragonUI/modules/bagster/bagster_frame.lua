@@ -240,6 +240,7 @@ local function CreateInventoryFrame(name, parent)
     f:EnableMouse(true)
     f:SetMovable(true)
     f:SetFrameStrata("HIGH")
+    f:SetToplevel(true)
     f:Hide()
     f:SetHitRectInsets(0, 35, 0, 75)
 
@@ -324,6 +325,8 @@ do
     local FrameEvents = mod:NewModule("FrameEvents")
     local frames = {}
 
+    local SET_ALL = ALL or "All"
+
     function FrameEvents:Load()
         local CSet = mod("Sets")
         CSet:RegisterMessage(self, "BAGSTER_SET_ADD", "UpdateSets")
@@ -336,6 +339,22 @@ do
         CSet:RegisterMessage(self, "BAGSTER_SUBSET_REMOVE", "UpdateSubSets")
         CSet:RegisterMessage(self, "BAGSTER_CONFIG_SUBSET_ADD", "UpdateSubSetConfig")
         CSet:RegisterMessage(self, "BAGSTER_CONFIG_SUBSET_REMOVE", "UpdateSubSetConfig")
+
+        local InvEvents = mod("InventoryEvents")
+        if InvEvents then
+            InvEvents:RegisterMessage(self, "BAG_UPDATE_TYPE", "UpdateProfessionBagTabs")
+            InvEvents:RegisterMessage(self, "BAG_EMPTIED", "UpdateProfessionBagTabs")
+            InvEvents:RegisterMessage(self, "BANK_OPENED", "UpdateProfessionBagTabs")
+            InvEvents:RegisterMessage(self, "BANK_CLOSED", "UpdateProfessionBagTabs")
+        end
+    end
+
+    function FrameEvents:UpdateProfessionBagTabs()
+        for f in self:GetFrames() do
+            if f:GetCategory() == SET_ALL then
+                f:UpdateSubSets()
+            end
+        end
     end
 
     function FrameEvents:UpdateSets(msg, name)
@@ -659,7 +678,30 @@ do
         return false
     end
 
+    local SET_ALL = ALL or "All"
+    local BAGTYPE_PROFESSION = 0x0008 + 0x0010 + 0x0020 + 0x0040 + 0x0080 + 0x0200 + 0x0400 + 0x8000
+
+    function InventoryFrame:HasProfessionBag()
+        local player = self:GetPlayer()
+        local BagSlotInfo = mod.BagSlotInfo
+        if not (BagSlotInfo and self.sets and self.sets.bags) then
+            return false
+        end
+        for _, bag in ipairs(self.sets.bags) do
+            if not BagSlotInfo:IsKeyRing(bag) and BagSlotInfo:IsEquipped(player, bag) then
+                local bagType = BagSlotInfo:GetBagType(player, bag)
+                if bagType and bagType ~= 9 and bit.band(bagType, BAGTYPE_PROFESSION) > 0 then
+                    return true
+                end
+            end
+        end
+        return false
+    end
+
     function InventoryFrame:HasSubSet(name, parent)
+        if parent == SET_ALL and (name == "Normal" or name == "Trade") and not self:HasProfessionBag() then
+            return false
+        end
         if self:HasSet(parent) then
             local excludeSets = self:GetExcludedSubsets(parent)
             if excludeSets then

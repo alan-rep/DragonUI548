@@ -20,34 +20,103 @@ local function tick()
     arrow:SetRotation(now)
 end
 
-local function placeMarker(marker, scale)
+local function placeMarker(marker, scale, strata, level)
+    if not marker then return end
     -- Zoom hands these to the scroll child, which lacks the scale Blizzard's anchor offsets assume.
     marker:SetScale(WorldMapButton:GetEffectiveScale() / marker:GetParent():GetEffectiveScale())
     marker:SetSize(CORPSE_SIZE / scale, CORPSE_SIZE / scale)
-    -- Over the pins and the arrow, as retail: its stock level ties our pins and they bury it.
-    marker:SetFrameLevel(WORLDMAP_POI_FRAMELEVEL + 102)
+    marker:SetFrameStrata(strata)
+    -- Over the pins and the arrow, but below WM.border (WORLDMAP_POI_FRAMELEVEL + 10).
+    marker:SetFrameLevel(level)
 end
 
--- WorldMapPlayer hangs off WorldMapButton, which carries the canvas scale; retail keeps pins one size.
--- The level is re-asserted here because a size toggle re-levels the button and leaves its children put.
+local PLAYER_FRAMES = {
+    { name = "WorldMapPlayer", offset = 5 },
+    { name = "WorldMapPlayerLower", offset = 5 },
+    { name = "WorldMapPlayerUpper", offset = 6 },
+    { name = "WorldMapPing", offset = 7 },
+    { name = "PlayerArrowFrame", offset = 5 },
+    { name = "PlayerArrowEffectFrame", offset = 5 },
+}
+
+local hooksInstalled = false
+
+-- WorldMapPlayer (WotLK) and WorldMapPlayerLower/Upper (MoP 5.4.8) hang off WorldMapButton.
+-- In MoP 5.4.8, WorldMapPlayerUpper explicitly uses FULLSCREEN_DIALOG strata in FrameXML, so
+-- changing WorldMapFrame's strata does not lower it unless we re-assert strata on it directly.
 function WM.RefreshPlayerArrow()
-    if not arrow then return end
-    local scale = WM.canvasScale or 1
-    arrow:SetSize(SIZE / scale, SIZE / scale)
-    -- Where the client drew its own arrow: over the quest pins, which would bury it otherwise.
-    WorldMapPlayer:SetFrameLevel(WORLDMAP_POI_FRAMELEVEL + 100)
-    placeMarker(WorldMapCorpse, scale)
-    placeMarker(WorldMapDeathRelease, scale)
+    local strata = WM.IsWindowed() and "MEDIUM" or WorldMapFrame:GetFrameStrata()
+    local poiLevel = WORLDMAP_POI_FRAMELEVEL or 100
+
+    -- Keep party/raid blips above quest POIs but below the player arrow and WM.border.
+    for i = 1, MAX_PARTY_MEMBERS or 4 do
+        local pin = _G["WorldMapParty" .. i]
+        if pin then
+            pin:SetFrameStrata(strata)
+            pin:SetFrameLevel(poiLevel + 4)
+        end
+    end
+    for i = 1, MAX_RAID_MEMBERS or 40 do
+        local pin = _G["WorldMapRaid" .. i]
+        if pin then
+            pin:SetFrameStrata(strata)
+            pin:SetFrameLevel(poiLevel + 4)
+        end
+    end
+
+    for _, entry in ipairs(PLAYER_FRAMES) do
+        local frame = _G[entry.name]
+        if frame then
+            frame:SetFrameStrata(strata)
+            frame:SetFrameLevel(poiLevel + entry.offset)
+        end
+    end
+
+    if arrow then
+        local scale = WM.canvasScale or 1
+        arrow:SetSize(SIZE / scale, SIZE / scale)
+        placeMarker(WorldMapCorpse, scale, strata, poiLevel + 7)
+        placeMarker(WorldMapDeathRelease, scale, strata, poiLevel + 7)
+    else
+        for _, marker in ipairs({ WorldMapCorpse, WorldMapDeathRelease }) do
+            if marker then
+                marker:SetFrameStrata(strata)
+                marker:SetFrameLevel(poiLevel + 7)
+            end
+        end
+    end
+
     -- A carried flag sits on its carrier, you included; under the arrow it would vanish.
-    for i = 1, NUM_WORLDMAP_FLAGS do
-        _G["WorldMapFlag" .. i]:SetFrameLevel(WORLDMAP_POI_FRAMELEVEL + 101)
+    for i = 1, NUM_WORLDMAP_FLAGS or 0 do
+        local flag = _G["WorldMapFlag" .. i]
+        if flag then
+            flag:SetFrameStrata(strata)
+            flag:SetFrameLevel(poiLevel + 6)
+        end
     end
 end
 
 function WM.BuildPlayerArrow()
-    -- Both are created by the client, not FrameXML, so they are reached the way core.lua reaches them.
+    if not hooksInstalled then
+        hooksInstalled = true
+        for _, entry in ipairs(PLAYER_FRAMES) do
+            local frame = _G[entry.name]
+            if frame and frame.HookScript then
+                frame:HookScript("OnShow", function(self)
+                    if WM.IsWindowed() and self:GetFrameStrata() ~= "MEDIUM" then
+                        self:SetFrameStrata("MEDIUM")
+                        self:SetFrameLevel((WORLDMAP_POI_FRAMELEVEL or 100) + entry.offset)
+                    end
+                end)
+            end
+        end
+    end
+
+    WM.RefreshPlayerArrow()
+
+    -- WotLK 3D arrow replacement; MoP 5.4.8 uses WorldMapPlayerLower/Upper instead.
     local model, effect = _G["PlayerArrowFrame"], _G["PlayerArrowEffectFrame"]
-    if not model then return end
+    if not model or not WorldMapPlayer then return end
     -- Alpha rather than Hide: ShowWorldMapArrowFrame(1) runs on every WorldMapButton_OnUpdate.
     model:SetAlpha(0)
     if effect then effect:SetAlpha(0) end

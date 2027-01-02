@@ -11,7 +11,8 @@ local Tabs = { buttons = {}, list = {}, pendingBind = false }
 P.Tabs = Tabs
 
 -- Forever sizes the tab to the art minus its 5 transparent rows (55 x 55) and centres the 55 x 60 art on it.
-local TAB_SIZE, TAB_GAP, FIRST_Y = 55, 2, -60
+-- Match NewEra's tight side-tab stack tucked cleanly behind PortraitFrameTemplate's right metal rail.
+local TAB_SIZE, TAB_GAP, FIRST_Y, TAB_X = 55, -2, -60, 2
 -- Ten tabs fit at the default scale; servers allowing every profession need up to fourteen.
 local FIT_TABS, MAX_TABS = 10, 14
 -- What Forever's 50 x 50 icon (4 left, texcoords 1/32 in) shows through common-sidetab-mask: a 45 x 44 hole at (2, 5.5).
@@ -83,18 +84,21 @@ function Tabs.ApplyScale()
     local first = Tabs.buttons[1]
     if not first then return end
     first:ClearAllPoints()
-    first:SetPoint("TOPLEFT", P.Frame.win, "TOPRIGHT", 0, FIRST_Y / scale)
+    first:SetPoint("TOPLEFT", P.Frame.win, "TOPRIGHT", TAB_X / scale, FIRST_Y / scale)
 end
 addon.RefreshProfessionsTabScale = Tabs.ApplyScale
 
 -- Layers as in LargeSideTabButtonTemplate; the border copy over the icon stands in for its mask.
 local function newTab(i)
     local tab = CreateFrame("Button", nil, P.Frame.scaler)
+    if addon.ForeverUI and addon.ForeverUI.KeepLayer then
+        addon.ForeverUI.KeepLayer(tab)
+    end
     tab:SetSize(TAB_SIZE, TAB_SIZE)
     tab:SetID(i)
     tab:SetScale(tabScale())
     if i == 1 then
-        tab:SetPoint("TOPLEFT", P.Frame.win, "TOPRIGHT", 0, FIRST_Y / tabScale())
+        tab:SetPoint("TOPLEFT", P.Frame.win, "TOPRIGHT", TAB_X / tabScale(), FIRST_Y / tabScale())
     else
         tab:SetPoint("TOPLEFT", Tabs.buttons[i - 1], "BOTTOMLEFT", 0, -TAB_GAP)
     end
@@ -160,11 +164,12 @@ function Tabs.Rebuild()
         entries[#entries + 1] = { label = prof.craftSpell, icon = prof.icon or Prof.IconFor(prof.entry), prof = prof }
     end
     Tabs.count = #entries
+    local tabLevel = P.Frame.scaler:GetFrameLevel() + 1
     for i, e in ipairs(entries) do
         local tab = Tabs.buttons[i] or newTab(i)
         tab.label, tab.prof = e.label, e.prof
         tab.icon:SetTexture(e.icon)
-        tab:SetFrameLevel(P.Frame.TopLevel())
+        tab:SetFrameLevel(tabLevel)
         tab:Show()
     end
     for i = #entries + 1, #Tabs.buttons do

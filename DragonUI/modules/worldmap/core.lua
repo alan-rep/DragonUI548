@@ -30,7 +30,8 @@ local MAX_BOTTOM_MARGIN, MAX_RIGHT_MARGIN = 96, 24
 local MAP_REPLACERS = { "Mapster" }
 local PORTRAIT = "Interface\\QuestFrame\\UI-QuestLog-BookIcon"
 local ROCK = addon._dir .. "UI\\ui-background-rock"
-local BASE_LEVEL = 10
+-- Sit cleanly above canvas/POIs/player arrow (WORLDMAP_POI_FRAMELEVEL + 7) while staying on MEDIUM.
+local BASE_LEVEL = (WORLDMAP_POI_FRAMELEVEL or 100) + 10
 
 local function CP()
     return addon.CharacterPanel
@@ -204,6 +205,7 @@ local RETIRED = {
     "WorldMapZoomOutButton", "WorldMapMagnifyingGlassButton", "WorldMapLevelDropDown",
     "WorldMapLevelUpButton", "WorldMapLevelDownButton", "WorldMapFrameSizeUpButton",
     "WorldMapFrameSizeDownButton", "WorldMapTrackQuest", "WorldMapTitleButton",
+    "WorldMapShowDropDown", "WorldMapShowDigSites",
 }
 
 -- Parked here between filter-menu visits; only a real click on it runs its OnClick clean.
@@ -235,7 +237,8 @@ end
 
 local function retireBlizzardWidgets()
     for _, name in ipairs(RETIRED) do
-        _G[name]:SetParent(holder)
+        local widget = _G[name]
+        if widget then widget:SetParent(holder) end
     end
     local npcScan = WM.NPCScanToggle()
     if npcScan then npcScan:SetParent(holder) end
@@ -247,7 +250,8 @@ end
 -- The client's fullscreen map still needs its own controls.
 local function restoreBlizzardWidgets()
     for _, name in ipairs(RETIRED) do
-        _G[name]:SetParent(WorldMapFrame)
+        local widget = _G[name]
+        if widget then widget:SetParent(WorldMapFrame) end
     end
     local npcScan = WM.NPCScanToggle()
     if npcScan then
@@ -287,12 +291,13 @@ local function buildChrome()
 
     -- The stone sits at the map's own level so the detail frame draws over it.
     local ground = CreateFrame("Frame", "DragonUIWorldMapGround", f)
+    ground:SetFrameStrata("MEDIUM")
     ground:SetFrameLevel(f:GetFrameLevel())
     ground:EnableMouse(false)
     WM.ground = ground
 
     local border = CreateFrame("Frame", "DragonUIWorldMapBorder", f)
-    border:SetFrameStrata("HIGH")
+    border:SetFrameStrata("MEDIUM")
     border:SetFrameLevel(BASE_LEVEL)
     border:SetPoint("TOPLEFT", f, "TOPLEFT", WM.FRAME_X, -WM.FRAME_Y)
     border:EnableMouse(false)
@@ -378,7 +383,7 @@ local function buildChrome()
 
     -- Textures only: the close button's secure OnClick is what closes the map in combat.
     local close = WorldMapFrameCloseButton
-    close:SetFrameStrata("HIGH")
+    close:SetFrameStrata("MEDIUM")
     close:SetFrameLevel(BASE_LEVEL + 5)
     CP().ModernizeCloseButton(close, border, 1, 0)
 
@@ -499,6 +504,29 @@ end
 -- BLIZZARD SIZE MODES
 -- ============================================================================
 
+-- Keep the entire windowed map (canvas, pins, player arrow, chrome) on MEDIUM strata so it
+-- never slices through or bleeds over HIGH windows like Spellbook, Talents, Collections, or Bags.
+local function syncWindowedLayering()
+    if WM.IsWindowed() then
+        if not InCombatLockdown() and WorldMapFrame:GetFrameStrata() ~= "MEDIUM" then
+            WorldMapFrame:SetFrameStrata("MEDIUM")
+        end
+        if WM.ground then
+            WM.ground:SetFrameStrata("MEDIUM")
+            WM.ground:SetFrameLevel(WorldMapFrame:GetFrameLevel())
+        end
+        if WM.border then
+            WM.border:SetFrameStrata("MEDIUM")
+            WM.border:SetFrameLevel(BASE_LEVEL)
+        end
+        WorldMapFrameCloseButton:SetFrameStrata("MEDIUM")
+        WorldMapFrameCloseButton:SetFrameLevel(BASE_LEVEL + 5)
+    else
+        WorldMapFrameCloseButton:SetFrameStrata(WorldMapFrame:GetFrameStrata())
+    end
+    if WM.RefreshPlayerArrow then WM.RefreshPlayerArrow() end
+end
+
 -- The size keybind still reaches Blizzard's fullscreen map, where our chrome gets out of the way.
 local function onWindowedChanged()
     -- Its release would hand lent widgets back to the parents they had before this switch.
@@ -514,6 +542,7 @@ local function onWindowedChanged()
         -- Both size toggles re-anchor the close button to the chrome they just showed.
         WorldMapFrameCloseButton:ClearAllPoints()
         WorldMapFrameCloseButton:SetPoint("TOPRIGHT", WM.border, "TOPRIGHT", 1, 0)
+        syncWindowedLayering()
         WM.Layout(true)
     else
         WM.border:Hide()
@@ -523,6 +552,7 @@ local function onWindowedChanged()
         -- No canvas layout runs fullscreen, so the pins take Blizzard's scale here.
         if WM.SizeGroupPins then WM.SizeGroupPins() end
         restoreBlizzardWidgets()
+        syncWindowedLayering()
     end
     if WM.OnModeChanged then WM.OnModeChanged(windowed) end
 end
@@ -537,10 +567,18 @@ local function installHooks()
     retireAfterLogin()
     safeHook("WorldMap_ToggleSizeUp", onWindowedChanged)
     safeHook("WorldMap_ToggleSizeDown", onWindowedChanged)
+    safeHook("WorldMapFrame_ResetFrameLevels", syncWindowedLayering)
+    safeHook("WorldMapFrame_Update", function()
+        if WM.IsWindowed() and WM.RefreshPlayerArrow then
+            WM.RefreshPlayerArrow()
+        end
+    end)
+    WorldMapFrame:HookScript("OnShow", syncWindowedLayering)
     -- Every windowed re-layout of Blizzard's runs through here and re-anchors the canvas.
     local function onMiniRelayout()
         if WM.IsWindowed() then
             WM.Place()
+            syncWindowedLayering()
             WM.Layout(true)
         end
     end

@@ -101,6 +101,23 @@
     <!-- Retail-style mail window reskin with Open All button -->
     <Script file="mail.lua"/>
 
+    <!-- Retail-style Social (Friends) and Guild window reskins -->
+    <Script file="social.lua"/>
+    <Script file="guild.lua"/>
+
+    <!-- Retail-style Auction House (full Retail UI) and Group Finder (PVEFrame) reskin -->
+    <Include file="auctionhouse\auctionhouse.xml"/>
+    <Script file="lfg.lua"/>
+
+    <!-- Retail-style MoP 5.4.8 window reskins: PvP, Quest Log, Dungeon Journal, Achievements -->
+    <Script file="pvp.lua"/>
+    <Script file="questlog.lua"/>
+    <Script file="encounterjournal.lua"/>
+    <Script file="achievements.lua"/>
+
+    <!-- Make standard Blizzard & DragonUI windows freely draggable (taint-safe) -->
+    <Script file="movable_frames.lua"/>
+
     <!-- Spellbook module (own window; takes over the book's keys, micro button and Blizzard's frame after login) -->
     <Include file="spellbook\spellbook.xml"/>
     <!-- Professions module (Forever professions window built on Blizzard's TradeSkillFrame) -->
@@ -155,4 +172,10 @@
     <!-- Addon Manager module -->
     <Script file="addonmanager_icons.lua"/>
     <Script file="addonmanager.lua"/>
+
+    <!-- Retail-style skin for Details! Damage Meter -->
+    <Script file="detailsskin.lua"/>
+
+    <!-- Retail-style Boss Timers & Encounter Warnings (DBM 5.4.10) -->
+    <Include file="bossmods\bossmods.xml"/>
 </Ui>

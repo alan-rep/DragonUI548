@@ -278,11 +278,42 @@ local function dressTabs()
     end)
 end
 
+local function configurePanelLayout(frame)
+    if not frame or (InCombatLockdown and InCombatLockdown()) then return end
+    -- Set UIPanelLayout attributes directly on the frame (never mutate UIPanelWindows, which taints
+    -- protected panels in combat). pushable = 3 matches CharacterFrame so Inspect opens cleanly beside it.
+    frame:SetAttribute("UIPanelLayout-defined", true)
+    frame:SetAttribute("UIPanelLayout-enabled", true)
+    frame:SetAttribute("UIPanelLayout-area", "left")
+    frame:SetAttribute("UIPanelLayout-pushable", 3)
+    frame:SetAttribute("UIPanelLayout-xoffset", 6)
+    frame:SetAttribute("UIPanelLayout-whileDead", 1)
+end
+
+local function refreshGuildText()
+    local frame = _G.InspectFrame
+    local guildText = _G.InspectGuildText
+    if not (frame and frame.unit and guildText) then return end
+    -- Only fill if Blizzard left it empty (MoP fills it on InspectGuildFrame/PaperDoll in some builds).
+    local current = guildText:GetText()
+    if current and current ~= "" then return end
+    local guildName, guildRank = GetGuildInfo(frame.unit)
+    if guildName and guildName ~= "" then
+        if guildRank and guildRank ~= "" then
+            guildText:SetFormattedText("<%s> (%s)", guildName, guildRank)
+        else
+            guildText:SetFormattedText("<%s>", guildName)
+        end
+        guildText:Show()
+    end
+end
+
 local function build()
     local frame = _G.InspectFrame
     if not frame or frame._duiSkinned then return end
     frame._duiSkinned = true
 
+    configurePanelLayout(frame)
     hideStockArt()
     chrome = CP.BuildWindowChrome(frame, LEFT, TOP, RIGHT, BOTTOM)
     CP.FitWindowPortrait(_G.InspectFramePortrait, chrome)
@@ -300,7 +331,10 @@ local function build()
     addon:WireModelDragRotate(_G.InspectModelFrame)
     dressTabs()
 
-    frame:HookScript("OnShow", tintBody)
+    frame:HookScript("OnShow", function()
+        tintBody()
+        refreshGuildText()
+    end)
     local paperDoll = _G.InspectPaperDollFrame
     if paperDoll then
         local auras = CreateFrame("Frame")
@@ -310,6 +344,7 @@ local function build()
         paperDoll:HookScript("OnShow", function()
             auras:RegisterEvent("UNIT_AURA")
             refreshModel()
+            refreshGuildText()
         end)
         paperDoll:HookScript("OnHide", function() auras:UnregisterEvent("UNIT_AURA") end)
         -- A shapeshift reloads the model, and servers set the unit's sex to the form model's: repaint.
@@ -319,8 +354,14 @@ local function build()
         if paperDoll:IsVisible() then auras:RegisterEvent("UNIT_AURA") end
     end
     -- Called directly on a target switch, so the paperdoll's OnShow never fires for it.
-    hooksecurefunc("InspectFrame_UnitChanged", refreshModel)
-    if frame:IsShown() then refreshModel() end
+    hooksecurefunc("InspectFrame_UnitChanged", function()
+        refreshModel()
+        refreshGuildText()
+    end)
+    if frame:IsShown() then
+        refreshModel()
+        refreshGuildText()
+    end
 end
 
 local function safeBuild()

@@ -627,9 +627,8 @@ local function UpdateCharacterPortraitVisibility()
             MicroButtonPortrait:SetAlpha(0)
         else
             MicroButtonPortrait:Show()
-            -- Keep portrait valid with rounded-top 18x24 framing.
+            -- Keep portrait valid after late Blizzard refreshes.
             SetPortraitTexture(MicroButtonPortrait, "player")
-            MicroButtonPortrait:SetTexCoord(0.16, 0.84, 0.02, 0.90)
             -- Don't set alpha here — the SetPushed/SetNormal hooks and
             -- HandleDragonUIState manage it to avoid race conditions.
         end
@@ -677,6 +676,8 @@ local function UpdateCharacterPortraitVisibility()
             if charBtn.DragonUIBackgroundPushed then
                 charBtn.DragonUIBackgroundPushed:Hide()
             end
+        elseif charBtn.HandleDragonUIState then
+            charBtn.HandleDragonUIState()
         else
             if charBtn.dragonUIState and charBtn.dragonUIState.pushed and charBtn.DragonUIBackgroundPushed then
                 charBtn.DragonUIBackground:Hide()
@@ -692,7 +693,6 @@ local function UpdateCharacterPortraitVisibility()
         -- Late safety net: if background was removed, recreate it for colored mode.
         local microTexture = 'Interface\\AddOns\\DragonUI\\Textures\\Micromenu\\uimicromenu2x'
         local dx, dy = -1, 1
-        local offX, offY = charBtn:GetPushedTextOffset()
         local sizeX, sizeY = charBtn:GetSize()
 
         local bg = charBtn:CreateTexture(nil, 'BACKGROUND')
@@ -704,9 +704,9 @@ local function UpdateCharacterPortraitVisibility()
 
         local bgPushed = charBtn:CreateTexture(nil, 'BACKGROUND')
         bgPushed:SetTexture(microTexture)
-        bgPushed:SetSize(sizeX, sizeY + 1)
+        bgPushed:SetSize(sizeX + 0.6, sizeY + 1.6)
         bgPushed:SetTexCoord(0.0654297, 0.12793, 0.494141, 0.654297)
-        bgPushed:SetPoint('CENTER', dx + offX, dy + offY)
+        bgPushed:SetPoint('CENTER', dx + 1.2, dy - 1.2)
         bgPushed:Hide()
         charBtn.DragonUIBackgroundPushed = bgPushed
 
@@ -1034,6 +1034,7 @@ local function RestoreMicromenuSystem()
 
                 if button == _G.CharacterMicroButton and MicroButtonPortrait then
                     MicroButtonPortrait:Show()
+                    MicroButtonPortrait:SetVertexColor(1, 1, 1)
                     MicroButtonPortrait:SetAlpha(1)
                 end
                 if button == _G.GuildMicroButton and _G.GuildMicroButtonTabard then
@@ -1678,7 +1679,6 @@ local function SetupCharacterButton(button)
     portraitTexture:ClearAllPoints()
     portraitTexture:SetPoint('CENTER', button, 'CENTER', 0, -0.5)
     portraitTexture:SetSize(18, 24)
-    portraitTexture:SetTexCoord(0.16, 0.84, 0.02, 0.90)
     portraitTexture:SetAlpha(1)
 
     -- Hide Blizzard's native normal/pushed/highlight textures so they
@@ -1727,8 +1727,6 @@ local function SetupCharacterButton(button)
     end
 
     -- Global function hooks: must re-register every reload (Lua state resets).
-    -- Sync highlight TexCoord and force portrait alpha=1 so Blizzard's
-    -- SetPushed/SetNormal don't darken the portrait.
     if not charPushHooksRegistered then
         hooksecurefunc('CharacterMicroButton_SetPushed', function()
             if not MicromenuModule.applied or not IsModuleEnabled() then
@@ -1738,13 +1736,19 @@ local function SetupCharacterButton(button)
             local isGS = addon and addon.db and addon.db.profile
                 and addon.db.profile.micromenu and addon.db.profile.micromenu.grayscale_icons
             if isGS then return end
-            MicroButtonPortrait:SetTexCoord(0.16, 0.84, 0.02, 0.90)
-            MicroButtonPortrait:SetAlpha(0.7)
-            local nt = button:GetNormalTexture()
+            local charBtn = _G.CharacterMicroButton or button
+            local nt = charBtn:GetNormalTexture()
             if nt then nt:SetTexture(nil) end
-            local pt = button:GetPushedTexture()
+            local pt = charBtn:GetPushedTexture()
             if pt then pt:SetTexture(nil) end
-            local hl = button.DragonUICharHighlight
+            if charBtn.dragonUIState then
+                charBtn.dragonUIState.pushed = true
+                charBtn.dragonUILastState = true
+            end
+            if charBtn.HandleDragonUIState then
+                charBtn.HandleDragonUIState()
+            end
+            local hl = charBtn.DragonUICharHighlight
             if hl and hl:IsShown() then
                 hl:SetTexCoord(MicroButtonPortrait:GetTexCoord())
             end
@@ -1757,13 +1761,19 @@ local function SetupCharacterButton(button)
             local isGS = addon and addon.db and addon.db.profile
                 and addon.db.profile.micromenu and addon.db.profile.micromenu.grayscale_icons
             if isGS then return end
-            MicroButtonPortrait:SetTexCoord(0.16, 0.84, 0.02, 0.90)
-            MicroButtonPortrait:SetAlpha(1)
-            local nt = button:GetNormalTexture()
+            local charBtn = _G.CharacterMicroButton or button
+            local nt = charBtn:GetNormalTexture()
             if nt then nt:SetTexture(nil) end
-            local pt = button:GetPushedTexture()
+            local pt = charBtn:GetPushedTexture()
             if pt then pt:SetTexture(nil) end
-            local hl = button.DragonUICharHighlight
+            if charBtn.dragonUIState then
+                charBtn.dragonUIState.pushed = false
+                charBtn.dragonUILastState = false
+            end
+            if charBtn.HandleDragonUIState then
+                charBtn.HandleDragonUIState()
+            end
+            local hl = charBtn.DragonUICharHighlight
             if hl and hl:IsShown() then
                 hl:SetTexCoord(MicroButtonPortrait:GetTexCoord())
             end
@@ -1788,10 +1798,11 @@ local function SetupCharacterButton(button)
     end
 
     -- STEP 3: Background only (like other buttons)
+    -- BG-Down in uimicromenu2x.blp is 50x69 shifted (-1.225, +1.225) UI px vs BG-Up (51x70);
+    -- compensate directly so the outer plate keeps the exact same size and position.
     if not button.DragonUIBackground then
         local microTexture = 'Interface\\AddOns\\DragonUI\\Textures\\Micromenu\\uimicromenu2x'
         local dx, dy = -1, 1
-        local offX, offY = button:GetPushedTextOffset()
         local sizeX, sizeY = button:GetSize()
 
         local bg = button:CreateTexture(nil, 'BACKGROUND')
@@ -1803,9 +1814,9 @@ local function SetupCharacterButton(button)
 
         local bgPushed = button:CreateTexture(nil, 'BACKGROUND')
         bgPushed:SetTexture(microTexture)
-        bgPushed:SetSize(sizeX, sizeY + 1)
+        bgPushed:SetSize(sizeX + 0.6, sizeY + 1.6)
         bgPushed:SetTexCoord(0.0654297, 0.12793, 0.494141, 0.654297)
-        bgPushed:SetPoint('CENTER', dx + offX, dy + offY)
+        bgPushed:SetPoint('CENTER', dx + 1.2, dy - 1.2)
         bgPushed:Hide()
         button.DragonUIBackgroundPushed = bgPushed
 
@@ -1818,13 +1829,22 @@ local function SetupCharacterButton(button)
         button.HandleDragonUIState = function()
             local state = button.dragonUIState
             if state and state.pushed then
-                MicroButtonPortrait:SetAlpha(0.7)
+                -- Mirror Blizzard's native (0.2, 0.8, 0.0666, 0.9) crop to shift
+                -- down-right (+1.05px, -0.97px) and darken to 0.50 like *-Down icons.
+                MicroButtonPortrait:SetTexCoord(0.165, 0.765, 0.033, 0.8664)
+                MicroButtonPortrait:SetVertexColor(0.5, 0.5, 0.5)
+                MicroButtonPortrait:SetAlpha(1)
                 bg:Hide()
                 bgPushed:Show()
             else
+                MicroButtonPortrait:SetTexCoord(0.2, 0.8, 0.0666, 0.9)
+                MicroButtonPortrait:SetVertexColor(1, 1, 1)
                 MicroButtonPortrait:SetAlpha(1)
                 bg:Show()
                 bgPushed:Hide()
+            end
+            if button.DragonUICharHighlight then
+                button.DragonUICharHighlight:SetTexCoord(MicroButtonPortrait:GetTexCoord())
             end
         end
 
@@ -1833,7 +1853,6 @@ local function SetupCharacterButton(button)
         -- Re-apply geometry/visibility every pass to survive late Blizzard updates.
         local microTexture = 'Interface\\AddOns\\DragonUI\\Textures\\Micromenu\\uimicromenu2x'
         local dx, dy = -1, 1
-        local offX, offY = button:GetPushedTextOffset()
         local sizeX, sizeY = button:GetSize()
 
         button.DragonUIBackground:SetTexture(microTexture)
@@ -1846,11 +1865,11 @@ local function SetupCharacterButton(button)
             button.DragonUIBackgroundPushed:SetTexture(microTexture)
             button.DragonUIBackgroundPushed:SetTexCoord(0.0654297, 0.12793, 0.494141, 0.654297)
             button.DragonUIBackgroundPushed:ClearAllPoints()
-            button.DragonUIBackgroundPushed:SetPoint('CENTER', dx + offX, dy + offY)
-            button.DragonUIBackgroundPushed:SetSize(sizeX, sizeY + 1)
+            button.DragonUIBackgroundPushed:SetPoint('CENTER', dx + 1.2, dy - 1.2)
+            button.DragonUIBackgroundPushed:SetSize(sizeX + 0.6, sizeY + 1.6)
         end
 
-        button.dragonUIState = button.dragonUIState or { pushed = false }
+        button.dragonUIState = button.dragonUIState or { pushed = IsSpecialMicroButtonActive(button, "Character") }
 
         -- Delegate to the existing handler for consistent state application
         if button.HandleDragonUIState then

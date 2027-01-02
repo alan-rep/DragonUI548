@@ -54,6 +54,13 @@ jobs:
             done
           fi
           echo "tag=${NEXT}" >> "$GITHUB_OUTPUT"
+          echo "version=${NEXT#v}" >> "$GITHUB_OUTPUT"
+
+      - name: Stamp TOC version
+        run: |
+          VERSION="${{ steps.meta.outputs.version }}"
+          sed -i "s/^## Version:.*/## Version: ${VERSION}/" DragonUI/DragonUI.toc DragonUI_Options/DragonUI_Options.toc
+          grep -H "^## Version:" DragonUI/DragonUI.toc DragonUI_Options/DragonUI_Options.toc
 
       - name: Package addon zip
         run: |

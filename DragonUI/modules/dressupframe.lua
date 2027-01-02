@@ -126,20 +126,21 @@ end
 
 local function paintArt()
     local race = wotlkLook()
-    placeModel(race)
     local art = _G.DressUpBackgroundTopLeft
-    if race then
-        if art then art:Hide() end
-        local _, fileName = UnitRace("player")
-        paintRace(fileName, UnitSex("player"))
-        return
+    if not race and art then
+        local _, classFile = UnitClass("player")
+        local ok = classFile and art:SetTexture(CLASS_ART .. strlower(classFile))
+        if ok then
+            placeModel(false)
+            if raceArt then CP.HideRaceBackdrop(raceArt, raceShade) end
+            art:Show()
+            return
+        end
     end
-    if raceArt then CP.HideRaceBackdrop(raceArt, raceShade) end
-    local _, classFile = UnitClass("player")
-    if art and classFile then
-        art:SetTexture(CLASS_ART .. strlower(classFile))
-        art:Show()
-    end
+    placeModel(true)
+    if art then art:Hide() end
+    local _, fileName = UnitRace("player")
+    paintRace(fileName, UnitSex("player"))
 end
 
 local function styleRotateButtons()
@@ -187,6 +188,8 @@ local function refresh()
     paintArt()
 end
 
+local IS_MOP = (select(4, GetBuildInfo()) or 0) >= 50000
+
 -- ezCollections swaps in its own 450x545 retail window under the same global names.
 local function isStockFrame(frame)
     return math.abs(frame:GetWidth() - STOCK_W) < 1 and math.abs(frame:GetHeight() - STOCK_H) < 1
@@ -211,7 +214,9 @@ local function build()
     buildStage(frame)
     buildRim(frame)
     styleRotateButtons()
-    addon:WireModelDragRotate(_G.DressUpModel, well)
+    if not IS_MOP then
+        addon:WireModelDragRotate(_G.DressUpModel, well)
+    end
     if addon.SkinRedButton then
         addon.SkinRedButton(_G.DressUpFrameResetButton)
         addon.SkinRedButton(_G.DressUpFrameCancelButton)

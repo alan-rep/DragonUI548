@@ -209,6 +209,7 @@ end
 
 local function Chrome(frame, back, opts, defaultFont, titleY, titleSide)
     frame.TitleText = back:CreateFontString(nil, "OVERLAY")
+    if frame.TitleText.SetDrawLayer then frame.TitleText:SetDrawLayer("OVERLAY", 6) end
     frame.TitleText:SetFontObject(defaultFont)
     frame.TitleText:SetHeight(20)
     frame.TitleText:SetJustifyH("CENTER")
@@ -271,31 +272,68 @@ function ForeverUI.SkinWindow(frame, opts)
     local M = Metrics.window
     local back = MakeBack(frame)
 
-    local panel = Colors.panel
-    local topSection = back:CreateTexture(nil, "BACKGROUND")
-    local bottomEdge = back:CreateTexture(nil, "BACKGROUND")
-    local bottomLeft = back:CreateTexture(nil, "BACKGROUND")
-    local bottomRight = back:CreateTexture(nil, "BACKGROUND")
-    local cornerInfo = Put(bottomLeft, "uiframebackground-nineslice-cornerbottomleft")
-    Put(bottomRight, "uiframebackground-nineslice-cornerbottomright")
-    bottomLeft:SetSize(cornerInfo[2], cornerInfo[3])
-    bottomRight:SetSize(cornerInfo[2], cornerInfo[3])
-    SetColor(bottomLeft, panel)
-    SetColor(bottomRight, panel)
-    Solid(bottomEdge, panel)
-    Solid(topSection, panel)
-    bottomLeft:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", M.bgLeft, M.bgBottom)
-    bottomRight:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", M.bgRight, M.bgBottom)
-    bottomEdge:SetPoint("TOPLEFT", bottomLeft, "TOPRIGHT", 0, 0)
-    bottomEdge:SetPoint("BOTTOMRIGHT", bottomRight, "BOTTOMLEFT", 0, 0)
-    topSection:SetPoint("TOPLEFT", frame, "TOPLEFT", M.bgLeft, M.bgTop)
-    topSection:SetPoint("BOTTOMRIGHT", bottomRight, "TOPRIGHT", 0, 0)
-    frame.Bg = topSection
+    local slicer = _G.DragonUI_NineSlice
+    local modernLayout = slicer and slicer.GetLayout and slicer.GetLayout("NoPortraitFrameTemplate")
+    if modernLayout then
+        local rock = back:CreateTexture(nil, "BACKGROUND", nil, -6)
+        rock:SetTexture((addon._dir or "Interface\\AddOns\\DragonUI\\Textures\\") .. "UI\\ui-background-rock", "REPEAT", "REPEAT")
+        rock:SetHorizTile(true)
+        rock:SetVertTile(true)
+        rock:SetPoint("TOPLEFT", frame, "TOPLEFT", 2, -21)
+        rock:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -2, 2)
+        back.rock = rock
+        frame.Bg = rock
 
-    frame.BorderPieces = ForeverUI.ApplyNineSlice(back, "metalframe", "BORDER")
+        local streaks = back:CreateTexture(nil, "BORDER")
+        if streaks.SetAtlasTexture then
+            streaks:SetAtlasTexture("_UI-Frame-TopTileStreaks")
+        end
+        streaks:SetHorizTile(true)
+        streaks:SetHeight(43)
+        streaks:SetPoint("TOPLEFT", frame, "TOPLEFT", 6, -21)
+        streaks:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -2, -21)
+        back.streaks = streaks
 
-    Chrome(frame, back, opts, Fonts.Normal, M.titleY, M.titleSide)
-    AddClose(frame, opts, M.closeX, M.closeY)
+        slicer.ApplyLayout(back, modernLayout)
+
+        local function tintChrome()
+            local cp = addon.CharacterPanel
+            if cp and cp.TintWindowChrome then
+                cp.TintWindowChrome(back)
+            end
+        end
+        tintChrome()
+        AddScript(frame, "OnShow", tintChrome)
+
+        Chrome(frame, back, opts, Fonts.Normal, -2, M.titleSide)
+        AddClose(frame, opts, 1, 0)
+    else
+        local panel = Colors.panel
+        local topSection = back:CreateTexture(nil, "BACKGROUND")
+        local bottomEdge = back:CreateTexture(nil, "BACKGROUND")
+        local bottomLeft = back:CreateTexture(nil, "BACKGROUND")
+        local bottomRight = back:CreateTexture(nil, "BACKGROUND")
+        local cornerInfo = Put(bottomLeft, "uiframebackground-nineslice-cornerbottomleft")
+        Put(bottomRight, "uiframebackground-nineslice-cornerbottomright")
+        bottomLeft:SetSize(cornerInfo[2], cornerInfo[3])
+        bottomRight:SetSize(cornerInfo[2], cornerInfo[3])
+        SetColor(bottomLeft, panel)
+        SetColor(bottomRight, panel)
+        Solid(bottomEdge, panel)
+        Solid(topSection, panel)
+        bottomLeft:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", M.bgLeft, M.bgBottom)
+        bottomRight:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", M.bgRight, M.bgBottom)
+        bottomEdge:SetPoint("TOPLEFT", bottomLeft, "TOPRIGHT", 0, 0)
+        bottomEdge:SetPoint("BOTTOMRIGHT", bottomRight, "BOTTOMLEFT", 0, 0)
+        topSection:SetPoint("TOPLEFT", frame, "TOPLEFT", M.bgLeft, M.bgTop)
+        topSection:SetPoint("BOTTOMRIGHT", bottomRight, "TOPRIGHT", 0, 0)
+        frame.Bg = topSection
+
+        frame.BorderPieces = ForeverUI.ApplyNineSlice(back, "metalframe", "BORDER")
+
+        Chrome(frame, back, opts, Fonts.Normal, M.titleY, M.titleSide)
+        AddClose(frame, opts, M.closeX, M.closeY)
+    end
 
     local level = frame:GetFrameLevel() + 1
     if opts.inset then
@@ -484,14 +522,16 @@ end
 
 local function HideNativeArt(button)
     local name = button:GetName()
-    for _, part in ipairs({ "Left", "Middle", "Right" }) do
+    for _, part in ipairs({ "Left", "Middle", "Right", "LeftSeparator", "RightSeparator" }) do
         local region = button[part]
         if region and region ~= button._fuLeft and region.Hide then
             region:Hide()
+            if region.SetAlpha then region:SetAlpha(0) end
         end
         region = name and _G[name .. part]
         if region and region.Hide then
             region:Hide()
+            if region.SetAlpha then region:SetAlpha(0) end
         end
     end
     for _, getter in ipairs({ "GetNormalTexture", "GetPushedTexture", "GetDisabledTexture" }) do
@@ -604,10 +644,31 @@ function ForeverUI.CreateCloseButton(parent, opts)
     return button
 end
 
--- 886x618 art sliced 212/40/88/168; give it two anchors, the minimum useful size is 252x256.
+-- Recessed dark inset matching DragonUI's Retail-style windows (InsetFrameTemplate + sidebar divider).
 function ForeverUI.CreateInnerFrame(parent)
     local frame = CreateFrame("Frame", nil, parent)
-    frame.BorderPieces = ForeverUI.ApplyNineSlice(frame, "innerframe", "BACKGROUND")
+    local slicer = _G.DragonUI_NineSlice
+    local insetLayout = slicer and slicer.GetLayout and slicer.GetLayout("InsetFrameTemplate")
+    if insetLayout then
+        local fill = frame:CreateTexture(nil, "BACKGROUND", nil, -6)
+        fill:SetTexture("Interface\\Buttons\\WHITE8X8")
+        fill:SetVertexColor(0.06, 0.06, 0.07, 0.88)
+        fill:SetPoint("TOPLEFT", frame, "TOPLEFT", 2, -2)
+        fill:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -2, 2)
+        frame.Bg = fill
+
+        slicer.ApplyLayout(frame, insetLayout)
+
+        local div = frame:CreateTexture(nil, "BORDER")
+        div:SetTexture("Interface\\Buttons\\WHITE8X8")
+        div:SetVertexColor(0.32, 0.28, 0.22, 0.45)
+        div:SetPoint("TOPLEFT", frame, "TOPLEFT", 198, -4)
+        div:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 198, 4)
+        div:SetWidth(1)
+        frame.SidebarDivider = div
+    else
+        frame.BorderPieces = ForeverUI.ApplyNineSlice(frame, "innerframe", "BACKGROUND")
+    end
     return frame
 end
 

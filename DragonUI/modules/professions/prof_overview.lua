@@ -225,11 +225,54 @@ local function newPrimary(parent)
     return card
 end
 
+local function buildGenericSecondaryBg(card)
+    -- Build Archaeology's blank secondary card from 3 vertical slices of small-Cooking (225x275):
+    -- top 110px (blank parchment + top corners/borders), middle stretched from the clean y=45..110 band,
+    -- and bottom 20px (bottom corners/border). Using the exact same secondary-card atlas and horizontal
+    -- scale (169/225) guarantees pixel-identical corners, border width, shadow padding, and gaps.
+    local info = P.Atlas["small-Cooking"]
+    local pieces = {}
+    if info then
+        local l, r, t, b = info[4], info[5], info[6], info[7]
+        local h = info[3] or 275
+        local vSpan = b - t
+        local shade = P.SheetShade[info[1]] or 1
+        local topH, midTop, botH = 110, 45, 20
+
+        local function mk(v1, v2)
+            local tex = card:CreateTexture(nil, "BACKGROUND")
+            tex:SetTexture(info[1])
+            tex:SetVertexColor(shade, shade, shade)
+            tex:SetTexCoord(l, r, v1, v2)
+            pieces[#pieces + 1] = tex
+            return tex
+        end
+
+        local top = mk(t, t + (topH / h) * vSpan)
+        local mid = mk(t + (midTop / h) * vSpan, t + (topH / h) * vSpan)
+        local bot = mk(b - (botH / h) * vSpan, b)
+
+        top:SetHeight(topH)
+        top:SetPoint("TOPLEFT", card, "TOPLEFT", 0, 0)
+        top:SetPoint("TOPRIGHT", card, "TOPRIGHT", 0, 0)
+
+        bot:SetHeight(botH)
+        bot:SetPoint("BOTTOMLEFT", card, "BOTTOMLEFT", 0, 0)
+        bot:SetPoint("BOTTOMRIGHT", card, "BOTTOMRIGHT", 0, 0)
+
+        mid:SetPoint("TOPLEFT", top, "BOTTOMLEFT", 0, 0)
+        mid:SetPoint("BOTTOMRIGHT", bot, "TOPRIGHT", 0, 0)
+    end
+    for _, tex in ipairs(pieces) do tex:Hide() end
+    card.genericBg = pieces
+end
+
 local function newSecondary(parent)
     local card = CreateFrame("Frame", nil, parent)
     card:SetSize(SEC_CARD_W, 275)
     card.bg = card:CreateTexture(nil, "BACKGROUND")
     card.bg:SetAllPoints()
+    buildGenericSecondaryBg(card)
     card.name = card:CreateFontString(nil, "ARTWORK", "GameFontNormal")
     card.name:SetPoint("TOP", card, "TOP", 0, -25)
     card.missing = card:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
@@ -373,7 +416,20 @@ local function fillSecondary(card, key, p)
     local learned = p ~= nil
     local fallbackName = (key == "Archaeology" and _G.PROFESSIONS_ARCHAEOLOGY) or (entry and GetSpellInfo(entry.ranks[1])) or key
     card.name:SetText(learned and p.skillName or fallbackName)
-    Art.Set(card.bg, Art.Small(key))
+    local smallKey = key and ("small-" .. key)
+    local hasSmall = smallKey and P.Atlas[smallKey] ~= nil
+    if hasSmall then
+        Art.Set(card.bg, smallKey)
+        card.bg:Show()
+        if card.genericBg then
+            for _, tex in ipairs(card.genericBg) do tex:Hide() end
+        end
+    else
+        card.bg:Hide()
+        if card.genericBg then
+            for _, tex in ipairs(card.genericBg) do tex:Show() end
+        end
+    end
     card.missing:SetText(learned and "" or MISSING[key] or "")
     card.bar:SetShownCompat(learned)
     if learned then setBar(card.bar, p) end

@@ -1107,6 +1107,15 @@ local function buildMailFrame()
             place(_G.SendMailSendMoneyButton, "TOPLEFT", _G.SendMailMoney, "TOPRIGHT", 20, 12)
         end
 
+        -- MoP 5.4.8 ships its own SendMailMoneyInset/SendMailMoneyBg anchored for 384x512;
+        -- hide them so they don't sit over SendMailAttachment1..4 once SendMailFrame is 338x424.
+        for _, name in ipairs({ "SendMailMoneyInset", "SendMailMoneyBg" }) do
+            local stock = _G[name]
+            if stock then
+                neuterTexture(stock)
+            end
+        end
+
         local moneyInset = CreateFrame("Frame", nil, sendFrame)
         moneyInset:EnableMouse(false)
         moneyInset:SetFrameLevel(level + 1)

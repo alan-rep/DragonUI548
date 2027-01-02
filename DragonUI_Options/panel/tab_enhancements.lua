@@ -160,18 +160,30 @@ local function BuildEnhancementsTab(scroll)
 
     C:AddDescription(kpSection, LO["Fires action bar abilities the instant you press a key instead of when you release it, shaving reaction-time latency. Most useful for interrupts, dispels, and PvP."])
 
-    C:AddToggle(kpSection, {
+    local kpToggle = C:AddToggle(kpSection, {
         label = LO["Enable Key Press"],
         desc = LO["Fire abilities on key press instead of key release."],
-        getFunc = function() return IsEnabled("keypress") end,
-        setFunc = function(val)
-            EnsureModuleTable("keypress").enabled = val
+        getFunc = function()
+            if addon.GetKeyPressState then return addon.GetKeyPressState() end
+            return IsEnabled("keypress")
         end,
-        callback = function()
-            if addon.RefreshKeyPress then addon.RefreshKeyPress() end
+        setFunc = function(val)
+            if addon.SetKeyPressState then
+                addon.SetKeyPressState(val)
+            else
+                EnsureModuleTable("keypress").enabled = val
+                if addon.RefreshKeyPress then addon.RefreshKeyPress() end
+            end
         end,
         requiresReload = false,
     })
+
+    addon._OnKeyPressCVarChanged = function(on)
+        if kpToggle and kpToggle.SetValue and kpToggle.frame and kpToggle.frame:IsVisible()
+            and Panel and Panel.currentTab == "enhancements" then
+            kpToggle:SetValue(on and true or false)
+        end
+    end
 
     -- ====================================================================
     -- ITEM QUALITY BORDERS
@@ -878,6 +890,176 @@ local function BuildEnhancementsTab(scroll)
         callback = function()
             if addon.VisibilityFade then addon.VisibilityFade.Update("errorMessages") end
         end,
+    })
+
+    -- ====================================================================
+    -- DETAILS! DAMAGE METER SKIN
+    -- ====================================================================
+    C:AddSpacer(scroll)
+    local dsSection = C:AddSection(scroll, LO["Details! Damage Meter Skin"] or "Details! Damage Meter Skin")
+    local DS = addon.DetailsSkin
+    if DS and DS.IsDetailsLoaded and DS.IsDetailsLoaded() then
+        C:AddDescription(dsSection, LO["Applies a retail-style theme (gold header bar, class-colored bars, transparent panel, K/M formatting) to Details! Damage Meter. You can also run /duidetails."]
+            or "Applies a retail-style theme (gold header bar, class-colored bars, transparent panel, K/M formatting) to Details! Damage Meter. You can also run /duidetails.")
+        C:AddButton(dsSection, {
+            label = LO["Apply DragonUI Skin to Details!"] or "Apply DragonUI Skin to Details!",
+            desc = LO["Switches every Details! window to the DragonUI skin and remembers your choice across reloads."]
+                or "Switches every Details! window to the DragonUI skin and remembers your choice across reloads.",
+            callback = function()
+                if DS.Apply() then
+                    addon:Print(LO["Details! DragonUI skin applied."] or "Details! DragonUI skin applied.")
+                else
+                    addon:Print(LO["Could not apply the skin — Details! is not ready yet."] or "Could not apply the skin — Details! is not ready yet.")
+                end
+            end,
+        })
+    else
+        C:AddDescription(dsSection, LO["Details! Damage Meter is not loaded. Install and enable Details! to apply the DragonUI skin."]
+            or "Details! Damage Meter is not loaded. Install and enable Details! to apply the DragonUI skin.")
+    end
+
+    -- ====================================================================
+    -- BOSS TIMERS (DBM)
+    -- ====================================================================
+    C:AddSpacer(scroll)
+    local bmSection = C:AddSection(scroll, LO["Boss Timers (DBM)"] or "Boss Timers (DBM)")
+    local BM = addon.BossMods
+    local dbmLoaded = BM and BM.DBMPresent and BM.DBMPresent()
+
+    C:AddDescription(bmSection, dbmLoaded
+        and (LO["Retail-style encounter timeline and boss warnings powered by DBM. Position the rail and warning tiers in DragonUI Edit Mode, or run /duibossmods test."]
+            or "Retail-style encounter timeline and boss warnings powered by DBM. Position the rail and warning tiers in DragonUI Edit Mode, or run /duibossmods test.")
+        or (LO["DBM (Deadly Boss Mods) is not currently loaded. You can still preview the layout with /duibossmods test or enable DBM to feed live encounter timers."]
+            or "DBM (Deadly Boss Mods) is not currently loaded. You can still preview the layout with /duibossmods test or enable DBM to feed live encounter timers."))
+
+    local function IsBossModsEnabled() return IsEnabled("bossmods") end
+    local function ApplyBM()
+        if addon.BossMods and addon.BossMods.ApplyConfig then
+            addon.BossMods.ApplyConfig()
+        end
+    end
+
+    C:AddToggle(bmSection, {
+        label = LO["Enable Boss Timers"] or "Enable Boss Timers",
+        desc = LO["Show retail-style boss ability timeline/bars and encounter warnings fed by DBM."]
+            or "Show retail-style boss ability timeline/bars and encounter warnings fed by DBM.",
+        getFunc = IsBossModsEnabled,
+        setFunc = function(val)
+            EnsureModuleTable("bossmods").enabled = val
+            if addon.RefreshBossModsSystem then addon.RefreshBossModsSystem() end
+            Panel:SelectTab("enhancements")
+        end,
+        requiresReload = false,
+    })
+
+    C:AddDropdown(bmSection, {
+        label = LO["View Mode"] or "View Mode",
+        values = {
+            ["timeline"] = LO["Timeline (Rail)"] or "Timeline (Rail)",
+            ["bars"]     = LO["Bars (Cooldown Style)"] or "Bars (Cooldown Style)",
+        },
+        getFunc = function() return GetModuleField("bossmods", "viewType") or "timeline" end,
+        setFunc = function(val)
+            EnsureModuleTable("bossmods").viewType = val
+            ApplyBM()
+            Panel:SelectTab("enhancements")
+        end,
+        disabled = function() return not IsBossModsEnabled() end,
+        width = 200,
+    })
+
+    C:AddDropdown(bmSection, {
+        label = LO["Rail Orientation"] or "Rail Orientation",
+        values = {
+            ["vertical"]   = LO["Vertical"] or "Vertical",
+            ["horizontal"] = LO["Horizontal"] or "Horizontal",
+        },
+        getFunc = function() return GetModuleField("bossmods", "orientation") or "vertical" end,
+        setFunc = function(val)
+            EnsureModuleTable("bossmods").orientation = val
+            ApplyBM()
+        end,
+        disabled = function()
+            return not IsBossModsEnabled() or GetModuleField("bossmods", "viewType") == "bars"
+        end,
+        width = 200,
+    })
+
+    C:AddToggle(bmSection, {
+        label = LO["Hide DBM's Own Bars"] or "Hide DBM's Own Bars",
+        desc = LO["Suppresses DBM's default timer bars while Boss Timers is enabled (sounds and voice alerts remain untouched)."]
+            or "Suppresses DBM's default timer bars while Boss Timers is enabled (sounds and voice alerts remain untouched).",
+        getFunc = function() return GetModuleField("bossmods", "suppressDBM") ~= false end,
+        setFunc = function(val)
+            EnsureModuleTable("bossmods").suppressDBM = val
+            ApplyBM()
+        end,
+        disabled = function() return not IsBossModsEnabled() end,
+        requiresReload = false,
+    })
+
+    C:AddToggle(bmSection, {
+        label = LO["Show Encounter Warnings"] or "Show Encounter Warnings",
+        desc = LO["Display retail-style Critical, Medium, and Minor boss warning banners fed by DBM."]
+            or "Display retail-style Critical, Medium, and Minor boss warning banners fed by DBM.",
+        getFunc = function() return GetModuleField("bossmods", "showWarnings") ~= false end,
+        setFunc = function(val)
+            EnsureModuleTable("bossmods").showWarnings = val
+            ApplyBM()
+        end,
+        disabled = function() return not IsBossModsEnabled() end,
+        requiresReload = false,
+    })
+
+    C:AddToggle(bmSection, {
+        label = LO["Show Ability Names on Rail"] or "Show Ability Names on Rail",
+        desc = LO["Display the ability name beside each icon on the timeline rail."]
+            or "Display the ability name beside each icon on the timeline rail.",
+        getFunc = function() return GetModuleField("bossmods", "showSpellName") == true end,
+        setFunc = function(val)
+            EnsureModuleTable("bossmods").showSpellName = val
+            ApplyBM()
+        end,
+        disabled = function()
+            return not IsBossModsEnabled() or GetModuleField("bossmods", "viewType") == "bars"
+        end,
+        requiresReload = false,
+    })
+
+    C:AddSlider(bmSection, {
+        label = LO["Icon Size (%)"] or "Icon Size (%)",
+        min = 60, max = 160, step = 5,
+        getFunc = function() return tonumber(GetModuleField("bossmods", "iconSize")) or 100 end,
+        setFunc = function(val)
+            EnsureModuleTable("bossmods").iconSize = val
+            ApplyBM()
+        end,
+        disabled = function() return not IsBossModsEnabled() end,
+    })
+
+    C:AddSlider(bmSection, {
+        label = LO["Rail Length (px)"] or "Rail Length (px)",
+        min = 240, max = 600, step = 10,
+        getFunc = function() return tonumber(GetModuleField("bossmods", "length")) or 426 end,
+        setFunc = function(val)
+            EnsureModuleTable("bossmods").length = val
+            ApplyBM()
+        end,
+        disabled = function()
+            return not IsBossModsEnabled() or GetModuleField("bossmods", "viewType") == "bars"
+        end,
+    })
+
+    C:AddButton(bmSection, {
+        label = LO["Test Boss Timers & Warnings"] or "Test Boss Timers & Warnings",
+        desc = LO["Spawns sample encounter timers and warning banners to test your layout."]
+            or "Spawns sample encounter timers and warning banners to test your layout.",
+        callback = function()
+            if addon.BossMods and addon.BossMods.RunTest then
+                addon.BossMods.RunTest()
+            end
+        end,
+        disabled = function() return not IsBossModsEnabled() end,
     })
 end
 

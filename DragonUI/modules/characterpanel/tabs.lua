@@ -68,7 +68,6 @@ local function tab(i)
 end
 
 local function buildHighlight(t)
-    if t._duiHighlight then return end
     local name = t:GetName()
 
     -- The template's own highlight would light a plain rectangle on top of ours.
@@ -76,6 +75,32 @@ local function buildHighlight(t)
     if stock then stock:SetTexture(nil) end
 
     local onTop = t._duiOnTop
+    if t._duiHighlight then
+        -- Re-anchor and re-flip existing highlight textures when onTop changes (e.g. MakeTopTab).
+        local ends = {}
+        for idx, piece in ipairs(HL_PIECES) do
+            local tex = t._duiHighlight[idx]
+            local anchor = _G[name .. piece.key]
+            if tex and anchor then
+                tex:ClearAllPoints()
+                setCoords(tex, piece.tc, onTop)
+                tex:SetSize(piece.w, piece.h)
+                local point = edge(piece.p, onTop)
+                tex:SetPoint(point, anchor, point, 0, 0)
+                ends[piece.key] = tex
+            end
+        end
+        local middle = t._duiHighlight[#HL_PIECES + 1]
+        if middle and ends.Left and ends.Right then
+            middle:ClearAllPoints()
+            setCoords(middle, HL_MIDDLE_TC, onTop)
+            middle:SetHeight(HL_H)
+            middle:SetPoint(edge("TOPLEFT", onTop), ends.Left, edge("TOPRIGHT", onTop), 0, 0)
+            middle:SetPoint(edge("TOPRIGHT", onTop), ends.Right, edge("TOPLEFT", onTop), 0, 0)
+        end
+        return
+    end
+
     local pieces, ends = {}, {}
     for _, piece in ipairs(HL_PIECES) do
         local anchor = _G[name .. piece.key]

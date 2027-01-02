@@ -1,0 +1,7 @@
+<Ui xmlns="http://www.blizzard.com/wow/ui/">
+    <Script file="bossmods_assets.lua"/>
+    <Script file="bossmods_icon.lua"/>
+    <Script file="bossmods_warnings.lua"/>
+    <Script file="bossmods_core.lua"/>
+    <Script file="bossmods_dbm.lua"/>
+</Ui>

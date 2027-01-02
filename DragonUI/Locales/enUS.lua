@@ -142,7 +142,6 @@ L["Keybinding mode deactivated."] = true
 -- GAME MENU
 -- ============================================================================
 
-
 -- ============================================================================
 -- MINIMAP MODULE
 -- ============================================================================
@@ -871,7 +870,7 @@ L["Ranks %d-%d at trainer"] = "(Ranks %d-%d at trainer)"
 L["Available from your class trainer"] = true
 L["Highlight spells missing from action bars"] = true
 L["Trainable"] = true
-L["Available at level %d"] = true
+L["Available at level %d"] = "Level %d"
 L["Requires talent"] = true
 L["Hide Unlearned Spells"] = true
 L["Show Lower Rank Selector"] = true
@@ -1198,3 +1197,114 @@ L["Done"] = true
 L["Single clean row above nameplates — lightweight and distraction-free."] = true
 L["Multi-row engine: your debuffs on top, CC & interrupts on the right, immunities & defensives on the left."] = true
 L["Cannot open Quick Setup during combat."] = true
+
+-- Details! Skin & Boss Timers (Lot 1)
+L["Details! is not installed."] = true
+L["Details! DragonUI skin applied."] = true
+L["Could not apply the skin — Details! is not ready yet."] = true
+L["Boss Warning - Critical"] = true
+L["Boss Warning - Medium"] = true
+L["Boss Warning - Minor"] = true
+L["Boss Timers"] = true
+L["Retail-style encounter timeline and boss warnings powered by DBM."] = true
+L["Enable Boss Timers first in DragonUI Options -> Enhancements."] = true
+
+-- Social & Guild Windows (Lot 2)
+L["Social Window"] = true
+L["Retail-style frame, tabs, and buttons for the Friends and Social window"] = true
+L["Guild Window"] = true
+L["Retail-style frame, tabs, and buttons for the Guild window"] = true
+
+-- Boss Timers Edit Mode Labels
+L["BossModsTimeline"] = "Boss Timers"
+L["BossModsWarnCritical"] = "Boss Warning - Critical"
+L["BossModsWarnMedium"] = "Boss Warning - Medium"
+L["BossModsWarnMinor"] = "Boss Warning - Minor"
+
+-- Auction House & Group Finder (Lot 3a)
+L["Auction House"] = true
+L["Retail-style frame, tabs, and buttons for the Auction House window"] = true
+L["Group Finder"] = true
+L["Retail-style frame, tabs, and buttons for the Group Finder (Dungeons, Raids, Scenarios, and PvP)"] = true
+
+-- Retail Auction House
+L[" -- partial scan"] = " -- partial scan"
+L["Auction query is throttled. Try again in a moment."] = "Auction query is throttled. Try again in a moment."
+L["Buy out this auction for %s?"] = "Buy out this auction for %s?"
+L["Loading results..."] = "Loading results..."
+L["Lvl"] = "Lvl"
+L["Modern visual shell for Buy/Sell/Auctions with optional Auctionator tab embedding."] = "Modern visual shell for Buy/Sell/Auctions with optional Auctionator tab embedding."
+L["No listings."] = "No listings."
+L["No results. Adjust filters and search again."] = "No results. Adjust filters and search again."
+L["Page %d of %d  (items %d-%d of %d, from %d auction)%s"] = "Page %d of %d  (items %d-%d of %d, from %d auction)%s"
+L["Page %d of %d  (items %d-%d of %d, from %d auctions)%s"] = "Page %d of %d  (items %d-%d of %d, from %d auctions)%s"
+L["Page 1 of 1"] = "Page 1 of 1"
+L["Per Item"] = "Per Item"
+L["Place a bid of %s?"] = "Place a bid of %s?"
+L["Scanning page %d of %d..."] = "Scanning page %d of %d..."
+L["Searching..."] = "Searching..."
+L["Sort Per Item"] = "Sort Per Item"
+L["You have no auctions."] = "You have no auctions."
+L["Choose search criteria and press \"Search\""] = "Choose search criteria and press \"Search\""
+
+-- Auction House UI labels & fallbacks
+L["%d auctions"] = true
+L["%d stacks of %d"] = true
+L["12 Hours"] = true
+L["24 Hours"] = true
+L["48 Hours"] = true
+L["All Auctions"] = true
+L["All Bids"] = true
+L["Auction Item"] = true
+L["Auctions"] = true
+L["Available"] = true
+L["Back"] = true
+L["Bid"] = true
+L["Bids"] = true
+L["Buy"] = true
+L["Buyout"] = true
+L["Buyout Mode"] = true
+L["Buyout Price"] = true
+L["Cancel Auction"] = true
+L["Create Auction"] = true
+L["Current Bid"] = true
+L["Deposit"] = true
+L["Duration"] = true
+L["Filter"] = true
+L["Level Range"] = true
+L["Long Duration"] = true
+L["Max"] = true
+L["Medium Duration"] = true
+L["Multiple"] = true
+L["Name"] = true
+L["No auctions found for this item."] = true
+L["Price"] = true
+L["Qty"] = true
+L["Quantity"] = true
+L["Rarity"] = true
+L["Refresh"] = true
+L["Search"] = true
+L["Sell"] = true
+L["Seller"] = true
+L["Sellers"] = true
+L["Short Duration"] = true
+L["Starting Bid"] = true
+L["Time Left"] = true
+L["Total Price"] = true
+L["Usable Items Only"] = true
+L["Very Long Duration"] = true
+L["You have no bids."] = true
+
+-- MoP 5.4.8 Window Skins (PvP, Quest Log, Dungeon Journal, Achievements)
+L["Player vs. Player"] = true
+L["Retail-style frame, dropdowns, and buttons for the PvP window"] = true
+L["Quest Log"] = true
+L["Retail-style frame and buttons for the Quest Log and Quest Detail windows"] = true
+L["Dungeon Journal"] = true
+L["Retail-style frame, search bar, dropdowns, and buttons for the Dungeon Journal"] = true
+L["Achievements"] = true
+L["Retail-style frame, tabs, and dropdowns for the Achievements window"] = true
+
+-- Portrait CC
+L["Portrait CC"] = true
+L["Show crowd control and major cooldown icons on unit frame portraits."] = true

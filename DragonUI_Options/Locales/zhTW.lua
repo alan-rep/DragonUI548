@@ -46,8 +46,7 @@ L["Heal prediction, absorb shields and animated health loss."] = "治療預估�
 L["Change columns, rows, and buttons shown per action bar."] = "更改每個動作條顯示的列、行和按鈕數量。"
 L["Switch micro menu icons between colored and grayscale style."] = "在彩色和灰度風格之間切換微型選單圖示。"
 L["About"] = "關於"
-L["Bringing the retail WoW look to 3.3.5a."] = "為3.3.5a版本帶來正式服《魔獸世界》的外觀。"
-L["Created and maintained by NeticSoul, with community contributions."] = "由NeticSoul建立和維護，並有社群貢獻。"
+L["Port for MoP 5.4.8, based on the original DragonUI addon by NeticSoul."] = "MoP 5.4.8 移植版，基於 NeticSoul 原版 DragonUI 插件。"
 L["Language"] = "語言"
 L["Choose the language used by the DragonUI interface."] = "選擇DragonUI介面使用的語言。"
 L["Follow the client language"] = "跟隨客戶端語言"
@@ -67,7 +66,7 @@ L["Auto Scale"] = "自動縮放"
 L["Use the scale that draws one interface pixel per screen pixel at your resolution."] = "使用在目前解析度下一個介面像素正好對應一個螢幕像素的縮放。"
 
 L["Commands: /dragonui, /dui, /pi — /dragonui edit (editor) — /dragonui help"] = "命令：/dragonui, /dui, /pi — /dragonui edit (編輯) — /dragonui help"
-L["GitHub (select and Ctrl+C to copy):"] = "GitHub (選中後按Ctrl+C複製)："
+L["In-game support (Stormstout):"] = "遊戲內支持 (Stormstout)："
 L["New version available! (v%s)"] = "有新版本可用！（v%s）"
 L["All"] = "全部"
 L["Error:"] = "錯誤："
@@ -98,7 +97,6 @@ L["Unit Frames"] = "單位框架"
 L["XP & Rep Bars"] = "經驗值 & 聲望條"
 L["Chat"] = "聊天"
 L["Appearance"] = "外觀"
-
 
 -- ============================================================================
 -- 模組標籤頁
@@ -341,7 +339,6 @@ L["Use the default chat input appearance."] = "使用預設聊天輸入框外觀
 L["Dark"] = "暗色"
 L["DragonUI Style"] = "DragonUI 樣式"
 L["Nocturne"] = "夜曲"
-
 
 -- 揹包整合 (Bagster)
 L["Enable Bagster"] = "啟用揹包整合 (Bagster)"
@@ -1328,8 +1325,6 @@ L["Target"] = "目標"
 L["Layout"] = "版面"
 L["General"] = "一般"
 
-
-
 -- Nameplates：發佈版完整本地化
 L["Allow native nameplates to overlap. Retail-like Stacking enables this automatically because its custom stacking algorithm requires overlap."] = "允許原生名牌互相重疊。仿正式服堆疊的自訂演算法需要重疊，因此會自動啟用此項。"
 L["Anchor"] = "錨點"
@@ -1442,7 +1437,6 @@ L["Trade"] = "交易"
 L["Loot"] = "拾取"
 L["Mail"] = "郵件"
 L["Auction House"] = "拍賣場"
-
 
 -- Alt Gold
 L["Alt Gold"] = "其他角色金幣"
@@ -1891,6 +1885,9 @@ L["Glow Button"] = "動作列按鈕"
 L["Glow Color Mode"] = "發光顏色模式"
 L["Glow Pixel"] = "像素邊框"
 L["Glow Proc"] = "觸發特效"
+L["Same as Glow Style"] = "與發光樣式相同"
+L["Dispel Glow Style"] = "驅散發光樣式"
+L["Reset all Advanced Aura settings to defaults?"] = "要將所有進階光環設定重設為預設值嗎？"
 L["Glow Shine"] = "自動施法流光"
 L["Glow Showcase"] = "發光效果預覽"
 L["Categories & Glows"] = "分類與發光"
@@ -1936,12 +1933,14 @@ L["Show on Neutral"] = "在中立目標顯示"
 L["Show on Players"] = "在玩家上顯示"
 L["ShowInterruptsDesc"] = "從戰鬥記錄追蹤法術斷法，並將法術系鎖定作為減益圖示顯示在敵方名條上。"
 L["Simple Mode (1 Line)"] = "簡單模式（單行）"
+L["Spell"] = "法術"
 L["Spell ID"] = "法術 ID"
 L["Stack Font Size"] = "層數字體大小"
 L["Stacks & Swipe"] = "層數與冷卻動畫"
 L["Swipe Edge"] = "冷卻亮邊"
 L["Swipe Opacity"] = "冷卻遮罩不透明度"
 L["Swipe Radial"] = "徑向旋轉"
+L["Swipe Radial (No Glow)"] = "徑向旋轉（無發光）"
 L["Swipe Target Only"] = "僅目標顯示冷卻動畫"
 L["Swipe Vertical"] = "垂直填充"
 L["Target Aura Scale"] = "目標光環縮放"
@@ -2028,3 +2027,49 @@ L["Reset all Action Bars settings to defaults?"] = "確定將所有動作條設�
 L["Reset Unit Frames"] = "重置單位框架"
 L["Reset all Unit Frames settings to their default values."] = "將所有單位框架設定重置為預設值。"
 L["Reset all Unit Frames settings to defaults?"] = "確定將所有單位框架設定重置為預設值嗎？"
+
+-- Details! Skin & Boss Timers (Lot 1)
+L["Details! Damage Meter Skin"] = "Details! 傷害統計面板"
+L["Applies a retail-style theme (gold header bar, class-colored bars, transparent panel, K/M formatting) to Details! Damage Meter. You can also run /duidetails."] = "為 Details! 傷害統計套用正式服風格主題（金色標題列、職業染色條、透明面板、K/M 數值格式）。也可以輸入 /duidetails。"
+L["Apply DragonUI Skin to Details!"] = "為 Details! 套用 DragonUI 面板"
+L["Switches every Details! window to the DragonUI skin and remembers your choice across reloads."] = "將所有 Details! 視窗切換為 DragonUI 面板，並在重載介面後記住此選擇。"
+L["Details! DragonUI skin applied."] = "已將 DragonUI 面板套用到 Details!。"
+L["Could not apply the skin — Details! is not ready yet."] = "無法套用面板 — Details! 尚未就緒。"
+L["Details! Damage Meter is not loaded. Install and enable Details! to apply the DragonUI skin."] = "Details! 傷害統計未載入。請安裝並啟用 Details! 以套用 DragonUI 面板。"
+L["Boss Timers (DBM)"] = "首領計時器 (DBM)"
+L["Retail-style encounter timeline and boss warnings powered by DBM. Position the rail and warning tiers in DragonUI Edit Mode, or run /duibossmods test."] = "由 DBM 驅動的正式服風格戰鬥時間軸與首領警報。可在 DragonUI 編輯模式中調整位置，或執行 /duibossmods test。"
+L["DBM (Deadly Boss Mods) is not currently loaded. You can still preview the layout with /duibossmods test or enable DBM to feed live encounter timers."] = "目前未載入 DBM (Deadly Boss Mods)。你仍可使用 /duibossmods test 預覽版面，或啟用 DBM 以取得即時首領計時。"
+L["Enable Boss Timers"] = "啟用首領計時器"
+L["Show retail-style boss ability timeline/bars and encounter warnings fed by DBM."] = "顯示由 DBM 驅動的正式服風格首領技能時間軸/計時條與戰鬥警報。"
+L["View Mode"] = "顯示模式"
+L["Timeline (Rail)"] = "時間軸 (軌道)"
+L["Bars (Cooldown Style)"] = "計時條 (冷卻風格)"
+L["Rail Orientation"] = "軌道方向"
+L["Hide DBM's Own Bars"] = "隱藏 DBM 原生計時條"
+L["Suppresses DBM's default timer bars while Boss Timers is enabled (sounds and voice alerts remain untouched)."] = "啟用首領計時器時隱藏 DBM 預設計時條（音效與語音警報不受影響）。"
+L["Show Encounter Warnings"] = "顯示首領戰鬥警報"
+L["Display retail-style Critical, Medium, and Minor boss warning banners fed by DBM."] = "顯示由 DBM 驅動的正式服風格危急、中等與輕微首領警報橫幅。"
+L["Show Ability Names on Rail"] = "在軌道上顯示技能名稱"
+L["Display the ability name beside each icon on the timeline rail."] = "在時間軸軌道的每個圖示旁顯示技能名稱。"
+L["Icon Size (%)"] = "圖示大小 (%)"
+L["Rail Length (px)"] = "軌道長度 (像素)"
+L["Test Boss Timers & Warnings"] = "測試首領計時器與警報"
+L["Spawns sample encounter timers and warning banners to test your layout."] = "產生範例計時器與警報橫幅以測試版面。"
+
+
+-- Nameplates reveal fade-in
+L["Fade In on Reveal"] = "顯示時淡入"
+L["Smoothly fade nameplates in when they appear instead of popping in instantly."] = "名條出現時平滑淡入，而不是瞬間彈出。"
+L["Fade-In Duration (s)"] = "淡入時長（秒）"
+L["How long nameplates take to fade in when revealed (seconds)."] = "名條出現時淡入動畫的持續時間（秒）。"
+
+-- Portrait CC
+L["Portrait CC"] = "頭像控制圖示"
+L["Show crowd control and major cooldown icons on unit frame portraits."] = "在單位框架頭像上顯示控制效果和主要冷卻圖示。"
+L["Enable Portrait CC"] = "啟用頭像控制圖示"
+L["Test Mode"] = "測試模式"
+L["Preview circular portrait icons and timers on visible unit frames."] = "在可見的單位框架上預覽圓形頭像圖示和計時器。"
+L["Category Color"] = "分類顏色"
+L["Yellow"] = "黃色"
+L["Tracked Categories"] = "追蹤分類"
+L["Higher priority categories take precedence when multiple effects are active (Immunity > CC > Interrupt > Spell Immunity > Defensive > Disarm > Offensive > Root > Snare)."] = "同時存在多個效果時，優先顯示高優先級分類（免疫 > 控制 > 打斷 > 法術免疫 > 防禦 > 繳械 > 爆發 > 定身 > 減速）。"

@@ -353,17 +353,16 @@ local function BuildGeneralSubTab(scroll)
                 local modern = style == "modern"
                 C:SetDBValue(DB .. ".barWidth", modern and 148 or 150)
                 C:SetDBValue(DB .. ".barHeight", modern and 16 or 9)
-                C:SetDBValue(DB .. ".castBarHeight", modern and 8 or 9)
+                C:SetDBValue(DB .. ".castBarHeight", modern and 12 or 9)
                 C:SetDBValue(DB .. ".fontSize", 2)
-                C:SetDBValue(DB .. ".namePosition", "above")
-                C:SetDBValue(DB .. ".nameOverlayHealthBar", false)
-                C:SetDBValue(DB .. ".castBarSpellNameFontSize", modern and 8 or 9)
+                C:SetDBValue(DB .. ".castBarSpellNameFontSize", 9)
                 local iconSize = C:GetDBValue(DB .. ".debuffIconSize") or 24
                 C:SetDBValue(DB .. ".debuffCooldownFontSize",
                     modern and math.min(16, math.max(8, math.floor(iconSize * 0.55 + 0.5))) or 10)
                 if modern then
                     C:SetDBValue(DB .. ".nameFont", "primary")
                     C:SetDBValue(DB .. ".showCastBarSpellName", true)
+                    C:SetDBValue(DB .. ".castBarModernIconLeft", true)
                 end
                 C:SetDBValue(DB .. ".threatGlow", not modern)
                 C:SetDBValue(DB .. ".debuffCroppedStyle", false)
@@ -502,6 +501,25 @@ local function BuildGeneralSubTab(scroll)
         label = LO["Party/Raid: Full Opacity"],
         desc = LO["Always show party and raid member nameplates at full opacity, regardless of target or fade settings. Does not affect pets or NPCs."],
         dbPath = DB .. ".opacityFullParty",
+        callback = RefreshNameplates,
+    })
+
+    C:AddToggle(opacity, {
+        label = LO["Fade In on Reveal"],
+        desc = LO["Smoothly fade nameplates in when they appear instead of popping in instantly."],
+        dbPath = DB .. ".fadeInOnShow",
+        callback = RefreshAndRebuildNameplates,
+    })
+
+    C:AddSlider(opacity, {
+        label = LO["Fade-In Duration (s)"],
+        desc = LO["How long nameplates take to fade in when revealed (seconds)."],
+        dbPath = DB .. ".fadeInDuration",
+        min = 0.05, max = 0.6, step = 0.05,
+        width = 200,
+        disabled = function()
+            return C:GetDBValue(DB .. ".fadeInOnShow") == false
+        end,
         callback = RefreshNameplates,
     })
 
@@ -1957,7 +1975,120 @@ local function BuildQuestSubTab(scroll)
     AddIconRow(ptrS, function() return "pointer" end)
 end
 
+local CUSTOM_OVERRIDE_KEY = "__custom__"
+local pendingOverrideSelection = nil
 local pendingOverrideSpellId = ""
+local editingCustomOverrideKey = nil
+local editingCustomOverrideText = ""
+
+local function CollectSpellbookOverrideChoices(existingOverrides, includeSpellId)
+    local values = {}
+    local order = {}
+    local entries = {}
+    local seenId = {}
+    local nameCount = {}
+    includeSpellId = tonumber(includeSpellId)
+
+    local function AddSpell(spellID, fallbackName, fallbackIcon)
+        spellID = tonumber(spellID)
+        if not spellID or spellID <= 0 or seenId[spellID] then return end
+        if spellID ~= includeSpellId and type(existingOverrides) == "table"
+            and (existingOverrides[tostring(spellID)] ~= nil or existingOverrides[spellID] ~= nil) then
+            return
+        end
+        local name, icon
+        if GetSpellInfo then
+            name, _, icon = GetSpellInfo(spellID)
+        end
+        name = name or fallbackName
+        if not name or name == "" then return end
+        icon = icon or fallbackIcon or "Interface\\Icons\\INV_Misc_QuestionMark"
+        seenId[spellID] = true
+        nameCount[name] = (nameCount[name] or 0) + 1
+        entries[#entries + 1] = { id = spellID, name = name, icon = icon }
+    end
+
+    local getName = GetSpellBookItemName or GetSpellName
+    local numTabs = GetNumSpellTabs and GetNumSpellTabs() or 0
+    for tab = 1, numTabs do
+        local _, _, offset, numSlots, isGuild, offSpecID = GetSpellTabInfo(tab)
+        if not isGuild and (offSpecID == nil or offSpecID == 0) then
+            local startSlot = (offset or 0) + 1
+            local endSlot = (offset or 0) + (numSlots or 0)
+            for slot = startSlot, endSlot do
+                local skillType, actionID
+                if GetSpellBookItemInfo then
+                    skillType, actionID = GetSpellBookItemInfo(slot, "spell")
+                end
+                if skillType == "FLYOUT" and actionID and GetFlyoutInfo and GetFlyoutSlotInfo then
+                    local _, _, numFlyoutSlots, isKnown = GetFlyoutInfo(actionID)
+                    if isKnown and numFlyoutSlots and numFlyoutSlots > 0 then
+                        for i = 1, numFlyoutSlots do
+                            local fSpellID, _, fKnown, fName = GetFlyoutSlotInfo(actionID, i)
+                            if fKnown and fSpellID and not (IsPassiveSpell and IsPassiveSpell(fSpellID)) then
+                                AddSpell(fSpellID, fName)
+                            end
+                        end
+                    end
+                elseif skillType ~= "FUTURESPELL" and not (IsPassiveSpell and IsPassiveSpell(slot, "spell")) then
+                    local sName = getName and getName(slot, "spell")
+                    local sLink = GetSpellLink and GetSpellLink(slot, "spell")
+                    local sId = (sLink and tonumber(sLink:match("spell:(%d+)"))) or actionID
+                    local sIcon = GetSpellTexture and GetSpellTexture(slot, "spell")
+                    if sId then
+                        AddSpell(sId, sName, sIcon)
+                    end
+                end
+            end
+        end
+    end
+
+    if HasPetSpells then
+        local numPet = HasPetSpells()
+        if type(numPet) == "number" and numPet > 0 then
+            for slot = 1, numPet do
+                if not (IsPassiveSpell and IsPassiveSpell(slot, "pet")) then
+                    local sName = getName and getName(slot, "pet")
+                    local sLink = GetSpellLink and GetSpellLink(slot, "pet")
+                    local _, actionID
+                    if GetSpellBookItemInfo then
+                        _, actionID = GetSpellBookItemInfo(slot, "pet")
+                    end
+                    local sId = (sLink and tonumber(sLink:match("spell:(%d+)"))) or actionID
+                    local sIcon = GetSpellTexture and GetSpellTexture(slot, "pet")
+                    if sId then
+                        AddSpell(sId, sName, sIcon)
+                    end
+                end
+            end
+        end
+    end
+
+    if includeSpellId and includeSpellId > 0 and not seenId[includeSpellId] then
+        AddSpell(includeSpellId, "Spell " .. includeSpellId)
+    end
+
+    table.sort(entries, function(a, b)
+        local la, lb = string.lower(a.name), string.lower(b.name)
+        if la ~= lb then return la < lb end
+        return a.id < b.id
+    end)
+
+    for _, entry in ipairs(entries) do
+        local key = tostring(entry.id)
+        local label = string.format("|T%s:14:14:0:0:64:64:4:60:4:60|t %s", entry.icon, entry.name)
+        if nameCount[entry.name] and nameCount[entry.name] > 1 then
+            label = label .. " (" .. entry.id .. ")"
+        end
+        values[key] = label
+        order[#order + 1] = key
+    end
+
+    values[CUSTOM_OVERRIDE_KEY] = (LO["Spell ID"] or "Spell ID") .. "..."
+    order[#order + 1] = CUSTOM_OVERRIDE_KEY
+
+    return values, order
+end
 
 local function BuildDebuffsSubTab(scroll)
     C:AddSpacer(scroll)
@@ -2043,10 +2174,22 @@ local function BuildDebuffsSubTab(scroll)
         desc = LO["Apply the default multi-row aura setup (your debuffs on top, CC & interrupts on the right, immunities & defensives on the left)."],
         disabled = IsDebuffsDisabled,
         callback = function()
-            if addon.ApplyNameplateAuraPreset then
-                addon:ApplyNameplateAuraPreset("advanced")
-            end
-            RebuildAuraUI()
+            StaticPopupDialogs["DRAGONUI_RESET_AURA_PRESET"] = StaticPopupDialogs["DRAGONUI_RESET_AURA_PRESET"] or {
+                text = LO["Reset all Advanced Aura settings to defaults?"],
+                button1 = LO["Yes"],
+                button2 = LO["No"],
+                OnAccept = function()
+                    if addon.ApplyNameplateAuraPreset then
+                        addon:ApplyNameplateAuraPreset("advanced")
+                    end
+                    RebuildAuraUI()
+                end,
+                timeout = 0,
+                whileDead = true,
+                hideOnEscape = true,
+                preferredIndex = 3,
+            }
+            StaticPopup_Show("DRAGONUI_RESET_AURA_PRESET")
         end,
     })
     C:AddButton(presetRow, {
@@ -2091,9 +2234,9 @@ local function BuildDebuffsSubTab(scroll)
             border = LO["Glow Border"],
             pixel = LO["Glow Pixel"],
             shine = LO["Glow Shine"],
-            button = LO["Glow Button"],
             proc = LO["Glow Proc"],
         }
+        local glowStyleOrder = { "none", "border", "pixel", "shine", "proc" }
 
         local anchorValues = {
             CENTER = LO["Center"],
@@ -2149,16 +2292,6 @@ local function BuildDebuffsSubTab(scroll)
                     end
                 end,
                 disabled = IsDebuffsDisabled,
-            })
-            C:AddButton(topRow, {
-                label = LO["Glow Showcase"],
-                desc = LO["GlowShowcaseDesc"],
-                disabled = IsDebuffsDisabled,
-                callback = function()
-                    if addon.Nameplates and addon.Nameplates.aura_advanced then
-                        addon.Nameplates.aura_advanced.ToggleGlowShowcase()
-                    end
-                end,
             })
 
             local r1 = C:AddRow(sec)
@@ -2571,9 +2704,11 @@ local function BuildDebuffsSubTab(scroll)
                 values = {
                     vertical = LO["Swipe Vertical"],
                     radial = LO["Swipe Radial"],
+                    radial_clean = LO["Swipe Radial (No Glow)"],
                     edge = LO["Swipe Edge"],
                 },
-                width = 160,
+                order = { "radial", "radial_clean", "vertical", "edge" },
+                width = 185,
                 disabled = IsDebuffsDisabled,
                 callback = RefreshNameplates,
             })
@@ -2638,24 +2773,57 @@ local function BuildDebuffsSubTab(scroll)
         end
 
         local function BuildAdvCategories(parent)
+            local function GetNormalizedGlowStyle()
+                local v = C:GetDBValue(ADV_DB .. ".glowStyle")
+                if v == "button" or not v then return "border" end
+                return v
+            end
+            local function GetNormalizedDispelGlowStyle()
+                local v = C:GetDBValue(ADV_DB .. ".dispelGlowStyle")
+                if v == "button" then return "border" end
+                return v or "same"
+            end
+            local function IsPulseGlowDisabled()
+                if IsDebuffsDisabled() then return true end
+                local g = GetNormalizedGlowStyle()
+                local dOn = C:GetDBValue(ADV_DB .. ".dispelGlowEnabled") == true
+                local d = GetNormalizedDispelGlowStyle()
+                local effD = (d == "same") and g or d
+                return (g ~= "border") and not (dOn and effD == "border")
+            end
+            local function IsGlowColorModeDisabled()
+                return IsDebuffsDisabled() or GetNormalizedGlowStyle() == "none"
+            end
+            local function IsGlowCustomColorDisabled()
+                return IsGlowColorModeDisabled() or (C:GetDBValue(ADV_DB .. ".glowColorMode") or "category") ~= "default"
+            end
+            local function IsDispelGlowOptsDisabled()
+                return IsDebuffsDisabled() or not C:GetDBValue(ADV_DB .. ".dispelGlowEnabled")
+            end
+
             local gSec = C:AddSection(parent, LO["Category Glows"])
             local g1 = C:AddRow(gSec)
             C:AddDropdown(g1, {
                 label = LO["Glow Style"],
-                dbPath = ADV_DB .. ".glowStyle",
                 values = glowStyleValues,
+                order = glowStyleOrder,
                 width = 180,
+                getFunc = GetNormalizedGlowStyle,
+                setFunc = function(val)
+                    C:SetDBValue(ADV_DB .. ".glowStyle", val)
+                end,
                 disabled = IsDebuffsDisabled,
-                callback = RefreshNameplates,
+                callback = RefreshDisabledStates,
             })
-            C:AddToggle(g1, {
+            Track(C:AddToggle(g1, {
                 label = LO["Pulse Glow"],
                 dbPath = ADV_DB .. ".glowPulse",
-                disabled = IsDebuffsDisabled,
+                disabled = IsPulseGlowDisabled,
                 callback = RefreshNameplates,
-            })
+            }), IsPulseGlowDisabled)
             C:AddButton(g1, {
                 label = LO["Glow Showcase"],
+                desc = LO["GlowShowcaseDesc"],
                 disabled = IsDebuffsDisabled,
                 callback = function()
                     if addon.Nameplates and addon.Nameplates.aura_advanced then
@@ -2665,24 +2833,25 @@ local function BuildDebuffsSubTab(scroll)
             })
 
             local g2 = C:AddRow(gSec)
-            C:AddDropdown(g2, {
+            Track(C:AddDropdown(g2, {
                 label = LO["Glow Color Mode"],
                 dbPath = ADV_DB .. ".glowColorMode",
                 values = {
-                    default = LO["Custom Color"],
-                    type = LO["Dispel Type"],
                     category = LO["PvP Category"],
+                    type = LO["Dispel Type"],
+                    default = LO["Custom Color"],
                 },
+                order = { "category", "type", "default" },
                 width = 180,
-                disabled = IsDebuffsDisabled,
-                callback = RefreshNameplates,
-            })
-            C:AddColorPicker(g2, {
+                disabled = IsGlowColorModeDisabled,
+                callback = RefreshDisabledStates,
+            }), IsGlowColorModeDisabled)
+            Track(C:AddColorPicker(g2, {
                 label = LO["Custom Glow Color"],
                 dbPath = ADV_DB .. ".glowCustomColor",
-                disabled = IsDebuffsDisabled,
+                disabled = IsGlowCustomColorDisabled,
                 callback = RefreshNameplates,
-            })
+            }), IsGlowCustomColorDisabled)
 
             local dSec = C:AddSection(parent, LO["Dispel & Purge Glow"])
             local d1 = C:AddRow(dSec)
@@ -2691,28 +2860,32 @@ local function BuildDebuffsSubTab(scroll)
                 desc = LO["DispelGlowDesc"],
                 dbPath = ADV_DB .. ".dispelGlowEnabled",
                 disabled = IsDebuffsDisabled,
-                callback = RefreshNameplates,
+                callback = RefreshDisabledStates,
             })
-            C:AddDropdown(d1, {
-                label = LO["Glow Style"],
-                dbPath = ADV_DB .. ".dispelGlowStyle",
+            Track(C:AddDropdown(d1, {
+                label = LO["Dispel Glow Style"],
                 values = {
+                    same = LO["Same as Glow Style"],
                     border = LO["Glow Border"],
                     pixel = LO["Glow Pixel"],
                     shine = LO["Glow Shine"],
-                    button = LO["Glow Button"],
                     proc = LO["Glow Proc"],
                 },
-                width = 160,
-                disabled = IsDebuffsDisabled,
-                callback = RefreshNameplates,
-            })
-            C:AddColorPicker(d1, {
+                order = { "same", "border", "pixel", "shine", "proc" },
+                width = 180,
+                getFunc = GetNormalizedDispelGlowStyle,
+                setFunc = function(val)
+                    C:SetDBValue(ADV_DB .. ".dispelGlowStyle", val)
+                end,
+                disabled = IsDispelGlowOptsDisabled,
+                callback = RefreshDisabledStates,
+            }), IsDispelGlowOptsDisabled)
+            Track(C:AddColorPicker(d1, {
                 label = LO["Dispel Glow Color"],
                 dbPath = ADV_DB .. ".dispelGlowColor",
-                disabled = IsDebuffsDisabled,
+                disabled = IsDispelGlowOptsDisabled,
                 callback = RefreshNameplates,
-            })
+            }), IsDispelGlowOptsDisabled)
 
             local iSec = C:AddSection(parent, LO["Interrupts as Debuffs"])
             local i1 = C:AddRow(iSec)
@@ -2833,51 +3006,102 @@ local function BuildDebuffsSubTab(scroll)
             -- Per-spell overrides
             local ovSec = C:AddSection(parent, LO["Per-Spell Overrides"])
             C:AddDescription(ovSec, LO["PerSpellOverridesDesc"])
+            local overrides = C:GetDBValue(ADV_DB .. ".spellOverrides")
+            local function RebuildOverridesKeepingScroll()
+                RefreshNameplates()
+                if not Panel or not Panel.SelectTab then return end
+                local savedScroll = Panel.scrollWidget and Panel.scrollWidget.scrollbar
+                    and Panel.scrollWidget.scrollbar:GetValue() or 0
+                Panel:SelectTab("nameplates")
+                if savedScroll > 0 and Panel.scrollWidget and Panel.scrollWidget.scrollbar then
+                    Panel.scrollWidget.scrollbar:SetValue(savedScroll)
+                    Panel.scrollWidget:SetScroll(savedScroll)
+                end
+            end
+
+            local spellValues, spellOrder = {}, {}
+            if not (Panel and Panel.indexing) then
+                spellValues, spellOrder = CollectSpellbookOverrideChoices(overrides)
+                if pendingOverrideSelection and pendingOverrideSelection ~= CUSTOM_OVERRIDE_KEY
+                    and spellValues[pendingOverrideSelection] == nil then
+                    pendingOverrideSelection = nil
+                end
+            end
+
             local addRow = C:AddRow(ovSec)
             local overrideSpellBox
             local function CommitSpellOverride(rawText)
-                local text = rawText
-                if (not text or text == "") and overrideSpellBox and overrideSpellBox.GetText then
-                    text = overrideSpellBox:GetText()
+                local id
+                local isCustom = (rawText ~= nil or pendingOverrideSelection == CUSTOM_OVERRIDE_KEY)
+                if isCustom then
+                    local text = rawText
+                    if (not text or text == "") and overrideSpellBox and overrideSpellBox.GetText then
+                        text = overrideSpellBox:GetText()
+                    end
+                    if not text or text == "" then
+                        text = pendingOverrideSpellId
+                    end
+                    local digits = type(text) == "string" and text:match("%d+") or tostring(text or "")
+                    id = tonumber(digits)
+                elseif pendingOverrideSelection then
+                    id = tonumber(pendingOverrideSelection)
                 end
-                if not text or text == "" then
-                    text = pendingOverrideSpellId
-                end
-                local digits = type(text) == "string" and text:match("%d+") or tostring(text or "")
-                local id = tonumber(digits)
                 if not id or id <= 0 then return end
                 local key = tostring(id)
-                local overrides = C:GetDBValue(ADV_DB .. ".spellOverrides")
-                if type(overrides) ~= "table" then
-                    overrides = {}
-                    C:SetDBValue(ADV_DB .. ".spellOverrides", overrides)
+                local tbl = C:GetDBValue(ADV_DB .. ".spellOverrides")
+                if type(tbl) ~= "table" then
+                    tbl = {}
+                    C:SetDBValue(ADV_DB .. ".spellOverrides", tbl)
                 end
                 -- Normalize any legacy numeric key into string key so dbPath lookups match
-                if overrides[id] ~= nil and overrides[key] == nil then
-                    overrides[key] = overrides[id]
-                    overrides[id] = nil
+                if tbl[id] ~= nil and tbl[key] == nil then
+                    tbl[key] = tbl[id]
+                    tbl[id] = nil
                 end
-                if not overrides[key] then
-                    overrides[key] = { mode = "show", scale = 1.0, glow = "inherit", row = "inherit", priority = 0 }
+                if not tbl[key] then
+                    tbl[key] = { mode = isCustom and "show" or "show_mine", scale = 1.0, glow = "inherit", row = "inherit", priority = 0 }
                 end
                 pendingOverrideSpellId = ""
-                RefreshNameplates()
-                RebuildAuraUI()
+                pendingOverrideSelection = nil
+                RebuildOverridesKeepingScroll()
             end
-            overrideSpellBox = C:AddEditBox(addRow, {
-                label = LO["Spell ID"],
-                getFunc = function() return pendingOverrideSpellId end,
-                setFunc = function(v) pendingOverrideSpellId = v or "" end,
-                callback = function(v) CommitSpellOverride(v) end,
+
+            C:AddDropdown(addRow, {
+                label = LO["Spell"],
+                values = spellValues,
+                order = spellOrder,
+                width = 240,
+                maxHeight = 320,
+                getFunc = function() return pendingOverrideSelection end,
+                setFunc = function(v)
+                    local wasCustom = (pendingOverrideSelection == CUSTOM_OVERRIDE_KEY)
+                    pendingOverrideSelection = v
+                    if v ~= CUSTOM_OVERRIDE_KEY then
+                        pendingOverrideSpellId = ""
+                    end
+                    if wasCustom ~= (v == CUSTOM_OVERRIDE_KEY) then
+                        RebuildOverridesKeepingScroll()
+                    end
+                end,
                 disabled = IsDebuffsDisabled,
             })
+
+            if (Panel and Panel.indexing) or pendingOverrideSelection == CUSTOM_OVERRIDE_KEY then
+                overrideSpellBox = C:AddEditBox(addRow, {
+                    label = LO["Spell ID"],
+                    width = 140,
+                    getFunc = function() return pendingOverrideSpellId end,
+                    setFunc = function(v) pendingOverrideSpellId = v or "" end,
+                    callback = function(v) CommitSpellOverride(v) end,
+                    disabled = IsDebuffsDisabled,
+                })
+            end
+
             C:AddButton(addRow, {
                 label = LO["Add Override"],
                 disabled = IsDebuffsDisabled,
                 callback = function() CommitSpellOverride() end,
             })
-
-            local overrides = C:GetDBValue(ADV_DB .. ".spellOverrides")
             if type(overrides) == "table" then
                 -- Migrate any legacy numeric keys to string keys so GetDBValue/SetDBValue stay in sync
                 local toMigrate = {}
@@ -2895,6 +3119,22 @@ local function BuildDebuffsSubTab(scroll)
                     overrides[nk] = nil
                 end
 
+                local priorityValues = { ["0"] = LO["Default"] }
+                local priorityOrder = { "0" }
+                for p = 1, 20 do
+                    local pk = tostring(p)
+                    priorityValues[pk] = pk
+                    priorityOrder[#priorityOrder + 1] = pk
+                end
+
+                local function NormalizedPriorityRank(entry)
+                    local p = entry and tonumber(entry.priority) or 0
+                    if p >= 1 and p <= 20 then
+                        return math.floor(p)
+                    end
+                    return 0
+                end
+
                 local sortedIds = {}
                 local seen = {}
                 for sid in pairs(overrides) do
@@ -2904,58 +3144,167 @@ local function BuildDebuffsSubTab(scroll)
                         sortedIds[#sortedIds + 1] = n
                     end
                 end
-                table.sort(sortedIds)
+                table.sort(sortedIds, function(a, b)
+                    local pa = NormalizedPriorityRank(overrides[tostring(a)])
+                    local pb = NormalizedPriorityRank(overrides[tostring(b)])
+                    if (pa > 0) ~= (pb > 0) then return pa > 0 end
+                    if pa ~= pb then return pa < pb end
+                    local na = (GetSpellInfo and GetSpellInfo(a)) or ("Spell " .. a)
+                    local nb = (GetSpellInfo and GetSpellInfo(b)) or ("Spell " .. b)
+                    if na ~= nb then return string.lower(na) < string.lower(nb) end
+                    return a < b
+                end)
+
+                local function SwapOverrideSpell(oldKey, oldSid, newId)
+                    newId = tonumber(newId)
+                    if not newId or newId <= 0 then return end
+                    local newKey = tostring(newId)
+                    if newKey == oldKey then
+                        editingCustomOverrideKey = nil
+                        editingCustomOverrideText = ""
+                        RebuildOverridesKeepingScroll()
+                        return
+                    end
+                    local existing = overrides[oldKey] or overrides[oldSid]
+                    if type(existing) ~= "table" then return end
+                    overrides[newKey] = existing
+                    overrides[newId] = nil
+                    overrides[oldKey] = nil
+                    overrides[oldSid] = nil
+                    editingCustomOverrideKey = nil
+                    editingCustomOverrideText = ""
+                    RebuildOverridesKeepingScroll()
+                end
 
                 local rowWithInherit = { inherit = LO["Inherit"] }
                 for k, v in pairs(rowDropdownValues) do rowWithInherit[k] = v end
 
                 for _, sid in ipairs(sortedIds) do
                     local key = tostring(sid)
-                    local sName = GetSpellInfo and GetSpellInfo(sid) or ("Spell " .. sid)
+                    local ovEntry = overrides[key]
+                    local sName, sIcon
+                    if GetSpellInfo then
+                        sName, _, sIcon = GetSpellInfo(sid)
+                    end
+                    sName = sName or ("Spell " .. sid)
+                    sIcon = sIcon or "Interface\\Icons\\INV_Misc_QuestionMark"
+                    local rank = NormalizedPriorityRank(ovEntry)
+                    local headingText = string.format("|T%s:14:14:0:0:64:64:4:60:4:60|t %s (%d)", sIcon, sName, sid)
+                    if rank > 0 then
+                        headingText = "#" .. rank .. "  " .. headingText
+                    end
+                    C:AddHeading(ovSec, headingText)
+
                     local op = ADV_DB .. ".spellOverrides." .. key
-                    local rowBox = C:AddRow(ovSec)
-                    C:AddLabel(rowBox, sName .. " (" .. sid .. ")")
-                    C:AddDropdown(rowBox, {
+                    local itemSpellValues, itemSpellOrder = {}, {}
+                    if not (Panel and Panel.indexing) then
+                        itemSpellValues, itemSpellOrder = CollectSpellbookOverrideChoices(overrides, sid)
+                    end
+
+                    local row1 = C:AddRow(ovSec)
+                    C:AddDropdown(row1, {
+                        label = LO["Spell"],
+                        values = itemSpellValues,
+                        order = itemSpellOrder,
+                        width = 220,
+                        maxHeight = 320,
+                        getFunc = function()
+                            if editingCustomOverrideKey == key then
+                                return CUSTOM_OVERRIDE_KEY
+                            end
+                            return key
+                        end,
+                        setFunc = function(v)
+                            if v == CUSTOM_OVERRIDE_KEY then
+                                editingCustomOverrideKey = key
+                                editingCustomOverrideText = key
+                                RebuildOverridesKeepingScroll()
+                            else
+                                SwapOverrideSpell(key, sid, v)
+                            end
+                        end,
+                        disabled = IsDebuffsDisabled,
+                    })
+                    if editingCustomOverrideKey == key then
+                        C:AddEditBox(row1, {
+                            label = LO["Spell ID"],
+                            width = 110,
+                            getFunc = function() return editingCustomOverrideText end,
+                            setFunc = function(v) editingCustomOverrideText = v or "" end,
+                            callback = function(v)
+                                local digits = type(v) == "string" and v:match("%d+") or tostring(v or "")
+                                SwapOverrideSpell(key, sid, digits)
+                            end,
+                            disabled = IsDebuffsDisabled,
+                        })
+                    end
+                    C:AddDropdown(row1, {
+                        label = LO["Priority"],
+                        values = priorityValues,
+                        order = priorityOrder,
+                        width = 120,
+                        maxHeight = 280,
+                        getFunc = function()
+                            return tostring(NormalizedPriorityRank(overrides[key]))
+                        end,
+                        setFunc = function(v)
+                            if type(overrides[key]) == "table" then
+                                overrides[key].priority = tonumber(v) or 0
+                            end
+                            RebuildOverridesKeepingScroll()
+                        end,
+                        disabled = IsDebuffsDisabled,
+                    })
+                    C:AddDropdown(row1, {
                         label = LO["Mode"],
                         dbPath = op .. ".mode",
-                        values = { show = LO["Always Show"], hide = LO["Always Hide"] },
-                        width = 130,
+                        values = {
+                            show_mine = LO["Always Show (Mine)"],
+                            show = LO["Always Show (All)"],
+                            hide = LO["Always Hide"],
+                        },
+                        order = { "show_mine", "show", "hide" },
+                        width = 190,
+                        disabled = IsDebuffsDisabled,
                         callback = RefreshNameplates,
                     })
-                    C:AddDropdown(rowBox, {
+
+                    local row2 = C:AddRow(ovSec)
+                    C:AddDropdown(row2, {
                         label = LO["Row"],
                         dbPath = op .. ".row",
                         values = rowWithInherit,
-                        width = 130,
+                        width = 135,
+                        disabled = IsDebuffsDisabled,
                         callback = RefreshNameplates,
                     })
-                    C:AddDropdown(rowBox, {
+                    C:AddDropdown(row2, {
                         label = LO["Glow"],
                         dbPath = op .. ".glow",
                         values = { inherit = LO["Inherit"], on = LO["On"], off = LO["Off"] },
-                        width = 110,
+                        width = 115,
+                        disabled = IsDebuffsDisabled,
                         callback = RefreshNameplates,
                     })
-                    C:AddSlider(rowBox, {
-                        label = LO["Priority"],
-                        dbPath = op .. ".priority",
-                        min = 0, max = 200, step = 1, width = 110,
-                        default = 0,
-                        callback = RefreshNameplates,
-                    })
-                    C:AddSlider(rowBox, {
+                    C:AddSlider(row2, {
                         label = LO["Scale"],
                         dbPath = op .. ".scale",
-                        min = 0.5, max = 2.0, step = 0.05, width = 120,
+                        min = 0.5, max = 2.0, step = 0.05, width = 140,
+                        disabled = IsDebuffsDisabled,
                         callback = RefreshNameplates,
                     })
-                    C:AddButton(rowBox, {
+                    C:AddButton(row2, {
                         label = LO["Remove"],
+                        width = 100,
+                        disabled = IsDebuffsDisabled,
                         callback = function()
                             overrides[key] = nil
                             overrides[sid] = nil
-                            RefreshNameplates()
-                            RebuildAuraUI()
+                            if editingCustomOverrideKey == key then
+                                editingCustomOverrideKey = nil
+                                editingCustomOverrideText = ""
+                            end
+                            RebuildOverridesKeepingScroll()
                         end,
                     })
                 end
@@ -3160,7 +3509,9 @@ local function BuildDebuffsSubTab(scroll)
             vertical = LO["Shade Fill"],
             pie = LO["Quadrant Sweep"],
             squareSwirl = LO["Square Radial Sweep"],
+            squareSwirlClean = LO["Swipe Radial (No Glow)"],
         },
+        order = { "squareSwirl", "squareSwirlClean", "vertical", "pie" },
         width = 220,
         disabled = IsCooldownSwipeDisabled,
         callback = RefreshNameplates,
@@ -3825,7 +4176,10 @@ local function BuildCooldownsSubTab(scroll)
                 local needle = string.lower((cooldownSpellFilter or ""):match("^%s*(.-)%s*$") or "")
                 local list = {}
                 for sid, dur in pairs(grp) do
-                    local sName, _, sIcon = GetSpellInfo and GetSpellInfo(sid)
+                    local sName, sIcon
+                    if GetSpellInfo then
+                        sName, _, sIcon = GetSpellInfo(sid)
+                    end
                     local displayName = sName or ("Spell " .. sid)
                     if needle == ""
                         or string.find(string.lower(displayName), needle, 1, true)

@@ -62,6 +62,7 @@ local function sameSpell(entry, index)
 end
 
 local function indexHolds(card)
+    if not card.entry or not card.entry.index then return false end
     if not Book.stale then return true end
     if card.epoch ~= Book.epoch then
         card.epoch = Book.epoch
@@ -638,6 +639,7 @@ end
 -- Clicks ------------------------------------------------------------------------------------------
 
 local function liveIndex(entry)
+    if not entry.index then return nil end
     if not Book.stale or sameSpell(entry, entry.index) then return entry.index end
     if entry.book == "pet" then
         for index = 1, Book.PetBook() or 0 do

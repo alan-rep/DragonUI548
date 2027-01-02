@@ -588,7 +588,11 @@ function NP.castbar.LayoutCastIconShield(shield, iconRef, iconSize, parentBar)
     if retail then
         -- Retail's 10x12 shield takes the 12x12 icon's slot; the icon itself is hidden meanwhile.
         shield:SetSize(max(5, math.floor(size * 10 / 12 + 0.5)), size)
-        shield:SetPoint("RIGHT", iconRef, "RIGHT", 0, 0)
+        if NP.config.GetCfg().castBarModernIconLeft then
+            shield:SetPoint("CENTER", iconRef, "CENTER", 0, 0)
+        else
+            shield:SetPoint("RIGHT", iconRef, "RIGHT", 0, 0)
+        end
     elseif tidy then
         -- TidyPlates Neon: fit the clean shield neatly inside Neon_CastOverlay's right icon box.
         local iconH = (iconRef.GetHeight and iconRef:GetHeight()) or size
@@ -812,6 +816,7 @@ function NP.castbar.CreateCastMinaBar(parent, plateData)
     local bg = bar:CreateTexture(nil, "BACKGROUND")
     bg:SetAllPoints(bar)
     bg:SetTexture(C.MINA_TEX .. "bar-bg")
+    bg:SetVertexColor(0.28, 0.28, 0.31, 0.92)
     bar.minaBg = bg
 
     NP.discovery.AttachBarBorder(bar)
@@ -854,6 +859,8 @@ function NP.castbar.CreatePartyCastBar(parent, plateData)
     local bg = bar:CreateTexture(nil, "BACKGROUND")
     bg:SetAllPoints(bar)
     bg:SetTexture(C.MINA_TEX .. "bar-bg")
+    bg:SetVertexColor(0.28, 0.28, 0.31, 0.92)
+    bar.minaBg = bg
     NP.discovery.AttachBarBorder(bar)
     NP.castbar.CreatePartyCastClipping(bar)
     plateData.minaPartyCastSpark = CreateCastSpark(bar)
@@ -3147,6 +3154,15 @@ function NP.castbar.UpdateCastInterruptibleVisuals(bar, plateData, isPartyBar)
     if not bar then return end
     local isNotInt = bar._notInterruptible and true or false
     SyncCastFillToShield(bar, isNotInt)
+    if NP.config.IsRetailSkin() and not isPartyBar and plateData and NP.retail_chrome and NP.retail_chrome.SyncCastChrome then
+        NP.retail_chrome.SyncCastChrome(plateData, isNotInt)
+    elseif bar.minaBg then
+        if isNotInt then
+            bar.minaBg:SetVertexColor(0.36, 0.37, 0.42, 0.92)
+        else
+            bar.minaBg:SetVertexColor(0.28, 0.28, 0.31, 0.92)
+        end
+    end
     local sbTex = bar:GetStatusBarTexture()
     if sbTex and sbTex.SetDesaturated then
         -- Modern swaps in ui-castingbar-uninterruptable, which is already the grey art;

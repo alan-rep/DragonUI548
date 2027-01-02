@@ -43,8 +43,7 @@ L["Heal prediction, absorb shields and animated health loss."] = true
 L["Change columns, rows, and buttons shown per action bar."] = true
 L["Switch micro menu icons between colored and grayscale style."] = true
 L["About"] = true
-L["Bringing the retail WoW look to 3.3.5a."] = true
-L["Created and maintained by NeticSoul, with community contributions."] = true
+L["Port for MoP 5.4.8, based on the original DragonUI addon by NeticSoul."] = true
 
 -- Language
 L["Language"] = true
@@ -70,7 +69,7 @@ L["Auto Scale"] = true
 L["Use the scale that draws one interface pixel per screen pixel at your resolution."] = true
 
 L["Commands: /dragonui, /dui, /pi \226\128\148 /dragonui edit (editor) \226\128\148 /dragonui help"] = true
-L["GitHub (select and Ctrl+C to copy):"] = true
+L["In-game support (Stormstout):"] = true
 L["New version available! (v%s)"] = true
 L["All"] = true
 L["Error:"] = true
@@ -1617,7 +1616,6 @@ L["Clickbox Height Factor"] = true
 L["Show Clickbox"] = true
 L["Displays the box selection space (clickbox) of nameplates."] = true
 
-
 -- Nameplates: production-complete descriptions
 L["Allow native nameplates to overlap. Retail-like Stacking enables this automatically because its custom stacking algorithm requires overlap."] = true
 L["Color the glow and health bar by threat status (red = tanking, orange = losing, yellow = gaining)."] = true
@@ -1813,6 +1811,8 @@ L["The red errors in the middle of the screen. Yellow quest updates always show.
 L["Add Override"] = true
 L["Advanced Mode (Multi-Row)"] = true
 L["Alt Timer Below Icon"] = true
+L["Always Show (Mine)"] = true
+L["Always Show (All)"] = true
 L["Always Hide"] = true
 L["Aura Border Style"] = true
 L["Aura Engine Mode"] = true
@@ -1872,6 +1872,9 @@ L["Glow Button"] = "Action Button"
 L["Glow Color Mode"] = true
 L["Glow Pixel"] = "Pixel"
 L["Glow Proc"] = "Proc"
+L["Same as Glow Style"] = "Same as Glow Style"
+L["Dispel Glow Style"] = "Dispel Glow Style"
+L["Reset all Advanced Aura settings to defaults?"] = "Reset all Advanced Aura settings to defaults?"
 L["Glow Shine"] = "AutoCast Shine"
 L["Glow Showcase"] = true
 L["Categories & Glows"] = true
@@ -1918,12 +1921,14 @@ L["Show on Neutral"] = true
 L["Show on Players"] = true
 L["ShowInterruptsDesc"] = "Track spell interrupts from the combat log and display school lockouts as debuff icons on enemy nameplates."
 L["Simple Mode (1 Line)"] = true
+L["Spell"] = true
 L["Spell ID"] = true
 L["Stack Font Size"] = true
 L["Stacks & Swipe"] = true
 L["Swipe Edge"] = true
 L["Swipe Opacity"] = true
 L["Swipe Radial"] = "Radial"
+L["Swipe Radial (No Glow)"] = "Radial (No Glow)"
 L["Swipe Target Only"] = true
 L["Swipe Vertical"] = "Vertical"
 L["Target Aura Scale"] = true
@@ -1957,7 +1962,7 @@ L["Health Bar Bottom Edge"] = "Health Bar Bottom Edge (Center)"
 
 L["Show TidyPlates Threat Spikes"] = "Show TidyPlates Threat Spikes"
 L["TidyPlatesThreatSpikesDesc"] = "Show TidyPlates Neon's jagged side threat/aggro spikes around the health bar when in combat."
-L["OnlyMyDebuffsRowDesc"] = "Only show debuffs you cast on this row. Spells set to Always Show in Per-Spell Overrides still bypass this filter."
+L["OnlyMyDebuffsRowDesc"] = "Only show debuffs you cast on this row. Spells set to Always Show (All) in Per-Spell Overrides still bypass this filter."
 L["No Gap Above Resources"] = true
 L["NoGapAboveResourcesDesc"] = "Do not shift auras upward when combo points or class resources are shown; the points slightly overlap the bottom of the auras."
 
@@ -2010,3 +2015,49 @@ L["Reset all Action Bars settings to defaults?"] = true
 L["Reset Unit Frames"] = true
 L["Reset all Unit Frames settings to their default values."] = true
 L["Reset all Unit Frames settings to defaults?"] = true
+
+-- Details! Skin & Boss Timers (Lot 1)
+L["Details! Damage Meter Skin"] = true
+L["Applies a retail-style theme (gold header bar, class-colored bars, transparent panel, K/M formatting) to Details! Damage Meter. You can also run /duidetails."] = true
+L["Apply DragonUI Skin to Details!"] = true
+L["Switches every Details! window to the DragonUI skin and remembers your choice across reloads."] = true
+L["Details! DragonUI skin applied."] = true
+L["Could not apply the skin — Details! is not ready yet."] = true
+L["Details! Damage Meter is not loaded. Install and enable Details! to apply the DragonUI skin."] = true
+L["Boss Timers (DBM)"] = true
+L["Retail-style encounter timeline and boss warnings powered by DBM. Position the rail and warning tiers in DragonUI Edit Mode, or run /duibossmods test."] = true
+L["DBM (Deadly Boss Mods) is not currently loaded. You can still preview the layout with /duibossmods test or enable DBM to feed live encounter timers."] = true
+L["Enable Boss Timers"] = true
+L["Show retail-style boss ability timeline/bars and encounter warnings fed by DBM."] = true
+L["View Mode"] = true
+L["Timeline (Rail)"] = true
+L["Bars (Cooldown Style)"] = true
+L["Rail Orientation"] = true
+L["Hide DBM's Own Bars"] = true
+L["Suppresses DBM's default timer bars while Boss Timers is enabled (sounds and voice alerts remain untouched)."] = true
+L["Show Encounter Warnings"] = true
+L["Display retail-style Critical, Medium, and Minor boss warning banners fed by DBM."] = true
+L["Show Ability Names on Rail"] = true
+L["Display the ability name beside each icon on the timeline rail."] = true
+L["Icon Size (%)"] = true
+L["Rail Length (px)"] = true
+L["Test Boss Timers & Warnings"] = true
+L["Spawns sample encounter timers and warning banners to test your layout."] = true
+
+
+-- Nameplates reveal fade-in
+L["Fade In on Reveal"] = true
+L["Smoothly fade nameplates in when they appear instead of popping in instantly."] = true
+L["Fade-In Duration (s)"] = true
+L["How long nameplates take to fade in when revealed (seconds)."] = true
+
+-- Portrait CC
+L["Portrait CC"] = true
+L["Show crowd control and major cooldown icons on unit frame portraits."] = true
+L["Enable Portrait CC"] = true
+L["Test Mode"] = true
+L["Preview circular portrait icons and timers on visible unit frames."] = true
+L["Category Color"] = true
+L["Yellow"] = true
+L["Tracked Categories"] = true
+L["Higher priority categories take precedence when multiple effects are active (Immunity > CC > Interrupt > Spell Immunity > Defensive > Disarm > Offensive > Root > Snare)."] = true

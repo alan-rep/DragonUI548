@@ -153,8 +153,8 @@ local defaults = {
             },
             fat_manabar = {
                 anchor = "TOPLEFT",
-                posX = 187,
-                posY = -9
+                posX = 100,
+                posY = -82
             },
             tot = {
                 anchor = "CENTER",
@@ -227,6 +227,26 @@ local defaults = {
                 anchor = "BOTTOM",
                 posX = 0,
                 posY = 235
+            },
+            bossmods = {
+                anchor = "RIGHT",
+                posX = -240,
+                posY = 40
+            },
+            bossmods_warn_critical = {
+                anchor = "TOP",
+                posX = 0,
+                posY = -90
+            },
+            bossmods_warn_medium = {
+                anchor = "TOP",
+                posX = 0,
+                posY = -142
+            },
+            bossmods_warn_minor = {
+                anchor = "TOP",
+                posX = 0,
+                posY = -184
             }
         },
         -- Personal Resource Display: settings (the enable flag is modules.personalresource.enabled)
@@ -786,6 +806,7 @@ local defaults = {
                 fat_manabar_width = 200,
                 fat_manabar_height = 8,
                 fat_manabar_hidden = false,
+                fat_manabar_detached = false,
                 manabar_texture = "dragonui", -- "dragonui", "blizzard", "blizzard_flat", "smooth", "aluminium", "litestep"
                 -- Dragonflight-style power bar colors (applied on override textures in fat mode)
                 power_colors = {
@@ -980,6 +1001,30 @@ local defaults = {
                     font_size = 11,
                 }
             },
+            portrait_cc = {
+                enabled = true,
+                showPlayer = true,
+                showTarget = true,
+                showFocus = true,
+                showParty = true,
+                showSwipe = false,
+                showTimer = true,
+                timerFont = "teen_bold", -- "system" | "primary" | "actionbar" | "narrow" | "arial" | "roboto" | "teen_bold"
+                timerFontSize = 28,
+                timerColorMode = "white", -- "white" | "category" | "redToGreen" | "nc_green" | "yellow"
+                timerDecimalThreshold = 0,
+                categories = {
+                    immunity = true,
+                    cc = true,
+                    interrupt = true,
+                    spellimmunity = true,
+                    defensive = true,
+                    disarm = true,
+                    offensive = true,
+                    root = true,
+                    snare = false,
+                },
+            },
             rage_indicator = {
                 enabled = true, -- Tint action button icons by range and usability
                 oor_color = { r = 0.8, g = 0.2, b = 0.2 }, -- out of range
@@ -1093,11 +1138,11 @@ local defaults = {
                 castBarPvPAggressive = false, -- legacy reaction filter (no longer exposed in UI)
                 showPartyRaidCastBars = true, -- show cast bars on party/raid member nameplates
                 castBarModernIconBorder = true, -- action-bar style frame around the cast icon
-                castBarModernIconLeft = false, -- Modern style: spell icon left of the cast bar instead of under it
-                castBarHeight = 8, -- height of the cast bar in pixels
+                castBarModernIconLeft = true, -- Modern style: spell icon left of the cast bar (unified) instead of under it
+                castBarHeight = 12, -- height of the cast bar in pixels
                 castBarGap = 3, -- vertical gap between health, power, and cast bars
                 showCastBarSpellName = true, -- show the spell name text on the cast bar (the modern skin is drawn around it)
-                castBarSpellNameFontSize = 8, -- font size for the cast bar spell name text
+                castBarSpellNameFontSize = 9, -- font size for the cast bar spell name text
                 castBarSpellNameOffsetX = 0, -- horizontal offset for the cast bar spell name text
                 castBarSpellNameOffsetY = 0, -- vertical offset for the cast bar spell name text
                 threatGlow = false, -- show threat glow indicator (colored border); part of the Heritage art
@@ -1112,7 +1157,7 @@ local defaults = {
                 debuffIconSize = 24, -- debuff icon size in pixels
                 showDebuffCooldown = true, -- show remaining debuff time text on icons
                 debuffCooldownSwipe = true, -- also show a radial cooldown swipe on debuff icons
-                debuffCooldownSwipeStyle = "squareSwirl", -- "vertical" | "pie" | "squareSwirl"
+                debuffCooldownSwipeStyle = "squareSwirlClean", -- "vertical" | "pie" | "squareSwirl" | "squareSwirlClean"
                 debuffCooldownFontSize = 13, -- font size for debuff remaining time text (retail: 0.55 of the icon)
                 debuffCooldownFont = "system", -- "system" | "primary" | "roboto" | "teen_bold" | "actionbar" | "narrow" | "arial"
                 debuffCooldownColorMode = "white", -- "white" | "nc_green" | "redToGreen"
@@ -1181,7 +1226,7 @@ local defaults = {
                     timerAnchor = "CENTER",
                     timerOffsetX = 0,
                     timerOffsetY = 0,
-                    timerDecimalThreshold = 3, -- show decimals under N seconds (0 = never)
+                    timerDecimalThreshold = 0, -- show decimals under N seconds (0 = never)
                     timerDecimalPrecision = 1, -- 0, 1, or 2
                     timerMaxDuration = 600, -- hide timer text if remaining > N sec (0 = no cap)
                     timerColorMode = "white", -- "white" | "redToGreen" | "nc_green"
@@ -1197,7 +1242,7 @@ local defaults = {
                     stackOffsetY = -1,
                     -- Cooldown swipe
                     showSwipe = true,
-                    swipeStyle = "radial", -- "vertical" | "radial" | "edge"
+                    swipeStyle = "radial_clean", -- "vertical" | "radial" | "radial_clean" | "edge"
                     swipeAlpha = 0.80,
                     swipeTargetOnly = false,
                     -- Expiration animations
@@ -1208,12 +1253,12 @@ local defaults = {
                     fadeThreshold = 3.0,
                     fadeMinAlpha = 0.35,
                     -- Glows
-                    glowStyle = "border", -- "none" | "border" | "pixel" | "shine" | "button" | "proc"
+                    glowStyle = "border", -- "none" | "border" | "pixel" | "shine" | "proc"
                     glowPulse = true,
                     glowColorMode = "category", -- "default" | "type" | "category"
                     glowCustomColor = { r = 1.0, g = 0.82, b = 0.0 },
                     dispelGlowEnabled = true,
-                    dispelGlowStyle = "button", -- "border" | "pixel" | "shine" | "button" | "proc"
+                    dispelGlowStyle = "same", -- "same" | "border" | "pixel" | "shine" | "proc"
                     dispelGlowColor = { r = 0.2, g = 0.85, b = 1.0 },
                     -- Interrupts (simulated debuffs via CLEU SPELL_INTERRUPT)
                     interruptsEnabled = true,
@@ -1370,6 +1415,8 @@ local defaults = {
                 opacityNonTarget = 0.5, -- default non-target opacity
                 opacityFullNoTarget = true, -- when no target exists, use full target opacity
                 opacityFullParty = false, -- always show party/raid member nameplates at full opacity
+                fadeInOnShow = true, -- smoothly fade nameplates in when they appear
+                fadeInDuration = 0.2, -- reveal fade-in duration in seconds
                 onlyTargetPlates = false, -- hide hostile plates except the target and, in combat, NPCs attacking you
                 offsetX = 0, -- horizontal offset from the center of the screen
                 offsetY = 0, -- vertical offset from the center of the screen
@@ -1588,6 +1635,56 @@ local defaults = {
             dressupframe = {
                 enabled = true, -- Retail-style frame for the dressing room
                 backdrop = "wotlk", -- "wotlk" = race art with the dressing room's own lifts, "retail" = class art
+            },
+            social = {
+                enabled = true, -- Retail-style frame, tabs, and buttons for the Friends and Social window
+            },
+            guild = {
+                enabled = true, -- Retail-style frame, tabs, and buttons for the Guild window
+            },
+            auctionhouse = {
+                enabled = true, -- Retail-style frame, tabs, and buttons for the Auction House window
+            },
+            lfg = {
+                enabled = true, -- Retail-style frame, tabs, and buttons for the Group Finder (PVEFrame)
+            },
+            pvp = {
+                enabled = true, -- Retail-style frame, dropdowns, and buttons for the PvP window
+            },
+            questlog = {
+                enabled = true, -- Retail-style frame and buttons for the Quest Log and Quest Detail windows
+            },
+            encounterjournal = {
+                enabled = true, -- Retail-style frame, search bar, dropdowns, and buttons for the Dungeon Journal
+            },
+            achievements = {
+                enabled = true, -- Retail-style frame, tabs, and dropdowns for the Achievements window
+            },
+            detailsskin = {
+                chosen = false, -- Re-apply the DragonUI skin to Details! Damage Meter after reload
+            },
+            bossmods = {
+                enabled = false, -- Retail-style encounter timeline & boss warnings powered by DBM
+                viewType = "timeline", -- "timeline" (rail) | "bars" (CDM bars)
+                orientation = "vertical", -- "vertical" | "horizontal"
+                iconDirection = "right", -- "right" (down/right) | "left" (up/left)
+                flipHorizontal = false, -- Bars view: icon on the right
+                tooltipAnchor = "cursor", -- "cursor" | "default" | "hidden"
+                iconSize = 100,
+                opacity = 100,
+                background = 0,
+                padding = 2,
+                barWidth = 100,
+                visibility = "incombat", -- "incombat" | "always"
+                showTimer = true,
+                showSpellName = false,
+                showGlow = true,
+                scale = 100,
+                length = 426,
+                showWarnings = true,
+                warningScale = 100,
+                warningShowIcons = true,
+                suppressDBM = true, -- Hide DBM's own timer bars while Boss Timers is active
             },
         },
 

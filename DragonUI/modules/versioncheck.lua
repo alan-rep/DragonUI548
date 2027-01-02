@@ -22,10 +22,10 @@ end
 -- A fork announces its own 3.x releases on "DUI_Version"; a separate prefix keeps those out of our update notice.
 local ADDON_PREFIX = "DragonUI_Version"
 
--- Written by scripts/versionsign/versionsign.py at release time; never edit by hand.
-local SIGNED_VERSION = "3.0"
+-- Cleared for DragonUI 5.4.8 (release.yml stamps ## Version: in both .toc files at release time).
+local SIGNED_VERSION = ""
 local SIGNED_KEY = 1
-local SIGNED_SIGNATURE = "O2ffGFsAKu8ZbnhVSJ5pKFnVReSUUYaPXIMBaHQGKYIzjsZNt4RNYeHz651970UOSPDYi5kt7/Oy2lnEeg7TZtPWh2v2JmMTrFOAVTQAI8ouxUm6IIAcHaeKQUTjAQe9oJY8Q+j8cSu18BK+X7rfUDjMDCBViiax0nMtdFb7g/o"
+local SIGNED_SIGNATURE = ""
 
 local DOWNLOAD_URL = "https://github.com/NeticSoul/DragonUI/releases/latest"
 
@@ -527,7 +527,7 @@ end
 local function CheckInstall()
     local tocVersion = GetAddOnMetadata("DragonUI", "Version")
     local optionsVersion = GetAddOnMetadata("DragonUI_Options", "Version")
-    if tocVersion and tocVersion ~= SIGNED_VERSION then
+    if SIGNED_VERSION ~= "" and tocVersion and tocVersion ~= SIGNED_VERSION then
         addon:Print(L["Restart the game to finish updating DragonUI. If this message keeps showing, reinstall it."])
     elseif tocVersion and optionsVersion and optionsVersion ~= tocVersion then
         addon:Print(L["DragonUI and DragonUI_Options are from different versions. Install both from the same download."])

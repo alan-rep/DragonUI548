@@ -1,7 +1,7 @@
 ## Interface: 50400
 ## Title: |cff1784d1DragonUI|r
 ## Notes: |cffcaf7faRetail-inspired modular UI addon for WoW 5.4.8 (MoP).|r
-## Version: 3.0
+## Version: 1.0.20
 ## Author: NeticSoul
 ## SavedVariables: DragonUIDB
 ## OptionalDeps: Blizzard_TimeManager
