@@ -59,18 +59,14 @@ local function drawOverlay(prefix, name, id, count)
     return count
 end
 
-local IS_MOP = (select(4, GetBuildInfo()) or 0) >= 50000
-
 function WM.RefreshFog()
     local count = 0
-    if not IS_MOP then
-        local mapFile = GetMapInfo()
-        local overlays = WM:Config().fog ~= false and mapFile and WM.OnTerrainFloor() and WM.FogData[mapFile]
-        if overlays then
-            local prefix = "Interface\\WorldMap\\" .. mapFile .. "\\"
-            for name, id in pairs(overlays) do
-                count = drawOverlay(prefix, name, id, count)
-            end
+    local mapFile, _, _, isMicroDungeon = GetMapInfo()
+    local overlays = WM:Config().fog ~= false and mapFile and not isMicroDungeon and WM.OnTerrainFloor() and WM.FogData[mapFile]
+    if overlays then
+        local prefix = "Interface\\WorldMap\\" .. mapFile .. "\\"
+        for name, id in pairs(overlays) do
+            count = drawOverlay(prefix, name, id, count)
         end
     end
     for index = count + 1, #pool do pool[index]:Hide() end
