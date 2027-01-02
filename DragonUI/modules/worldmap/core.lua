@@ -204,6 +204,7 @@ local RETIRED = {
     "WorldMapZoomOutButton", "WorldMapMagnifyingGlassButton", "WorldMapLevelDropDown",
     "WorldMapLevelUpButton", "WorldMapLevelDownButton", "WorldMapFrameSizeUpButton",
     "WorldMapFrameSizeDownButton", "WorldMapTrackQuest", "WorldMapTitleButton",
+    "WorldMapShowDropDown", "WorldMapShowDigSites",
 }
 
 -- Parked here between filter-menu visits; only a real click on it runs its OnClick clean.
@@ -235,7 +236,8 @@ end
 
 local function retireBlizzardWidgets()
     for _, name in ipairs(RETIRED) do
-        _G[name]:SetParent(holder)
+        local widget = _G[name]
+        if widget then widget:SetParent(holder) end
     end
     local npcScan = WM.NPCScanToggle()
     if npcScan then npcScan:SetParent(holder) end
@@ -247,7 +249,8 @@ end
 -- The client's fullscreen map still needs its own controls.
 local function restoreBlizzardWidgets()
     for _, name in ipairs(RETIRED) do
-        _G[name]:SetParent(WorldMapFrame)
+        local widget = _G[name]
+        if widget then widget:SetParent(WorldMapFrame) end
     end
     local npcScan = WM.NPCScanToggle()
     if npcScan then
