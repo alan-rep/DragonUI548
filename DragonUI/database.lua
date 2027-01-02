@@ -470,7 +470,7 @@ local defaults = {
                 scale_menu = 1.5,
                 x_position = 5,
                 y_position = -54,
-                icon_spacing = 15, -- Migrated from old stride to padding on first load
+                icon_spacing = 1, -- Edge padding between icons
                 columns = 13, -- 1 = vertical; high = single row
                 invert_order = false,
             },
@@ -480,7 +480,7 @@ local defaults = {
                 scale_menu = 0.9,
                 x_position = -113,
                 y_position = -53,
-                icon_spacing = 26, -- Migrated from old stride to padding on first load
+                icon_spacing = -6, -- Edge padding between icons
                 columns = 13, -- 1 = vertical; high = single row
                 invert_order = false,
             }
