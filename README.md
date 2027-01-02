@@ -43,7 +43,7 @@ Based on [NeticSoul/DragonUI](https://github.com/NeticSoul/DragonUI), **DragonUI
     </td>
     <td width="50%" valign="top">
       <h3>✨ Handcrafted QoL Details</h3>
-      Pulsing combat halos on World Map party/raid pins, click-outside-to-unfocus in the Auction House, freely draggable windows everywhere, Quick Setup wizard, BoE bag tags, and seamless Auctionator, Details!, DBM &amp; Zygor integrations.
+      Pulsing combat halos on World Map party/raid pins, freely draggable windows everywhere, Quick Setup wizard, BoE bag tags, and seamless Auctionator, Details!, DBM &amp; Zygor integrations.
     </td>
   </tr>
 </table>
@@ -99,7 +99,6 @@ A full Retail-inspired Auction House experience designed for MoP 5.4.8, whether 
 
 - **Multi-Page Aggregated Browse:** Scans pages up front, groups listings by item, supports **unit-price sorting**, rarity/level/usable filters, and one-click drill-down to individual auctions.
 - **Native Auctionator Integration:** Automatically embeds **Auctionator** and **AuctionatorRemastered** tabs (including **Deals** and **Logs** panels) inside the unified 840px DragonUI window with matching inputs, scrollbars, and mousewheel scrolling.
-- **Click-Outside-to-Unfocus:** Clicking anywhere outside a search, filter, or price input immediately clears focus without swallowing your click — no more typing WASD into the search bar.
 
 ---
 
