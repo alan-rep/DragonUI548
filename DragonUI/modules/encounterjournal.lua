@@ -151,7 +151,7 @@ local function styleSearchBox(eb)
 end
 
 local function skinDropDown(dd)
-    if not dd or dd._duiEJDropSkinned then return end
+    if not dd or dd._duiEJDropSkinned or dd.displayMode == "MENU" then return end
     dd._duiEJDropSkinned = true
 
     local name = dd.GetName and dd:GetName()
@@ -227,12 +227,6 @@ local function isRedSkinnableButton(btn)
     return false
 end
 
-local function isDropDownFrame(frame)
-    local name = frame and frame.GetName and frame:GetName()
-    if not name or name == "" then return false end
-    return (_G[name .. "Left"] and _G[name .. "Middle"] and _G[name .. "Right"] and _G[name .. "Button"]) and true or false
-end
-
 local function walkAndSkinControls(root, depth)
     if not root or (depth or 0) > 6 then return end
     local ot = root.GetObjectType and root:GetObjectType()
@@ -243,8 +237,6 @@ local function walkAndSkinControls(root, depth)
         end
     elseif ot == "EditBox" then
         styleSearchBox(root)
-    elseif ot == "Frame" and isDropDownFrame(root) then
-        skinDropDown(root)
     end
     if root.GetChildren then
         local children = { root:GetChildren() }
