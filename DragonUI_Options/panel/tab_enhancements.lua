@@ -163,12 +163,17 @@ local function BuildEnhancementsTab(scroll)
     C:AddToggle(kpSection, {
         label = LO["Enable Key Press"],
         desc = LO["Fire abilities on key press instead of key release."],
-        getFunc = function() return IsEnabled("keypress") end,
-        setFunc = function(val)
-            EnsureModuleTable("keypress").enabled = val
+        getFunc = function()
+            if addon.GetKeyPressState then return addon.GetKeyPressState() end
+            return IsEnabled("keypress")
         end,
-        callback = function()
-            if addon.RefreshKeyPress then addon.RefreshKeyPress() end
+        setFunc = function(val)
+            if addon.SetKeyPressState then
+                addon.SetKeyPressState(val)
+            else
+                EnsureModuleTable("keypress").enabled = val
+                if addon.RefreshKeyPress then addon.RefreshKeyPress() end
+            end
         end,
         requiresReload = false,
     })

@@ -347,7 +347,29 @@ local function InstallHooks()
     hooksecurefunc("ClearOverrideBindings", OnOtherOverridesCleared)
 end
 
+local function HasNativeKeyDownCVar()
+    return GetCVar ~= nil and GetCVar("ActionButtonUseKeyDown") ~= nil
+end
+
+local function GetNativeKeyDown()
+    if GetCVarBool then
+        return GetCVarBool("ActionButtonUseKeyDown") and true or false
+    end
+    return GetCVar("ActionButtonUseKeyDown") == "1"
+end
+
+local function SetNativeKeyDown(enabled)
+    if SetCVar then
+        pcall(SetCVar, "ActionButtonUseKeyDown", enabled and "1" or "0")
+    end
+    KeyPressModule.applied = enabled and true or false
+end
+
 local function Enable()
+    if HasNativeKeyDownCVar() then
+        SetNativeKeyDown(true)
+        return
+    end
     if active then return end
     active = true
     KeyPressModule.applied = true
@@ -357,6 +379,10 @@ local function Enable()
 end
 
 local function Disable()
+    if HasNativeKeyDownCVar() then
+        SetNativeKeyDown(false)
+        return
+    end
     if not active then return end
     active = false
     KeyPressModule.applied = false
@@ -365,6 +391,12 @@ local function Disable()
 end
 
 local function Refresh()
+    if HasNativeKeyDownCVar() then
+        -- On MoP 5.4.8+, WoW natively handles key-down casting via ActionButtonUseKeyDown.
+        -- Never overwrite the user's existing CVar on login/profile refresh; mirror it instead.
+        KeyPressModule.applied = GetNativeKeyDown()
+        return
+    end
     if InCombatLockdown() then
         owner:RegisterEvent("PLAYER_REGEN_ENABLED")
         return
@@ -373,6 +405,27 @@ local function Refresh()
         Enable()
     else
         Disable()
+    end
+end
+
+local function GetKeyPressState()
+    if HasNativeKeyDownCVar() then
+        return GetNativeKeyDown()
+    end
+    return IsConfiguredOn()
+end
+
+local function SetKeyPressState(enabled)
+    local on = enabled and true or false
+    local mods = addon.db and addon.db.profile and addon.db.profile.modules
+    if mods then
+        mods.keypress = mods.keypress or {}
+        mods.keypress.enabled = on
+    end
+    if HasNativeKeyDownCVar() then
+        SetNativeKeyDown(on)
+    else
+        Refresh()
     end
 end
 
@@ -389,6 +442,9 @@ owner:SetScript("OnEvent", function(self, event)
 end)
 owner:RegisterEvent("PLAYER_LOGIN")
 
+addon.HasNativeKeyPressCVar = HasNativeKeyDownCVar
+addon.GetKeyPressState = GetKeyPressState
+addon.SetKeyPressState = SetKeyPressState
 addon.EnableKeyPress = Enable
 addon.DisableKeyPress = Disable
 addon.RefreshKeyPress = Refresh
