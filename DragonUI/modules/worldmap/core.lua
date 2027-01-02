@@ -568,6 +568,11 @@ local function installHooks()
     safeHook("WorldMap_ToggleSizeUp", onWindowedChanged)
     safeHook("WorldMap_ToggleSizeDown", onWindowedChanged)
     safeHook("WorldMapFrame_ResetFrameLevels", syncWindowedLayering)
+    safeHook("WorldMapFrame_Update", function()
+        if WM.IsWindowed() and WM.RefreshPlayerArrow then
+            WM.RefreshPlayerArrow()
+        end
+    end)
     WorldMapFrame:HookScript("OnShow", syncWindowedLayering)
     -- Every windowed re-layout of Blizzard's runs through here and re-anchors the canvas.
     local function onMiniRelayout()
