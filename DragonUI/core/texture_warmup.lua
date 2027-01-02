@@ -19,13 +19,7 @@ local WINDOWS = {
         "UI\\uiframemetalvertical2x", "UI\\uiframetabs", "WorldMap\\questlog",
     },
     talents = {
-        "Talents\\talentframeatlas", "Talents\\talents-animations-clouds", "Talents\\talents-animations-clouds_r",
-        "Talents\\talents-animations-particles", "Talents\\talents-animations-particles_r",
-        "Talents\\talents-arrows", "Talents\\talents-edge", "Talents\\talents-edge-coarse", "Talents\\talents-line",
-        "Talents\\talents-sheet", "Talents\\talents-sheen-apex", "Talents\\talents-sheen-capstonesquare",
-        "Talents\\talents-sheen-small", "Talents\\glyph-globe-health", "Talents\\glyph-globe-mana",
-        "Talents\\glyph-ring-desat", "Talents\\glyph-ring-gold", "Talents\\glyph-effects-card",
-        "Talents\\glyph-orbgloss", "UI\\dropdownbutton", "UI\\redbutton3slice",
+        "Talents\\talents-sheet", "UI\\dropdownbutton", "UI\\redbutton3slice",
     },
     collections = {
         "ActionBars\\uiactionbariconframe_white", "CharacterPanel\\scrollbararrows", "CharacterPanel\\scrollbarthumb",
@@ -68,16 +62,6 @@ addon:RegisterTextureWarmup(function()
     if class and (not addon.UF or not addon.UF.ALTERNATIVE_CLASS_ICONS or addon.UF.ALTERNATIVE_CLASS_ICONS[class])
         and (addon:IsModuleEnabled("spellbook") or addon:IsModuleEnabled("talents")) then
         add("ClassIcons\\" .. class)
-    end
-    -- The talent window paints the class's art for whichever tree is open: every tree of this class.
-    if class and addon:IsModuleEnabled("talents") and addon.atlasinfo then
-        local prefix = "talents-background-" .. class:lower() .. "-"
-        for name, entry in pairs(addon.atlasinfo) do
-            if name:sub(1, #prefix) == prefix then
-                files[#files + 1] = entry[1]
-                files[#files + 1] = entry[1] .. "_r"
-            end
-        end
     end
     return files
 end)

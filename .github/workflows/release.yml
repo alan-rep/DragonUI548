@@ -64,7 +64,7 @@ jobs:
 
       - name: Package addon zip
         run: |
-          zip -r "DragonUI-5.4.8-${{ steps.meta.outputs.tag }}.zip" DragonUI DragonUI_Options -x "*.DS_Store" "*__MACOSX*"
+          zip -9 -r "DragonUI-5.4.8-${{ steps.meta.outputs.tag }}.zip" DragonUI DragonUI_Options -x "*.DS_Store" "*__MACOSX*"
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
