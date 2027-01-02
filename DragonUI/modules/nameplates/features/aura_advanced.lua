@@ -242,9 +242,9 @@ local GLOW_ANTS_TEX   = "Interface\\SpellActivationOverlay\\IconAlertAnts"
 local GLOW_STAR_TEX   = "Interface\\Cooldown\\star4"
 local GLOW_BORDER_TEX = "Interface\\Buttons\\UI-ActionButton-Border"
 
--- Exact Blizzard 5.4.8 IconAlertAnts 5x5 grid (256x256, 48x48 per cell, 25 frames)
+-- Exact Blizzard 5.4.8 IconAlertAnts sprite sheet (256x256, 48x48 per cell, 22 active frames)
 local function SetAntsFrame(tex, frameIdx)
-    local f = frameIdx % 25
+    local f = frameIdx % 22
     local col = f % 5
     local row = floor(f / 5)
     tex:SetTexCoord(
@@ -364,41 +364,43 @@ local function EnsureBuiltinGlow(icon)
         sparks[i] = s
     end
 
-    -- 4. Blizzard MoP 5.4.8 Flashing Border (SpellActivationOverlay IconAlert + IconAlertAnts)
-    local alertInner = gl:CreateTexture(nil, "ARTWORK")
+    -- 4. Blizzard MoP 5.4.8 ActionBarButtonSpellActivationAlert (IconAlert + IconAlertAnts)
+    -- Exact layer stack: spark (BACKGROUND,0) -> innerGlow (ARTWORK,0) -> outerGlow (ARTWORK,1)
+    -- -> outerGlowOver (ARTWORK,2) -> ants (OVERLAY,1), all under icon.textLayer.
+    local alertSpark = gl:CreateTexture(nil, "BACKGROUND", nil, 0)
+    alertSpark:SetTexture(GLOW_ALERT_TEX)
+    alertSpark:SetTexCoord(0.00781250, 0.61718750, 0.00390625, 0.26953125)
+    alertSpark:SetBlendMode("BLEND")
+    alertSpark:SetPoint("CENTER", gl, "CENTER", 0, 0)
+    alertSpark:Hide()
+
+    local alertInner = gl:CreateTexture(nil, "ARTWORK", nil, 0)
     alertInner:SetTexture(GLOW_ALERT_TEX)
-    alertInner:SetTexCoord(0.00781250, 0.50781250, 0.53515625, 0.78515625)
-    alertInner:SetBlendMode("ADD")
+    alertInner:SetTexCoord(0.00781250, 0.50781250, 0.27734375, 0.52734375)
+    alertInner:SetBlendMode("BLEND")
     alertInner:SetPoint("CENTER", gl, "CENTER", 0, 0)
     alertInner:Hide()
 
-    local alertOuter = gl:CreateTexture(nil, "ARTWORK")
+    local alertOuter = gl:CreateTexture(nil, "ARTWORK", nil, 1)
     alertOuter:SetTexture(GLOW_ALERT_TEX)
     alertOuter:SetTexCoord(0.00781250, 0.50781250, 0.27734375, 0.52734375)
-    alertOuter:SetBlendMode("ADD")
+    alertOuter:SetBlendMode("BLEND")
     alertOuter:SetPoint("CENTER", gl, "CENTER", 0, 0)
     alertOuter:Hide()
 
-    local alertOuterOver = gl:CreateTexture(nil, "OVERLAY")
+    local alertOuterOver = gl:CreateTexture(nil, "ARTWORK", nil, 2)
     alertOuterOver:SetTexture(GLOW_ALERT_TEX)
-    alertOuterOver:SetTexCoord(0.00781250, 0.50781250, 0.27734375, 0.52734375)
-    alertOuterOver:SetBlendMode("ADD")
+    alertOuterOver:SetTexCoord(0.00781250, 0.50781250, 0.53515625, 0.78515625)
+    alertOuterOver:SetBlendMode("BLEND")
     alertOuterOver:SetPoint("CENTER", gl, "CENTER", 0, 0)
     alertOuterOver:Hide()
 
-    local alertAnts = gl:CreateTexture(nil, "OVERLAY")
+    local alertAnts = gl:CreateTexture(nil, "OVERLAY", nil, 1)
     alertAnts:SetTexture(GLOW_ANTS_TEX)
-    alertAnts:SetBlendMode("ADD")
+    alertAnts:SetBlendMode("BLEND")
     alertAnts:SetPoint("CENTER", gl, "CENTER", 0, 0)
     SetAntsFrame(alertAnts, 0)
     alertAnts:Hide()
-
-    local alertSpark = gl:CreateTexture(nil, "OVERLAY")
-    alertSpark:SetTexture(GLOW_ALERT_TEX)
-    alertSpark:SetTexCoord(0.00781250, 0.61718750, 0.00390625, 0.26953125)
-    alertSpark:SetBlendMode("ADD")
-    alertSpark:SetPoint("CENTER", gl, "CENTER", 0, 0)
-    alertSpark:Hide()
 
     icon._glowInit = true
     icon._glowBorderHalo = borderHalo
@@ -476,19 +478,104 @@ local function AnimateBuiltinGlow(icon, now)
         end
     elseif style == "proc" then
         gl:SetAlpha(1)
-        local wave = 0.5 + 0.5 * sin(now * 5.0)
-        if icon._glowAlertOuter then
-            icon._glowAlertOuter:SetAlpha(0.60 + 0.40 * wave)
+        local fw, fh = w * 1.4, h * 1.4
+        local aw, ah = fw * 0.85, fh * 0.85
+        local dt = now - (icon._procStartTime or 0)
+        local spark = icon._glowAlertSpark
+        local inner = icon._glowAlertInner
+        local outer = icon._glowAlertOuter
+        local over = icon._glowAlertOuterOver
+        local ants = icon._glowAlertAnts
+
+        if dt < 0.5 then
+            -- Blizzard ActionBarButtonSpellActivationAlert intro animation (0.0s..0.5s)
+            if spark then
+                if dt < 0.2 then
+                    local p = dt / 0.2
+                    local s = 1.0 + 0.5 * p
+                    spark:SetSize(fw * s, fh * s)
+                    spark:SetAlpha(0.3 + 0.7 * p)
+                    spark:Show()
+                elseif dt < 0.4 then
+                    local p = (dt - 0.2) / 0.2
+                    local s = 1.5 - 0.5 * p
+                    spark:SetSize(fw * s, fh * s)
+                    spark:SetAlpha(1.0 - p)
+                    spark:Show()
+                else
+                    spark:Hide()
+                end
+            end
+            if inner then
+                if dt < 0.3 then
+                    local p = dt / 0.3
+                    local s = 0.5 + 0.5 * p
+                    inner:SetSize(fw * s, fh * s)
+                    inner:SetAlpha(1)
+                    inner:Show()
+                else
+                    local p = (dt - 0.3) / 0.2
+                    inner:SetSize(fw, fh)
+                    inner:SetAlpha(max(0, 1.0 - p))
+                    inner:Show()
+                end
+            end
+            if outer then
+                if dt < 0.3 then
+                    local p = dt / 0.3
+                    local s = 2.0 - p
+                    outer:SetSize(fw * s, fh * s)
+                else
+                    outer:SetSize(fw, fh)
+                end
+                outer:SetAlpha(1)
+                outer:Show()
+            end
+            if over then
+                if dt < 0.3 then
+                    local p = dt / 0.3
+                    local s = 2.0 - p
+                    over:SetSize(fw * s, fh * s)
+                    over:SetAlpha(1.0 - p)
+                    over:Show()
+                else
+                    over:Hide()
+                end
+            end
+            if ants then
+                if dt < 0.3 then
+                    ants:Hide()
+                else
+                    local p = (dt - 0.3) / 0.2
+                    ants:SetSize(aw, ah)
+                    ants:SetAlpha(min(1, p))
+                    ants:Show()
+                end
+            end
+        else
+            -- Steady Blizzard action bar proc state: 1.4x outerGlow + 1.19x marching ants
+            if spark then spark:Hide() end
+            if inner then inner:Hide() end
+            if over then over:Hide() end
+            if outer then
+                outer:SetSize(fw, fh)
+                outer:SetAlpha(1)
+                outer:Show()
+            end
+            if ants then
+                ants:SetSize(aw, ah)
+                ants:SetAlpha(1)
+                ants:Show()
+            end
         end
-        if icon._glowAlertOuterOver then
-            icon._glowAlertOuterOver:SetAlpha(0.20 + 0.75 * wave)
-        end
-        if icon._glowAlertSpark then
-            local phase = (now * 0.90) % 1
-            local scale = 1.05 + phase * 0.65
-            local sa = sin(phase * 3.14159) * 0.35
-            icon._glowAlertSpark:SetSize(w * scale, h * scale)
-            icon._glowAlertSpark:SetAlpha(sa)
+
+        -- Animate 22-frame IconAlertAnts loop at Blizzard's steady 30fps
+        if ants and ants:IsShown() then
+            local frame = floor(now * 30) % 22
+            if icon._lastAntsFrame ~= frame then
+                icon._lastAntsFrame = frame
+                SetAntsFrame(ants, frame)
+            end
         end
     end
 end
@@ -501,6 +588,8 @@ local function ApplyIconGlow(icon, style, r, g, b, pulse)
         icon._glowBuiltin = nil
         icon._glowPulse = nil
         icon._glowKey = nil
+        icon._procStartTime = nil
+        icon._lastAntsFrame = nil
         icon.glowLayer:SetAlpha(1)
         return
     end
@@ -511,6 +600,7 @@ local function ApplyIconGlow(icon, style, r, g, b, pulse)
     if icon._glowKey == glowKey then
         return
     end
+    local prevStyle = icon._glowActiveStyle
     icon._glowKey = glowKey
 
     EnsureBuiltinGlow(icon)
@@ -520,9 +610,15 @@ local function ApplyIconGlow(icon, style, r, g, b, pulse)
         -- Flashing outer border halo only: no inner washout, no rotating ants
         local outer = icon._glowAlertOuter
         local over = icon._glowAlertOuterOver
+        outer:SetBlendMode("ADD")
+        outer:SetDesaturated(false)
+        outer:SetTexCoord(0.00781250, 0.50781250, 0.27734375, 0.52734375)
         outer:SetSize(w * 1.62, h * 1.62)
         outer:SetVertexColor(r, g, b, 0.95)
         outer:Show()
+        over:SetBlendMode("ADD")
+        over:SetDesaturated(false)
+        over:SetTexCoord(0.00781250, 0.50781250, 0.27734375, 0.52734375)
         over:SetSize(w * 1.62, h * 1.62)
         over:SetVertexColor(min(1, r + 0.25), min(1, g + 0.25), min(1, b + 0.25), 0.70)
         over:Show()
@@ -544,19 +640,55 @@ local function ApplyIconGlow(icon, style, r, g, b, pulse)
             sparks[gIdx * 4 + 4]:Show()
         end
     else
-        -- proc: flashing outer halo + subtle expanding spark (no inner washout, no rotating ants)
+        -- proc: exact Blizzard MoP 5.4.8 ActionBarButtonSpellActivationAlert
+        -- (1.4x outerGlow + 1.19x 22-frame IconAlertAnts marching dashes + 0.5s intro burst)
+        local isBlizzGold = (r >= 0.90 and g >= 0.72 and g <= 0.92 and b <= 0.20)
+        local spark = icon._glowAlertSpark
+        local inner = icon._glowAlertInner
         local outer = icon._glowAlertOuter
         local over = icon._glowAlertOuterOver
-        local spark = icon._glowAlertSpark
-        outer:SetSize(w * 1.68, h * 1.68)
-        outer:SetVertexColor(r, g, b, 0.95)
-        outer:Show()
-        over:SetSize(w * 1.68, h * 1.68)
-        over:SetVertexColor(min(1, r + 0.25), min(1, g + 0.25), min(1, b + 0.25), 0.75)
-        over:Show()
-        spark:SetSize(w * 1.15, h * 1.15)
-        spark:SetVertexColor(min(1, r + 0.20), min(1, g + 0.20), min(1, b + 0.20), 0.35)
-        spark:Show()
+        local ants = icon._glowAlertAnts
+
+        spark:SetBlendMode("BLEND")
+        inner:SetBlendMode("BLEND")
+        outer:SetBlendMode("BLEND")
+        over:SetBlendMode("BLEND")
+        ants:SetBlendMode("BLEND")
+        over:SetTexCoord(0.00781250, 0.50781250, 0.53515625, 0.78515625)
+
+        if isBlizzGold then
+            -- Untouched native Blizzard golden IconAlert + IconAlertAnts
+            spark:SetDesaturated(false)
+            spark:SetVertexColor(1, 1, 1, 1)
+            inner:SetDesaturated(false)
+            inner:SetTexCoord(0.00781250, 0.50781250, 0.27734375, 0.52734375)
+            inner:SetVertexColor(1, 1, 1, 1)
+            outer:SetDesaturated(false)
+            outer:SetTexCoord(0.00781250, 0.50781250, 0.27734375, 0.52734375)
+            outer:SetVertexColor(1, 1, 1, 1)
+            over:SetDesaturated(false)
+            over:SetVertexColor(1, 1, 1, 1)
+            ants:SetDesaturated(false)
+            ants:SetVertexColor(1, 1, 1, 1)
+        else
+            -- Custom/category/dispel color: white IconAlert slice + desaturated ants
+            spark:SetDesaturated(true)
+            spark:SetVertexColor(r, g, b, 1)
+            inner:SetDesaturated(false)
+            inner:SetTexCoord(0.00781250, 0.50781250, 0.53515625, 0.78515625)
+            inner:SetVertexColor(r, g, b, 1)
+            outer:SetDesaturated(false)
+            outer:SetTexCoord(0.00781250, 0.50781250, 0.53515625, 0.78515625)
+            outer:SetVertexColor(r, g, b, 1)
+            over:SetDesaturated(false)
+            over:SetVertexColor(r, g, b, 1)
+            ants:SetDesaturated(true)
+            ants:SetVertexColor(r, g, b, 1)
+        end
+
+        if prevStyle ~= "proc" or not icon._procStartTime then
+            icon._procStartTime = GetTime()
+        end
     end
 
     icon._glowActiveStyle = style
@@ -999,6 +1131,9 @@ function ADV.HidePlate(plateData)
             HideBuiltinGlow(icon)
             icon._glowKey = nil
             icon._glowBuiltin = nil
+            icon._glowActiveStyle = nil
+            icon._procStartTime = nil
+            icon._lastAntsFrame = nil
             icon:Hide()
         end
     end
@@ -1450,6 +1585,9 @@ function ADV.SyncPlate(plateData, unit, guid)
             HideBuiltinGlow(icon)
             icon._glowKey = nil
             icon._glowBuiltin = nil
+            icon._glowActiveStyle = nil
+            icon._procStartTime = nil
+            icon._lastAntsFrame = nil
             icon:Hide()
         end
     end
