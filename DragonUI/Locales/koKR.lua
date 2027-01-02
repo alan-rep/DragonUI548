@@ -1303,3 +1303,7 @@ L["Dungeon Journal"] = "던전 도감"
 L["Retail-style frame, search bar, dropdowns, and buttons for the Dungeon Journal"] = "던전 도감용 본섭 스타일 프레임, 검색창, 드롭다운 및 버튼"
 L["Achievements"] = "업적"
 L["Retail-style frame, tabs, and dropdowns for the Achievements window"] = "업적 창용 본섭 스타일 프레임, 탭 및 드롭다운"
+
+-- Portrait CC
+L["Portrait CC"] = "초상화 제어기"
+L["Show crowd control and major cooldown icons on unit frame portraits."] = "유닛 프레임 초상화에 군중 제어 및 주요 재사용 대기시간 아이콘을 표시합니다."

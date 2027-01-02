@@ -1305,3 +1305,7 @@ L["Dungeon Journal"] = "Dungeonkompendium"
 L["Retail-style frame, search bar, dropdowns, and buttons for the Dungeon Journal"] = "Rahmen, Suchleiste, Dropdown-Menüs und Schaltflächen im Retail-Stil für das Dungeonkompendium"
 L["Achievements"] = "Erfolge"
 L["Retail-style frame, tabs, and dropdowns for the Achievements window"] = "Rahmen, Reiter und Dropdown-Menüs im Retail-Stil für das Erfolge-Fenster"
+
+-- Portrait CC
+L["Portrait CC"] = "Porträt-CC"
+L["Show crowd control and major cooldown icons on unit frame portraits."] = "Zeigt Kontrollverlust- und wichtige Abklingzeit-Symbole auf den Porträts der Einheitenfenster."

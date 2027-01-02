@@ -1235,3 +1235,7 @@ L["Dungeon Journal"] = "地城導覽手冊"
 L["Retail-style frame, search bar, dropdowns, and buttons for the Dungeon Journal"] = "正式服風格的地城導覽手冊邊框、搜尋列、下拉選單與按鈕"
 L["Achievements"] = "成就"
 L["Retail-style frame, tabs, and dropdowns for the Achievements window"] = "正式服風格的成就視窗邊框、分頁與下拉選單"
+
+-- Portrait CC
+L["Portrait CC"] = "頭像控制圖示"
+L["Show crowd control and major cooldown icons on unit frame portraits."] = "在單位框架頭像上顯示控制效果和主要冷卻圖示。"

@@ -1298,3 +1298,7 @@ L["Dungeon Journal"] = "地下城手册"
 L["Retail-style frame, search bar, dropdowns, and buttons for the Dungeon Journal"] = "正式服风格的地下城手册边框、搜索栏、下拉菜单和按钮"
 L["Achievements"] = "成就"
 L["Retail-style frame, tabs, and dropdowns for the Achievements window"] = "正式服风格的成就窗口边框、标签页和下拉菜单"
+
+-- Portrait CC
+L["Portrait CC"] = "头像控制图标"
+L["Show crowd control and major cooldown icons on unit frame portraits."] = "在单位框体头像上显示控制效果和主要冷却图标。"

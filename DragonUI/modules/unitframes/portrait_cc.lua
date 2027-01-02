@@ -38,7 +38,7 @@ addon.PortraitCCModule = PortraitCCModule
 
 local function L(key)
     local t = addon.L
-    return (t and t[key]) or key
+    return (t and rawget(t, key)) or key
 end
 
 if addon.RegisterModule then

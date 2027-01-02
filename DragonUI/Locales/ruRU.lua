@@ -1304,3 +1304,7 @@ L["Dungeon Journal"] = "Атлас подземелий"
 L["Retail-style frame, search bar, dropdowns, and buttons for the Dungeon Journal"] = "Оформление рамки, строки поиска, выпадающих списков и кнопок в стиле Retail для Атласа подземелий"
 L["Achievements"] = "Достижения"
 L["Retail-style frame, tabs, and dropdowns for the Achievements window"] = "Оформление рамки, вкладок и выпадающих списков в стиле Retail для окна достижений"
+
+-- Portrait CC
+L["Portrait CC"] = "Контроль на портрете"
+L["Show crowd control and major cooldown icons on unit frame portraits."] = "Показывает значки эффектов контроля и важных способностей на портретах рамок юнитов."

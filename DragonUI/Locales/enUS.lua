@@ -1304,3 +1304,7 @@ L["Dungeon Journal"] = true
 L["Retail-style frame, search bar, dropdowns, and buttons for the Dungeon Journal"] = true
 L["Achievements"] = true
 L["Retail-style frame, tabs, and dropdowns for the Achievements window"] = true
+
+-- Portrait CC
+L["Portrait CC"] = true
+L["Show crowd control and major cooldown icons on unit frame portraits."] = true

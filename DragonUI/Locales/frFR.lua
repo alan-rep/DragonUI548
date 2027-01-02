@@ -1235,3 +1235,7 @@ L["Dungeon Journal"] = "Codex des donjons"
 L["Retail-style frame, search bar, dropdowns, and buttons for the Dungeon Journal"] = "Cadre, barre de recherche, menus déroulants et boutons style Retail pour le Codex des donjons"
 L["Achievements"] = "Hauts faits"
 L["Retail-style frame, tabs, and dropdowns for the Achievements window"] = "Cadre, onglets et menus déroulants style Retail pour la fenêtre des Hauts faits"
+
+-- Portrait CC
+L["Portrait CC"] = "CC sur le portrait"
+L["Show crowd control and major cooldown icons on unit frame portraits."] = "Affiche les icônes de contrôle de foule et temps de recharge majeurs sur les portraits des cadres d'unité."

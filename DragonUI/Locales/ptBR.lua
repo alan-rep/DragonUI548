@@ -1235,3 +1235,7 @@ L["Dungeon Journal"] = "Almanaque de Masmorras"
 L["Retail-style frame, search bar, dropdowns, and buttons for the Dungeon Journal"] = "Moldura, barra de busca, menus suspensos e botões estilo Retail para o Almanaque de Masmorras"
 L["Achievements"] = "Conquistas"
 L["Retail-style frame, tabs, and dropdowns for the Achievements window"] = "Moldura, abas e menus suspensos estilo Retail para a janela de Conquistas"
+
+-- Portrait CC
+L["Portrait CC"] = "CC no Retrato"
+L["Show crowd control and major cooldown icons on unit frame portraits."] = "Exibe ícones de controle de grupo e recargas principais nos retratos dos quadros de unidade."
