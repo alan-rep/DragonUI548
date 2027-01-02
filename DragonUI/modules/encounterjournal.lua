@@ -150,28 +150,47 @@ local function styleSearchBox(eb)
     end)
 end
 
+local function getTierDropDown(frame)
+    local f = frame or _G.EncounterJournal
+    return _G.EncounterJournalInstanceSelectTierDropDown
+        or (f and f.instanceSelect and f.instanceSelect.tierDropDown)
+end
+
+local function layoutDropDownBg(dd)
+    local bg = dd and dd._duiEJDropBg
+    if not bg then return end
+    bg:ClearAllPoints()
+    local w = dd.GetWidth and dd:GetWidth() or 0
+    if w >= 64 then
+        bg:SetPoint("TOPLEFT", dd, "TOPLEFT", 16, -2)
+        bg:SetPoint("BOTTOMRIGHT", dd, "BOTTOMRIGHT", -16, 4)
+    else
+        bg:SetSize(140, 24)
+        bg:SetPoint("TOPLEFT", dd, "TOPLEFT", 0, -2)
+    end
+end
+
 local function skinDropDown(dd)
     if not dd or dd._duiEJDropSkinned or dd.displayMode == "MENU" then return end
     dd._duiEJDropSkinned = true
 
     local name = dd.GetName and dd:GetName()
-    if name then
-        for _, suffix in ipairs({ "Left", "Middle", "Right" }) do
-            neuterTexture(_G[name .. suffix])
-        end
+    for _, suffix in ipairs({ "Left", "Middle", "Right" }) do
+        neuterTexture((name and _G[name .. suffix]) or dd[suffix])
     end
 
     local bg = CreateFrame("Frame", nil, dd)
     bg:EnableMouse(false)
-    bg:SetFrameLevel(math_max(0, (dd:GetFrameLevel() or 1) - 1))
-    bg:SetPoint("TOPLEFT", dd, "TOPLEFT", 16, -2)
-    bg:SetPoint("BOTTOMRIGHT", dd, "BOTTOMRIGHT", -16, 4)
+    bg:SetFrameLevel(math_max(1, (dd:GetFrameLevel() or 2) - 1))
     bg:SetBackdrop(INPUT_BACKDROP)
     bg:SetBackdropColor(0, 0, 0, 0.55)
     bg:SetBackdropBorderColor(0.4, 0.4, 0.4, 0.9)
     dd._duiEJDropBg = bg
+    layoutDropDownBg(dd)
+    dd:HookScript("OnShow", layoutDropDownBg)
+    dd:HookScript("OnSizeChanged", layoutDropDownBg)
 
-    local btn = name and _G[name .. "Button"]
+    local btn = (name and _G[name .. "Button"]) or dd.Button
     if btn then
         btn:ClearAllPoints()
         btn:SetPoint("RIGHT", bg, "RIGHT", -2, 0)
@@ -197,7 +216,7 @@ local function skinDropDown(dd)
         btn:HookScript("OnLeave", function() bg:SetBackdropBorderColor(0.4, 0.4, 0.4, 0.9) end)
     end
 
-    local text = name and _G[name .. "Text"]
+    local text = (name and _G[name .. "Text"]) or dd.Text
     if text then
         text:ClearAllPoints()
         text:SetPoint("LEFT", bg, "LEFT", 8, 0)
@@ -259,6 +278,31 @@ local function styleRotatePair(leftBtn, rightBtn)
     end
 end
 
+local function positionSideTabs(frame)
+    local ej = frame or _G.EncounterJournal
+    local info = (ej and ej.encounter and ej.encounter.info) or _G.EncounterJournalEncounterFrameInfo
+    if not (ej and info) then return end
+
+    local overviewTab = _G.EncounterJournalEncounterFrameInfoOverviewTab or info.overviewTab
+    local bossTab = _G.EncounterJournalEncounterFrameInfoBossTab or info.bossTab
+    local lootTab = _G.EncounterJournalEncounterFrameInfoLootTab or info.lootTab
+    local modelTab = _G.EncounterJournalEncounterFrameInfoModelTab or info.modelTab
+
+    local ordered = {}
+    if overviewTab then ordered[#ordered + 1] = overviewTab end
+    if bossTab then ordered[#ordered + 1] = bossTab end
+    if lootTab then ordered[#ordered + 1] = lootTab end
+    if modelTab then ordered[#ordered + 1] = modelTab end
+
+    if #ordered == 0 then return end
+    ordered[1]:ClearAllPoints()
+    ordered[1]:SetPoint("TOPLEFT", ej, "TOPRIGHT", -10, -35)
+    for i = 2, #ordered do
+        ordered[i]:ClearAllPoints()
+        ordered[i]:SetPoint("TOP", ordered[i - 1], "BOTTOM", 0, 2)
+    end
+end
+
 local function polishEJContents(frame)
     local cp = CP()
     if chrome and cp then
@@ -278,17 +322,21 @@ local function polishEJContents(frame)
         end
     end
 
-    if _G.EncounterJournalSearchBox then
-        styleSearchBox(_G.EncounterJournalSearchBox)
+    local searchBox = _G.EncounterJournalSearchBox or frame.searchBox
+    if searchBox then
+        styleSearchBox(searchBox)
     end
-    if _G.EncounterJournalInstanceSelectTierDropDown then
-        skinDropDown(_G.EncounterJournalInstanceSelectTierDropDown)
+    local tierDD = getTierDropDown(frame)
+    if tierDD then
+        skinDropDown(tierDD)
+        layoutDropDownBg(tierDD)
     end
 
     styleRotatePair(
         _G.EncounterJournalEncounterFrameInfoModelFrameRotateLeftButton,
         _G.EncounterJournalEncounterFrameInfoModelFrameRotateRightButton
     )
+    positionSideTabs(frame)
 
     walkAndSkinControls(frame, 0)
 end
@@ -330,19 +378,56 @@ local function build()
                 polishEJContents(frame)
             end)
         end
+        if _G.EncounterJournal_SetTab then
+            hooksecurefunc("EncounterJournal_SetTab", function()
+                if not IsModuleEnabled() then return end
+                positionSideTabs(frame)
+            end)
+        end
     end
 
     if _G.ToggleDropDownMenu and not frame._duiEJDropMenuHooked then
         frame._duiEJDropMenuHooked = true
-        hooksecurefunc("ToggleDropDownMenu", function(level, _, dropDownFrame)
+        local function isDescendantOf(child, ancestor)
+            local cur = child
+            for _ = 1, 12 do
+                if not cur then return false end
+                if cur == ancestor then return true end
+                cur = cur.GetParent and cur:GetParent()
+            end
+            return false
+        end
+        hooksecurefunc("ToggleDropDownMenu", function(level, _, dropDownFrame, anchorName)
             if not IsModuleEnabled() then return end
             if (level or 1) ~= 1 then return end
-            local tierDD = _G.EncounterJournalInstanceSelectTierDropDown
-            if not tierDD or dropDownFrame ~= tierDD then return end
+            if not (frame and frame:IsShown()) then return end
+            local instSelect = frame.instanceSelect or _G.EncounterJournalInstanceSelect
+            if not (instSelect and instSelect:IsShown()) then return end
+
+            local activeDD = dropDownFrame or _G.UIDROPDOWNMENU_OPEN_MENU
+            if type(activeDD) == "string" then activeDD = _G[activeDD] end
+            local focus = GetMouseFocus and GetMouseFocus()
+
+            local fromInstSelect = (activeDD and isDescendantOf(activeDD, instSelect))
+                or (focus and isDescendantOf(focus, instSelect))
+            if not fromInstSelect then return end
+
             local list = _G.DropDownList1
-            if list and list:IsShown() then
+            if not (list and list:IsShown()) then return end
+
+            local anchor
+            if focus and focus ~= _G.WorldFrame and focus.GetObjectType and focus:GetObjectType() == "Button" and isDescendantOf(focus, instSelect) then
+                anchor = focus
+            elseif type(anchorName) == "table" then
+                anchor = anchorName
+            elseif type(anchorName) == "string" and anchorName ~= "cursor" and _G[anchorName] then
+                anchor = _G[anchorName]
+            else
+                anchor = activeDD
+            end
+            if anchor then
                 list:ClearAllPoints()
-                list:SetPoint("TOPLEFT", tierDD._duiEJDropBg or tierDD, "BOTTOMLEFT", 0, -2)
+                list:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -2)
             end
         end)
     end
