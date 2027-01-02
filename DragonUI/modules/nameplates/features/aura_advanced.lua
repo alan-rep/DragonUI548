@@ -1145,7 +1145,14 @@ function ADV.SyncPlate(plateData, unit, guid)
                             end
 
                             local ovPriority = ov and tonumber(ov.priority)
-                            local entryPriority = (ovPriority and ovPriority > 0) and ovPriority or ((catCfg and catCfg.priority) or 50)
+                            local entryPriority
+                            if ovPriority and ovPriority >= 1 and ovPriority <= 20 then
+                                entryPriority = 200 - ovPriority
+                            elseif ovPriority and ovPriority > 20 then
+                                entryPriority = ovPriority
+                            else
+                                entryPriority = (catCfg and catCfg.priority) or 50
+                            end
                             local spellName, _, fallbackTex = spellId and GetSpellInfo(spellId)
                             bucket[#bucket + 1] = {
                                 spellId = spellId,

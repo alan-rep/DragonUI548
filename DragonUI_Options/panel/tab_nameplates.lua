@@ -1978,18 +1978,21 @@ end
 local CUSTOM_OVERRIDE_KEY = "__custom__"
 local pendingOverrideSelection = nil
 local pendingOverrideSpellId = ""
+local editingCustomOverrideKey = nil
+local editingCustomOverrideText = ""
 
-local function CollectSpellbookOverrideChoices(existingOverrides)
+local function CollectSpellbookOverrideChoices(existingOverrides, includeSpellId)
     local values = {}
     local order = {}
     local entries = {}
     local seenId = {}
     local nameCount = {}
+    includeSpellId = tonumber(includeSpellId)
 
     local function AddSpell(spellID, fallbackName, fallbackIcon)
         spellID = tonumber(spellID)
         if not spellID or spellID <= 0 or seenId[spellID] then return end
-        if type(existingOverrides) == "table"
+        if spellID ~= includeSpellId and type(existingOverrides) == "table"
             and (existingOverrides[tostring(spellID)] ~= nil or existingOverrides[spellID] ~= nil) then
             return
         end
@@ -2056,6 +2059,10 @@ local function CollectSpellbookOverrideChoices(existingOverrides)
                 end
             end
         end
+    end
+
+    if includeSpellId and includeSpellId > 0 and not seenId[includeSpellId] then
+        AddSpell(includeSpellId, "Spell " .. includeSpellId)
     end
 
     table.sort(entries, function(a, b)
@@ -3066,6 +3073,22 @@ local function BuildDebuffsSubTab(scroll)
                     overrides[nk] = nil
                 end
 
+                local priorityValues = { ["0"] = LO["Default"] }
+                local priorityOrder = { "0" }
+                for p = 1, 20 do
+                    local pk = tostring(p)
+                    priorityValues[pk] = pk
+                    priorityOrder[#priorityOrder + 1] = pk
+                end
+
+                local function NormalizedPriorityRank(entry)
+                    local p = entry and tonumber(entry.priority) or 0
+                    if p >= 1 and p <= 20 then
+                        return math.floor(p)
+                    end
+                    return 0
+                end
+
                 local sortedIds = {}
                 local seen = {}
                 for sid in pairs(overrides) do
@@ -3075,56 +3098,158 @@ local function BuildDebuffsSubTab(scroll)
                         sortedIds[#sortedIds + 1] = n
                     end
                 end
-                table.sort(sortedIds)
+                table.sort(sortedIds, function(a, b)
+                    local pa = NormalizedPriorityRank(overrides[tostring(a)])
+                    local pb = NormalizedPriorityRank(overrides[tostring(b)])
+                    if (pa > 0) ~= (pb > 0) then return pa > 0 end
+                    if pa ~= pb then return pa < pb end
+                    local na = (GetSpellInfo and GetSpellInfo(a)) or ("Spell " .. a)
+                    local nb = (GetSpellInfo and GetSpellInfo(b)) or ("Spell " .. b)
+                    if na ~= nb then return string.lower(na) < string.lower(nb) end
+                    return a < b
+                end)
+
+                local function SwapOverrideSpell(oldKey, oldSid, newId)
+                    newId = tonumber(newId)
+                    if not newId or newId <= 0 then return end
+                    local newKey = tostring(newId)
+                    if newKey == oldKey then
+                        editingCustomOverrideKey = nil
+                        editingCustomOverrideText = ""
+                        RebuildOverridesKeepingScroll()
+                        return
+                    end
+                    local existing = overrides[oldKey] or overrides[oldSid]
+                    if type(existing) ~= "table" then return end
+                    overrides[newKey] = existing
+                    overrides[newId] = nil
+                    overrides[oldKey] = nil
+                    overrides[oldSid] = nil
+                    editingCustomOverrideKey = nil
+                    editingCustomOverrideText = ""
+                    RebuildOverridesKeepingScroll()
+                end
 
                 local rowWithInherit = { inherit = LO["Inherit"] }
                 for k, v in pairs(rowDropdownValues) do rowWithInherit[k] = v end
 
                 for _, sid in ipairs(sortedIds) do
                     local key = tostring(sid)
-                    local sName = GetSpellInfo and GetSpellInfo(sid) or ("Spell " .. sid)
+                    local ovEntry = overrides[key]
+                    local sName, _, sIcon = GetSpellInfo and GetSpellInfo(sid)
+                    sName = sName or ("Spell " .. sid)
+                    sIcon = sIcon or "Interface\\Icons\\INV_Misc_QuestionMark"
+                    local rank = NormalizedPriorityRank(ovEntry)
+                    local headingText = string.format("|T%s:14:14:0:0:64:64:4:60:4:60|t %s (%d)", sIcon, sName, sid)
+                    if rank > 0 then
+                        headingText = "#" .. rank .. "  " .. headingText
+                    end
+                    C:AddHeading(ovSec, headingText)
+
                     local op = ADV_DB .. ".spellOverrides." .. key
-                    local rowBox = C:AddRow(ovSec)
-                    C:AddLabel(rowBox, sName .. " (" .. sid .. ")")
-                    C:AddDropdown(rowBox, {
+                    local itemSpellValues, itemSpellOrder = {}, {}
+                    if not (Panel and Panel.indexing) then
+                        itemSpellValues, itemSpellOrder = CollectSpellbookOverrideChoices(overrides, sid)
+                    end
+
+                    local row1 = C:AddRow(ovSec)
+                    C:AddDropdown(row1, {
+                        label = LO["Spell"],
+                        values = itemSpellValues,
+                        order = itemSpellOrder,
+                        width = 220,
+                        maxHeight = 320,
+                        getFunc = function()
+                            if editingCustomOverrideKey == key then
+                                return CUSTOM_OVERRIDE_KEY
+                            end
+                            return key
+                        end,
+                        setFunc = function(v)
+                            if v == CUSTOM_OVERRIDE_KEY then
+                                editingCustomOverrideKey = key
+                                editingCustomOverrideText = key
+                                RebuildOverridesKeepingScroll()
+                            else
+                                SwapOverrideSpell(key, sid, v)
+                            end
+                        end,
+                        disabled = IsDebuffsDisabled,
+                    })
+                    if editingCustomOverrideKey == key then
+                        C:AddEditBox(row1, {
+                            label = LO["Spell ID"],
+                            width = 110,
+                            getFunc = function() return editingCustomOverrideText end,
+                            setFunc = function(v) editingCustomOverrideText = v or "" end,
+                            callback = function(v)
+                                local digits = type(v) == "string" and v:match("%d+") or tostring(v or "")
+                                SwapOverrideSpell(key, sid, digits)
+                            end,
+                            disabled = IsDebuffsDisabled,
+                        })
+                    end
+                    C:AddDropdown(row1, {
+                        label = LO["Priority"],
+                        values = priorityValues,
+                        order = priorityOrder,
+                        width = 120,
+                        maxHeight = 280,
+                        getFunc = function()
+                            return tostring(NormalizedPriorityRank(overrides[key]))
+                        end,
+                        setFunc = function(v)
+                            if type(overrides[key]) == "table" then
+                                overrides[key].priority = tonumber(v) or 0
+                            end
+                            RebuildOverridesKeepingScroll()
+                        end,
+                        disabled = IsDebuffsDisabled,
+                    })
+                    C:AddDropdown(row1, {
                         label = LO["Mode"],
                         dbPath = op .. ".mode",
                         values = { show = LO["Always Show"], hide = LO["Always Hide"] },
-                        width = 130,
+                        width = 135,
+                        disabled = IsDebuffsDisabled,
                         callback = RefreshNameplates,
                     })
-                    C:AddDropdown(rowBox, {
+
+                    local row2 = C:AddRow(ovSec)
+                    C:AddDropdown(row2, {
                         label = LO["Row"],
                         dbPath = op .. ".row",
                         values = rowWithInherit,
-                        width = 130,
+                        width = 135,
+                        disabled = IsDebuffsDisabled,
                         callback = RefreshNameplates,
                     })
-                    C:AddDropdown(rowBox, {
+                    C:AddDropdown(row2, {
                         label = LO["Glow"],
                         dbPath = op .. ".glow",
                         values = { inherit = LO["Inherit"], on = LO["On"], off = LO["Off"] },
-                        width = 110,
+                        width = 115,
+                        disabled = IsDebuffsDisabled,
                         callback = RefreshNameplates,
                     })
-                    C:AddSlider(rowBox, {
-                        label = LO["Priority"],
-                        dbPath = op .. ".priority",
-                        min = 0, max = 200, step = 1, width = 110,
-                        default = 0,
-                        callback = RefreshNameplates,
-                    })
-                    C:AddSlider(rowBox, {
+                    C:AddSlider(row2, {
                         label = LO["Scale"],
                         dbPath = op .. ".scale",
-                        min = 0.5, max = 2.0, step = 0.05, width = 120,
+                        min = 0.5, max = 2.0, step = 0.05, width = 140,
+                        disabled = IsDebuffsDisabled,
                         callback = RefreshNameplates,
                     })
-                    C:AddButton(rowBox, {
+                    C:AddButton(row2, {
                         label = LO["Remove"],
+                        width = 100,
+                        disabled = IsDebuffsDisabled,
                         callback = function()
                             overrides[key] = nil
                             overrides[sid] = nil
+                            if editingCustomOverrideKey == key then
+                                editingCustomOverrideKey = nil
+                                editingCustomOverrideText = ""
+                            end
                             RebuildOverridesKeepingScroll()
                         end,
                     })
