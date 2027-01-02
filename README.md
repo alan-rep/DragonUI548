@@ -2,11 +2,11 @@
 
 # 🐉 DragonUI — MoP 5.4.8
 
-**A complete Retail / Dragonflight-inspired UI overhaul natively adapted for World of Warcraft 5.4.8 (Mists of Pandaria).**
+**A complete Retail / Dragonflight-inspired UI overhaul for World of Warcraft 5.4.8 (Mists of Pandaria).**
 
-`WoW 5.4.8 (Build 18414)` • `Full Retail Reskin` • `10 Locales` • `MIT License`
+`WoW 5.4.8 (MoP)` • `Full Retail Reskin` • `10 Languages` • `MIT License`
 
-[📥 Download](#-download--installation) • [🎨 Full Reskin](#-full-retail-reskin) • [✨ Highlights](#-standout-features--details) • [🔧 Commands](#-commands) • [🙏 Credits](#-credits-and-references)
+[📥 Install](#-download--installation) • [🎨 Full Reskin](#-full-retail-reskin) • [✨ Features](#-key-features) • [🔧 Commands](#-commands) • [🙏 Credits](#-credits-and-references)
 
 <br>
 
@@ -17,135 +17,89 @@
 
 ---
 
-Based on [NeticSoul/DragonUI](https://github.com/NeticSoul/DragonUI), **DragonUI548** goes far beyond a simple API port. It brings a cohesive **full Retail reskin** across almost every Blizzard window and popular MoP addons, paired with **modernized nameplates, combat indicators, a Retail Auction House, and dozens of quality-of-life details** built specifically for **Mists of Pandaria 5.4.8 (build 18414)**.
+Based on [NeticSoul/DragonUI](https://github.com/NeticSoul/DragonUI), **DragonUI548** brings a cohesive **full Retail reskin** to **Mists of Pandaria 5.4.8**, along with modernized nameplates, a Retail Auction House, an upgraded World Map, and native skins for popular MoP addons.
 
 > **Looking for WotLK 3.3.5a?** Visit the original upstream project at [NeticSoul/DragonUI](https://github.com/NeticSoul/DragonUI).
 
 ---
 
-## 🌟 Why DragonUI for MoP 5.4.8?
-
-<table>
-  <tr>
-    <td width="50%" valign="top">
-      <h3>🛠️ Native MoP 5.4.8 Adaptation</h3>
-      Built for interface <code>50400</code> (build 18414): Monk support, 5.4.8 CLEU &amp; power APIs, <code>OverrideActionBar</code>, <code>StanceButton</code>, Extra Action Button in Edit Mode, native <code>ActionButtonUseKeyDown</code> two-way sync, and MoP DBC fog-of-war data.
-    </td>
-    <td width="50%" valign="top">
-      <h3>🎨 Full Retail UI Reskin</h3>
-      Unified dark Dragonflight chrome across Character, Inspect, Spellbook, Talents/Glyphs, Professions &amp; Archaeology, Collections, Dressing Room, Auction House, Social, Guild, LFG, PvP, Quest Log, Dungeon Journal, Achievements, Mail, Bags, and more.
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <h3>⚔️ Next-Gen Nameplates &amp; Combat</h3>
-      Advanced aura tracking with Spellbook Per-Spell Overrides, Blizzard-accurate Proc glows, Radial (No Glow) swipes, enemy cooldowns, interruptible vs. uninterruptible castbar contrast, target class resources, and Portrait CC icons.
-    </td>
-    <td width="50%" valign="top">
-      <h3>✨ Handcrafted QoL Details</h3>
-      Pulsing combat halos on World Map party/raid pins, freely draggable windows everywhere, Quick Setup wizard, BoE bag tags, and seamless Auctionator, Details!, DBM &amp; Zygor integrations.
-    </td>
-  </tr>
-</table>
-
----
-
 ## 🎨 Full Retail Reskin
 
-Every major interface window shares the same dark, crisp Retail visual language — with **Dark Mode** support and **free window dragging** across both Blizzard and DragonUI panels.
+One consistent dark Dragonflight style across your entire interface — with **Dark Mode** presets, a custom color picker, and freely draggable windows.
 
 <!-- REPLACE src WITH YOUR IMAGE OR GIF (e.g. .github/readme/showcase-reskin.png) -->
 <p align="center">
   <kbd><img alt="Full Retail Reskin Showcase" src=".github/readme/placeholder-reskin.svg" width="100%"></kbd>
 </p>
 
-| Category | Reskinned Windows & Integrations |
+| Area | Included |
 | --- | --- |
-| **Character & Progression** | **Character Panel** (MoP stats, spec-linked equipment sets, Honor/Conquest currencies) • **Inspect Frame** (race backdrops, even in shapeshift forms) • **Spellbook** (spec Core Abilities, off-spec/future spells, Professions tab) • **Spec, Talents & Glyphs** • **Professions & Archaeology** (favorites, filters, search) |
-| **Collections & Style** | **Collections** (Mounts, Pets, Transmogrification) • **Dressing Room** (unified Retail chrome with race backdrop fallback) |
-| **World, PvE & PvP** | **World Map** (windowed chrome + Quest Log side panel) • **Quest Log** • **Dungeon Journal** (Encounter Journal) • **Group Finder** (`PVEFrame` / LFG) • **PvP Window** • **Achievements** • **Quest Dialogs** • **Flight Map** |
-| **Social & Economy** | **Auction House** (full Retail Buy/Sell/Auctions shell) • **Social / Friends** • **Guild** (centered tabard crest + reliable dragging) • **Merchant / Vendor** • **Mailbox** • **Loot & Loot Rolls** |
-| **Inventory & HUD** | **Bags / Bagster** (all-in-one bag + sorting & slot locking) • **Minimap** (round or square, SexyMap borders, addon collector, Farm Mode) • **Objective Tracker** • **Action Bars, Unit Frames, Castbars, Micro Menu, Chat & Game Menu** |
-| **Third-Party Addons** | **Auctionator / AuctionatorRemastered** (embedded directly inside DragonUI's Auction House tabs, including Deals & Logs) • **Details!** (matching DragonUI skin) • **DBM 5.4.10** (Boss Timers integrated with Edit Mode) • **Zygor** (World Map pin click-to-waypoint & zoom overlay sync) |
+| **HUD & Bars** | Action Bars, Unit Frames, Boss Frames, Castbars, Nameplates, Minimap, Objective Tracker, Personal Resource Display, XP/Reputation Bars, Micro Menu, Chat & Game Menu |
+| **Character & Progress** | Character Panel (with spec equipment sets), Inspect (with race backdrops), Spellbook (Core Abilities & Professions), Talents & Glyphs, Professions & Archaeology, Collections (Mounts, Pets, Transmog) & Dressing Room |
+| **World, PvE & PvP** | World Map + Quest Log side panel, Quest Log, Dungeon Journal, Group Finder (LFG), PvP, Achievements, Quest Dialogs & Flight Map |
+| **Social & Economy** | Retail Auction House, Social / Friends, Guild, Merchant, Mailbox, Loot, Bags & Bagster |
+| **Addon Integrations** | **Auctionator / AuctionatorRemastered** (embedded inside the Auction House), **Details!** (matching skin), **DBM** (Boss Timers in Edit Mode) & **Zygor** (World Map waypoints) |
 
 ---
 
-## ✨ Standout Features & Details
+## ✨ Key Features
 
-### 🏷️ Nameplates, Auras, Glows & Castbars
-
-Built from the ground up for MoP's `NamePlate%d+` two-child (`barFrame` / `nameFrame`) architecture, with full native bar suppression (including tapped/gray units) and configurable **fade-in / fade-out** animations.
+### 🏷️ Nameplates, Auras & Castbars
 
 <!-- REPLACE src WITH YOUR IMAGE OR GIF (e.g. .github/readme/showcase-nameplates.gif) -->
 <p align="center">
   <kbd><img alt="Nameplates, Auras, Glows and Castbars" src=".github/readme/placeholder-nameplates.svg" width="100%"></kbd>
 </p>
 
-- **Advanced Aura Tracking & Enemy Cooldowns:** Dedicated aura presets, bottom enemy cooldown row, and **Per-Spell Overrides** featuring a built-in **Spellbook dropdown** (with optional Spell ID fallback), **1–20 priority ordering**, and **Mine vs. All** display mode.
-- **Revamped Glows & Cooldown Swipes:** Multiple glow styles including a **Proc** glow matching Blizzard's native action bar (`IconAlertAnts` with exact animation layers), plus **Border**, **Pixel**, **Shine**, and **Button** styles with live combat/dispel sync. Includes **Radial (No Glow)** cooldown swipe and configurable decimal countdown threshold.
-- **Clearer Enemy Castbars:** Unified Modern castbar with left icon, centered spell name, and distinct darkened background & border tinting so **interruptible** vs. **uninterruptible / immune** casts stand out instantly.
-- **Class Resources on Target Nameplate:** Display combo points / class resources directly on your target's nameplate, alongside threat coloring, quest/rare icons, and name-only friendly plates.
+- **Modern & Heritage Styles:** Threat colors, quest/rare icons, target class resources, smooth fade animations, and a name-only mode for friendly plates.
+- **Advanced Auras & Enemy Cooldowns:** Aura presets, enemy cooldown bar, and **Per-Spell Overrides** where you can pick spells straight from your spellbook with custom priorities and *Mine vs. All* filtering.
+- **Glows & Cooldown Swipes:** Blizzard-style **Proc** glow alongside **Border**, **Pixel**, **Shine**, and **Button** styles, plus **Radial (No Glow)** swipes and customizable decimal timers.
+- **Clearer Enemy Castbars:** Instant visual distinction between **interruptible** and **uninterruptible / immune** enemy casts.
 
 ---
 
-### 🏛️ Retail Auction House & Auctionator Embed
-
-A full Retail-inspired Auction House experience designed for MoP 5.4.8, whether you use the built-in shell or pair it with **Auctionator / AuctionatorRemastered**.
+### 🏛️ Retail Auction House
 
 <!-- REPLACE src WITH YOUR IMAGE OR GIF (e.g. .github/readme/showcase-auctionhouse.png) -->
 <p align="center">
   <kbd><img alt="Retail Auction House and Auctionator Embed" src=".github/readme/placeholder-auctionhouse.svg" width="100%"></kbd>
 </p>
 
-- **Multi-Page Aggregated Browse:** Scans pages up front, groups listings by item, supports **unit-price sorting**, rarity/level/usable filters, and one-click drill-down to individual auctions.
-- **Native Auctionator Integration:** Automatically embeds **Auctionator** and **AuctionatorRemastered** tabs (including **Deals** and **Logs** panels) inside the unified 840px DragonUI window with matching inputs, scrollbars, and mousewheel scrolling.
+- **Modern Buy, Sell & Auctions Tabs:** Multi-page aggregated search, unit-price sorting, rarity/level/usable filters, and one-click drill-down to individual listings.
+- **Seamless Auctionator Embed:** Automatically embeds **Auctionator** and **AuctionatorRemastered** tabs (including **Deals** and **Logs**) right inside DragonUI's Auction House window.
 
 ---
 
-### 🗺️ World Map & Navigation
-
-A clean windowed Retail World Map with a collapsible Quest Log side panel and rich MoP-specific data.
+### 🗺️ World Map
 
 <!-- REPLACE src WITH YOUR IMAGE OR GIF (e.g. .github/readme/showcase-worldmap.gif) -->
 <p align="center">
   <kbd><img alt="World Map Features" src=".github/readme/placeholder-worldmap.svg" width="100%"></kbd>
 </p>
 
-- **Live Combat Indicator on Map Pins:** Party and raid members currently in combat display a smooth **pulsing red/orange combat halo** directly on their map blip.
-- **MoP Undiscovered Area Reveal:** Uses native **5.4.8 (build 18414) DBC fog-of-war data** to reveal unexplored areas at full brightness without dark tinting.
-- **Zoom, Pan & Zygor Sync:** Smooth scroll-wheel zoom and drag-pan with clean overlay clipping, plus **Zygor** pointer integration (clicking map pins forwards waypoints directly to Zygor).
-- **Updated MoP Map Data:** Includes a **Pet Tamers** filter, refreshed MoP dungeon entrances, flight points, zone level ranges, and proper `MEDIUM`-strata layering so the player cursor (`WorldMapPlayerUpper`/`Lower`) never bleeds over your Spellbook or other panels.
+- **Combat Indicator on Map Pins:** Pulsing red/orange combat halo on party and raid members currently in combat.
+- **Unexplored Area Reveal:** Cleanly reveals undiscovered zones across Pandaria and the rest of Azeroth.
+- **Zoom, Pan & MoP Pins:** Smooth scroll-wheel zoom and drag-pan, **Pet Tamers** filter, updated MoP dungeon entrances, flight points, zone level ranges, and **Zygor** click-to-waypoint support.
 
 ---
 
-### 💚 Unit Frames, Portrait CC & Action Bars
+### 💚 Unit Frames, Portrait CC & Edit Mode
 
 <!-- REPLACE src WITH YOUR IMAGE OR GIF (e.g. .github/readme/showcase-unitframes.gif) -->
 <p align="center">
   <kbd><img alt="Unit Frames and Portrait CC" src=".github/readme/placeholder-unitframes.svg" width="100%"></kbd>
 </p>
 
-- **Portrait CC Icons:** Shows active crowd control icons neatly tucked under the portrait ring, with configurable timer font size (`12–44`) and color.
-- **Unit Frames & Layers:** Retail HD or WoW Forever styles for player, target, focus, party, pet, ToT, ToF, and boss frames — with **Fat Health Bar** (mana bar cleanly attached underneath by default), elite dragon decoration, class/race portraits, **heal prediction**, **absorb shields**, and **animated health loss**.
-- **MoP-Ready Action Bars:** Configurable grids, visibility rules, stance/pet/vehicle/`OverrideActionBar` support, **Extra Action Button** movable in Edit Mode, and **Key Press** bound directly to MoP's native `ActionButtonUseKeyDown` CVar (synced in both directions with Blizzard's Interface panel).
-
----
-
-### 🧰 Everyday Quality of Life & Little Details
-
-- **Quick Setup Wizard:** First-run setup window to pick your theme, nameplate aura preset, and layout in seconds.
-- **Edit Mode & Layout Presets:** Move nearly every UI element with live X/Y coordinates and pixel-by-pixel nudges; save, load, import, and export full layouts via shareable strings.
-- **Freely Draggable Windows:** Drag any Blizzard or DragonUI panel anywhere on screen — no more locked frames.
-- **Smart Bags & Bagster:** Configurable **BoE indicators** on item slots, auto-hiding of Normal/Trade subtabs in Bagster when no profession bag is equipped, plus bag/bank/guild-bank sorting with slot locking.
-- **Dark Mode & Custom UI Scale:** Three Dark Mode presets + custom color picker, and custom UI scaling from `0.40` to `1.15`.
-- **Utility Suite:** Enhanced tooltips (class borders, item levels, Spell IDs, per-character item counts), chat skins/URL copy/class colors, automation (auto-repair, sell junk, cross-realm invite auto-accept, max-level auto greed/disenchant), Personal Resource Display, and swing timers.
+- **Portrait CC Icons:** Displays active crowd control icons neatly under the portrait ring with configurable timer size and color.
+- **Unit Frames & Layers:** Retail HD or WoW Forever styles, Fat Health Bar, elite dragon decoration, heal prediction, absorb shields, and animated health loss.
+- **Quick Setup & Edit Mode:** First-run **Quick Setup** wizard, full **Edit Mode** (including the Extra Action Button), custom UI scale (`0.40–1.15`), and shareable **Layout Presets** (import/export).
+- **Bags & QoL:** All-in-one **Bagster** with sorting, slot locking, and BoE tags; enhanced tooltips & chat; auto-repair, sell junk, and max-level auto greed/disenchant.
 
 <details>
 <summary><strong>📸 More Screenshots (Edit Mode, Alternative Layout, Settings)</strong></summary>
 
 <br>
 
-<!-- Existing screenshots — replace anytime with updated MoP 5.4.8 captures -->
 <kbd><img alt="Edit Mode" src=".github/readme/editor-mode.jpg" width="100%"></kbd>
 
 <kbd><img alt="Alternative Layout" src=".github/readme/layout.jpg" width="100%"></kbd>
@@ -158,29 +112,25 @@ A clean windowed Retail World Map with a collapsible Quest Log side panel and ri
 
 ## 🌍 Localization
 
-Fully localized across **10 languages** (including all new MoP reskins, nameplate options, and Auction House strings):
-
-`English (enUS)` • `Français (frFR)` • `Deutsch (deDE)` • `Español (esES / esMX)` • `Português (ptBR)` • `Русский (ruRU)` • `한국어 (koKR)` • `简体中文 (zhCN)` • `繁體中文 (zhTW)`
+Available in **10 languages**:
+`English` • `Français` • `Deutsch` • `Español (ES/MX)` • `Português` • `Русский` • `한국어` • `简体中文` • `繁體中文`
 
 ---
 
 ## 📥 Download & Installation
 
-1. Clone or download this repository from [alan-rep/DragonUI548](https://github.com/alan-rep/DragonUI548.git) (using Git or GitHub's **Code → Download ZIP** button).
-2. Extract the archive and copy both `DragonUI` and `DragonUI_Options` into:
-   ```text
-   World of Warcraft/Interface/AddOns/
-   ```
-3. Launch **WoW 5.4.8** and make sure both addons are enabled in the AddOns list.
-   - If you use DragonUI's **Nameplates** module, disable other nameplate addons (such as TidyPlates) to avoid frame conflicts.
-4. Open the settings panel in game with `/dui`.
+1. Clone or download this repository from [alan-rep/DragonUI548](https://github.com/alan-rep/DragonUI548.git) (**Code → Download ZIP**).
+2. Extract and copy both `DragonUI` and `DragonUI_Options` to `World of Warcraft/Interface/AddOns/`.
+3. Launch **WoW 5.4.8** and enable both addons.
+   - If you use DragonUI's **Nameplates**, disable other nameplate addons (such as TidyPlates).
+4. Type `/dui` in game to open the settings.
 
 <details>
 <summary><strong>Upgrading from an older version?</strong></summary>
 
 1. Delete the old `DragonUI` and `DragonUI_Options` folders from `Interface/AddOns/`.
-2. Install the new version using the steps above.
-3. In game, type `/dui`, open **Profiles**, and click **Reset Profile** if you want to start from the latest defaults (note: this resets your saved positions and settings).
+2. Install the new version with the steps above.
+3. In game, open `/dui` → **Profiles** → **Reset Profile** if you want to start fresh with the latest defaults.
 
 </details>
 
@@ -193,7 +143,7 @@ Fully localized across **10 languages** (including all new MoP reskins, nameplat
 | `/dui` | Open the settings panel |
 | `/dui edit` | Toggle Edit Mode |
 | `/dui farm` | Toggle Minimap Farm Mode |
-| `/dui help` | List all available commands |
+| `/dui help` | List all commands |
 | `/sort` | Sort your bags |
 | `/tt <message>` | Whisper your current target |
 | `/rl` | Reload the UI |
@@ -202,7 +152,7 @@ Fully localized across **10 languages** (including all new MoP reskins, nameplat
 
 ## 💬 Community
 
-Join the upstream DragonUI Discord to share setups, get help, and follow the broader DragonUI community:
+Join the upstream DragonUI Discord to share setups and follow the broader DragonUI community:
 
 <a href="https://discord.gg/C9PDJEr2uh"><img alt="Join the DragonUI Discord" src="https://discord.com/api/guilds/381471631643639820/widget.png?style=banner2"></a>
 
@@ -210,7 +160,7 @@ Join the upstream DragonUI Discord to share setups, get help, and follow the bro
 
 ## 🙏 Credits and References
 
-DragonUI548 is a MoP 5.4.8 port and expansion of [NeticSoul/DragonUI](https://github.com/NeticSoul/DragonUI). It builds on original work, adapted code, and ideas from these addon authors and projects — full licenses are listed in [`THIRD_PARTY_NOTICES.md`](DragonUI/THIRD_PARTY_NOTICES.md).
+DragonUI548 builds on [NeticSoul/DragonUI](https://github.com/NeticSoul/DragonUI) and the open-source addon community. Licenses are listed in [`THIRD_PARTY_NOTICES.md`](DragonUI/THIRD_PARTY_NOTICES.md).
 
 <details>
 <summary><b>Addons and references (16)</b></summary>
