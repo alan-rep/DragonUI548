@@ -30,7 +30,7 @@ end
 
 local function restorePosition(frame)
     local pos = savedPositions[frame]
-    if not pos or not frame or not frame:IsShown() then return end
+    if not pos or not frame or not frame:IsShown() or frame._duiMovableDragging then return end
     if not canMove(frame) then return end
     frame:ClearAllPoints()
     frame:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", pos[1], pos[2])
@@ -172,7 +172,11 @@ local LOGIN_FRAMES = {
 local LOD_FRAMES = {
     Blizzard_InspectUI         = { { "InspectFrame", { "InspectNameFrame" } } },
     Blizzard_TalentUI          = { { "PlayerTalentFrame" } },
-    Blizzard_GuildUI           = { { "GuildFrame" } },
+    Blizzard_GuildUI           = { { "GuildFrame", {
+        "GuildLevelFrame",
+        "GuildXPFrame", "GuildXPBar",
+        "GuildFactionFrame", "GuildFactionBar",
+    } } },
     Blizzard_GuildBankUI       = { { "GuildBankFrame" } },
     Blizzard_GuildControlUI    = { { "GuildControlUI" } },
     Blizzard_LookingForGuildUI = { { "LookingForGuildFrame" } },
@@ -203,8 +207,9 @@ local function applyList(list)
     end
 end
 
--- Expose helper so other DragonUI modules can register custom windows if needed.
+-- Expose helpers so other DragonUI modules can register custom windows or drag handles.
 addon.MakeFrameMovable = makeMovable
+addon.AttachFrameDragHandle = attachHandle
 
 local boot = CreateFrame("Frame")
 boot:RegisterEvent("PLAYER_LOGIN")
