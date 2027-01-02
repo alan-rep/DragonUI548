@@ -1074,13 +1074,15 @@ function ADV.SyncPlate(plateData, unit, guid)
         local isMine = data.isMine == true or (data.casterGUID ~= nil and data.casterGUID == playerGUID)
 
         local ov = spellId and (overrides[tostring(spellId)] or overrides[spellId])
-        local overrideShow = (ov and ov.mode == "show")
+        local overrideShowMine = (ov and ov.mode == "show_mine")
+        local overrideShowAll = (ov and ov.mode == "show")
+        local overrideShow = overrideShowAll or (overrideShowMine and isMine)
 
         local skip = false
         if isBuff and adv.hideNoDurationBuffs and not overrideShow and (not data.expiration or data.expiration == 0) then
             skip = true
         end
-        if ov and ov.mode == "hide" then
+        if (ov and ov.mode == "hide") or (overrideShowMine and not isMine) then
             skip = true
         end
 

@@ -2990,7 +2990,8 @@ local function BuildDebuffsSubTab(scroll)
             local overrideSpellBox
             local function CommitSpellOverride(rawText)
                 local id
-                if rawText ~= nil or pendingOverrideSelection == CUSTOM_OVERRIDE_KEY then
+                local isCustom = (rawText ~= nil or pendingOverrideSelection == CUSTOM_OVERRIDE_KEY)
+                if isCustom then
                     local text = rawText
                     if (not text or text == "") and overrideSpellBox and overrideSpellBox.GetText then
                         text = overrideSpellBox:GetText()
@@ -3016,7 +3017,7 @@ local function BuildDebuffsSubTab(scroll)
                     tbl[id] = nil
                 end
                 if not tbl[key] then
-                    tbl[key] = { mode = "show", scale = 1.0, glow = "inherit", row = "inherit", priority = 0 }
+                    tbl[key] = { mode = isCustom and "show" or "show_mine", scale = 1.0, glow = "inherit", row = "inherit", priority = 0 }
                 end
                 pendingOverrideSpellId = ""
                 pendingOverrideSelection = nil
@@ -3215,8 +3216,13 @@ local function BuildDebuffsSubTab(scroll)
                     C:AddDropdown(row1, {
                         label = LO["Mode"],
                         dbPath = op .. ".mode",
-                        values = { show = LO["Always Show"], hide = LO["Always Hide"] },
-                        width = 135,
+                        values = {
+                            show_mine = LO["Always Show (Mine)"],
+                            show = LO["Always Show (All)"],
+                            hide = LO["Always Hide"],
+                        },
+                        order = { "show_mine", "show", "hide" },
+                        width = 190,
                         disabled = IsDebuffsDisabled,
                         callback = RefreshNameplates,
                     })

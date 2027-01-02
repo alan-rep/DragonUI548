@@ -1654,6 +1654,8 @@ L["Extra scale applied on top of the minimap scale."] = "Échelle supplémentair
 L["Add Override"] = "Ajouter une exception"
 L["Advanced Mode (Multi-Row)"] = "Mode Avancé (Multi-Lignes)"
 L["Alt Timer Below Icon"] = "Timer secondaire sous l'icône"
+L["Always Show (Mine)"] = "Toujours afficher (les miens)"
+L["Always Show (All)"] = "Toujours afficher (tous)"
 L["Always Hide"] = "Toujours masquer"
 L["Aura Border Style"] = "Style de bordure des auras"
 L["Aura Engine Mode"] = "Mode du moteur d'auras"
@@ -1798,7 +1800,7 @@ L["Health Bar Bottom Edge"] = "Milieu de la ligne basse de la barre de vie"
 
 L["Show TidyPlates Threat Spikes"] = "Afficher les pics de menace TidyPlates"
 L["TidyPlatesThreatSpikesDesc"] = "Affiche les marqueurs latéraux dentelés de menace/aggro de TidyPlates Neon sur les côtés de la barre de vie en combat."
-L["OnlyMyDebuffsRowDesc"] = "Affiche uniquement les debuffs que tu lances sur cette ligne. Les sorts réglés sur « Toujours afficher » dans les exceptions par sort contournent ce filtre."
+L["OnlyMyDebuffsRowDesc"] = "Affiche uniquement les debuffs que tu lances sur cette ligne. Les sorts réglés sur « Toujours afficher (tous) » dans les exceptions par sort contournent ce filtre."
 L["No Gap Above Resources"] = "Sans espace au-dessus des ressources"
 L["NoGapAboveResourcesDesc"] = "Ne décale pas les auras vers le haut quand les points de combo ou ressources de classe sont affichés ; les points recouvrent légèrement le bas des auras."
 

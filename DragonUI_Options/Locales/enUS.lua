@@ -1813,6 +1813,8 @@ L["The red errors in the middle of the screen. Yellow quest updates always show.
 L["Add Override"] = true
 L["Advanced Mode (Multi-Row)"] = true
 L["Alt Timer Below Icon"] = true
+L["Always Show (Mine)"] = true
+L["Always Show (All)"] = true
 L["Always Hide"] = true
 L["Aura Border Style"] = true
 L["Aura Engine Mode"] = true
@@ -1958,7 +1960,7 @@ L["Health Bar Bottom Edge"] = "Health Bar Bottom Edge (Center)"
 
 L["Show TidyPlates Threat Spikes"] = "Show TidyPlates Threat Spikes"
 L["TidyPlatesThreatSpikesDesc"] = "Show TidyPlates Neon's jagged side threat/aggro spikes around the health bar when in combat."
-L["OnlyMyDebuffsRowDesc"] = "Only show debuffs you cast on this row. Spells set to Always Show in Per-Spell Overrides still bypass this filter."
+L["OnlyMyDebuffsRowDesc"] = "Only show debuffs you cast on this row. Spells set to Always Show (All) in Per-Spell Overrides still bypass this filter."
 L["No Gap Above Resources"] = true
 L["NoGapAboveResourcesDesc"] = "Do not shift auras upward when combo points or class resources are shown; the points slightly overlap the bottom of the auras."
 
