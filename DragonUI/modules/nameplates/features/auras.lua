@@ -1309,6 +1309,34 @@ SwipeStyle.squareSwirl = {
     end,
 }
 
+SwipeStyle.squareSwirlClean = {
+    ensure = function(icon)
+        if icon._swipeSquareSwirlClean then return end
+        local tex = icon:CreateTexture(nil, "OVERLAY", nil, 1)
+        tex:SetAllPoints(icon)
+        tex:SetTexture(SQUARE_SWIRL_TEXTURE)
+        tex:SetVertexColor(0, 0, 0, 1)
+        tex:SetAlpha(0.80 / (230 / 255))
+        tex:Hide()
+        icon._swipeSquareSwirlClean = tex
+        icon._swipeSquareSwirlCleanFrame = nil
+    end,
+    update = function(icon, progress)
+        local tex = icon._swipeSquareSwirlClean
+        if not tex then return end
+        local frame = floor(min(max(progress, 0), 0.999999) * SQUARE_SWIRL_FRAMES)
+        if frame ~= icon._swipeSquareSwirlCleanFrame then
+            icon._swipeSquareSwirlCleanFrame = frame
+            SetSquareSwirlFrame(tex, frame)
+            tex:Show()
+        end
+    end,
+    hide = function(icon)
+        if icon._swipeSquareSwirlClean then icon._swipeSquareSwirlClean:Hide() end
+        icon._swipeSquareSwirlCleanFrame = nil
+    end,
+}
+
 function GetSwipeStyle(cfg)
     local style = cfg and cfg.debuffCooldownSwipeStyle
     return SwipeStyle[style] or SwipeStyle.squareSwirl
@@ -1318,7 +1346,8 @@ end
 addon:RegisterTextureWarmup(function()
     if not addon:IsModuleEnabled("nameplates") then return nil end
     local cfg = NP.config.GetCfg()
-    if not (cfg.showDebuffs and cfg.debuffCooldownSwipe) or GetSwipeStyle(cfg) ~= SwipeStyle.squareSwirl then
+    local style = GetSwipeStyle(cfg)
+    if not (cfg.showDebuffs and cfg.debuffCooldownSwipe) or (style ~= SwipeStyle.squareSwirl and style ~= SwipeStyle.squareSwirlClean) then
         return nil
     end
     return SQUARE_SWIRL_TEXTURE

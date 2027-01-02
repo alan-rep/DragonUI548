@@ -1927,6 +1927,7 @@ L["Stacks & Swipe"] = true
 L["Swipe Edge"] = true
 L["Swipe Opacity"] = true
 L["Swipe Radial"] = "Radial"
+L["Swipe Radial (No Glow)"] = "Radial (No Glow)"
 L["Swipe Target Only"] = true
 L["Swipe Vertical"] = "Vertical"
 L["Target Aura Scale"] = true

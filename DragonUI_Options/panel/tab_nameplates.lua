@@ -2702,9 +2702,11 @@ local function BuildDebuffsSubTab(scroll)
                 values = {
                     vertical = LO["Swipe Vertical"],
                     radial = LO["Swipe Radial"],
+                    radial_clean = LO["Swipe Radial (No Glow)"],
                     edge = LO["Swipe Edge"],
                 },
-                width = 160,
+                order = { "radial", "radial_clean", "vertical", "edge" },
+                width = 185,
                 disabled = IsDebuffsDisabled,
                 callback = RefreshNameplates,
             })
@@ -3467,7 +3469,9 @@ local function BuildDebuffsSubTab(scroll)
             vertical = LO["Shade Fill"],
             pie = LO["Quadrant Sweep"],
             squareSwirl = LO["Square Radial Sweep"],
+            squareSwirlClean = LO["Swipe Radial (No Glow)"],
         },
+        order = { "squareSwirl", "squareSwirlClean", "vertical", "pie" },
         width = 220,
         disabled = IsCooldownSwipeDisabled,
         callback = RefreshNameplates,

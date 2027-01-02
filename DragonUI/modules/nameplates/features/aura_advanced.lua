@@ -582,7 +582,7 @@ local function UpdateIconSwipe(icon, remaining, duration, style, alpha)
     local progress = 1 - (remaining / duration)
     if progress < 0 then progress = 0 elseif progress > 1 then progress = 1 end
 
-    if style == "radial" then
+    if style == "radial" or style == "radial_clean" then
         icon._swipeFill:Hide()
         if icon._swipeEdge then icon._swipeEdge:Hide() end
         if icon._swipeRadial then
@@ -593,7 +593,13 @@ local function UpdateIconSwipe(icon, remaining, duration, style, alpha)
                 local top = floor(frame / SWIPE_GRID) * SWIPE_CELL + SWIPE_BORDER
                 icon._swipeRadial:SetTexCoord(left, left + SWIPE_SPAN, top, top + SWIPE_SPAN)
             end
-            icon._swipeRadial:SetAlpha(alpha or 0.80)
+            if style == "radial_clean" then
+                icon._swipeRadial:SetVertexColor(0, 0, 0, 1)
+                icon._swipeRadial:SetAlpha(min(1, (alpha or 0.80) / (230 / 255)))
+            else
+                icon._swipeRadial:SetVertexColor(1, 1, 1, 1)
+                icon._swipeRadial:SetAlpha(alpha or 0.80)
+            end
             icon._swipeRadial:Show()
         end
     else
