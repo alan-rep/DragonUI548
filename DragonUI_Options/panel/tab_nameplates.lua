@@ -1996,7 +1996,10 @@ local function CollectSpellbookOverrideChoices(existingOverrides, includeSpellId
             and (existingOverrides[tostring(spellID)] ~= nil or existingOverrides[spellID] ~= nil) then
             return
         end
-        local name, _, icon = GetSpellInfo and GetSpellInfo(spellID)
+        local name, icon
+        if GetSpellInfo then
+            name, _, icon = GetSpellInfo(spellID)
+        end
         name = name or fallbackName
         if not name or name == "" then return end
         icon = icon or fallbackIcon or "Interface\\Icons\\INV_Misc_QuestionMark"
@@ -3136,7 +3139,10 @@ local function BuildDebuffsSubTab(scroll)
                 for _, sid in ipairs(sortedIds) do
                     local key = tostring(sid)
                     local ovEntry = overrides[key]
-                    local sName, _, sIcon = GetSpellInfo and GetSpellInfo(sid)
+                    local sName, sIcon
+                    if GetSpellInfo then
+                        sName, _, sIcon = GetSpellInfo(sid)
+                    end
                     sName = sName or ("Spell " .. sid)
                     sIcon = sIcon or "Interface\\Icons\\INV_Misc_QuestionMark"
                     local rank = NormalizedPriorityRank(ovEntry)
@@ -4120,7 +4126,10 @@ local function BuildCooldownsSubTab(scroll)
                 local needle = string.lower((cooldownSpellFilter or ""):match("^%s*(.-)%s*$") or "")
                 local list = {}
                 for sid, dur in pairs(grp) do
-                    local sName, _, sIcon = GetSpellInfo and GetSpellInfo(sid)
+                    local sName, sIcon
+                    if GetSpellInfo then
+                        sName, _, sIcon = GetSpellInfo(sid)
+                    end
                     local displayName = sName or ("Spell " .. sid)
                     if needle == ""
                         or string.find(string.lower(displayName), needle, 1, true)

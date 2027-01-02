@@ -1153,7 +1153,10 @@ function ADV.SyncPlate(plateData, unit, guid)
                             else
                                 entryPriority = (catCfg and catCfg.priority) or 50
                             end
-                            local spellName, _, fallbackTex = spellId and GetSpellInfo(spellId)
+                            local spellName, fallbackTex
+                            if spellId and GetSpellInfo then
+                                spellName, _, fallbackTex = GetSpellInfo(spellId)
+                            end
                             bucket[#bucket + 1] = {
                                 spellId = spellId,
                                 name = data.name or spellName or "",
