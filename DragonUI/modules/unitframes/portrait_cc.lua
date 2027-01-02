@@ -217,24 +217,32 @@ local function EnsureOverlay(slot)
     if not (parentFrame and portrait) then return nil end
 
     -- Layer 1: Circular spell icon seated above the portrait and beneath the metal ring.
+    -- Expand slightly past the portrait opening so the metal ring covers the icon's outer bevel.
+    local pad = (slot.scaleFactor and slot.scaleFactor < 1) and 1.5 or 2.5
     local ov = CreateFrame("Frame", "DragonUI_PortraitCC_" .. slot.unit, parentFrame)
     ov:EnableMouse(false)
-    ov:SetPoint("TOPLEFT", portrait, "TOPLEFT", 1, -1)
-    ov:SetPoint("BOTTOMRIGHT", portrait, "BOTTOMRIGHT", -1, 1)
+    ov:SetPoint("TOPLEFT", portrait, "TOPLEFT", -pad, pad)
+    ov:SetPoint("BOTTOMRIGHT", portrait, "BOTTOMRIGHT", pad, -pad)
     ov:SetFrameLevel(max(1, (parentFrame:GetFrameLevel() or 1) + 1))
 
     local icon = ov:CreateTexture(nil, "OVERLAY")
     icon:SetAllPoints(ov)
     ov.icon = icon
 
-    -- Cooldown swipe inset slightly inside the circular icon.
+    -- Cooldown swipe (5.4.8 uses a square swipe unless SetSwipeTexture is available).
     local cd = CreateFrame("Cooldown", nil, ov, "CooldownFrameTemplate")
     cd:EnableMouse(false)
-    cd:SetPoint("TOPLEFT", ov, "TOPLEFT", 4, -4)
-    cd:SetPoint("BOTTOMRIGHT", ov, "BOTTOMRIGHT", -4, 4)
+    local swipeInset = (slot.scaleFactor and slot.scaleFactor < 1) and 4 or 6
+    cd:SetPoint("TOPLEFT", ov, "TOPLEFT", swipeInset, -swipeInset)
+    cd:SetPoint("BOTTOMRIGHT", ov, "BOTTOMRIGHT", -swipeInset, swipeInset)
     cd:SetReverse(true)
+    if cd.SetSwipeTexture then
+        cd:SetSwipeTexture("Interface\\CHARACTERFRAME\\TempPortraitAlphaMask")
+        cd:ClearAllPoints()
+        cd:SetAllPoints(ov)
+    end
     if cd.SetDrawEdge then cd:SetDrawEdge(false) end
-    if cd.SetAlpha then cd:SetAlpha(0.65) end
+    if cd.SetAlpha then cd:SetAlpha(0.55) end
     cd.noCooldownCount = true -- prevent external cooldown-text addons from double-drawing
     ov.cooldown = cd
 
@@ -384,7 +392,7 @@ local function UpdateOverlayTimerText(ov, cfg, now)
             -- Loop test preview cleanly
             testModeStart = now
             ov._expirationTime = now + dur
-            if ov.cooldown and cfg.showSwipe ~= false then
+            if ov.cooldown and cfg.showSwipe == true then
                 ov.cooldown:SetCooldown(now, dur)
                 ov.cooldown:Show()
             end
@@ -395,7 +403,7 @@ local function UpdateOverlayTimerText(ov, cfg, now)
         end
     end
 
-    local txt = FormatTimer(remaining, tonumber(cfg.timerDecimalThreshold) or 3)
+    local txt = FormatTimer(remaining, tonumber(cfg.timerDecimalThreshold) or 0)
     local r, g, b = GetTimerColor(remaining, dur, ov._category, cfg.timerColorMode or "white")
     ov.timerText:SetText(txt)
     ov.timerText:SetTextColor(r, g, b, 1)
@@ -472,7 +480,7 @@ local function UpdateUnit(unit)
     ov._category = aura.category
 
     local start = (aura.expirationTime > 0 and aura.duration > 0) and (aura.expirationTime - aura.duration) or 0
-    if cfg.showSwipe ~= false and start > 0 and aura.duration > 0 then
+    if cfg.showSwipe == true and start > 0 and aura.duration > 0 then
         if ov._lastStart ~= start or ov._lastDur ~= aura.duration or not ov.cooldown:IsShown() then
             ov.cooldown:SetCooldown(start, aura.duration)
             ov.cooldown:Show()
